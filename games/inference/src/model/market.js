@@ -13,10 +13,11 @@ export function marketAt(seed, month, forecast = false) {
   const version = models.filter((x) => x <= month).length;
   const cycle = Math.sin(month / 3 + scenario() * 6);
   const t = month - 1;
-  const index = Math.pow(0.993, t) * Math.pow(0.84, gen);
+  const index = Math.pow(0.992, t) * Math.pow(0.8, gen);
   const speed = [1, 1.76, 2.95][gen];
   const supply = 1 + 0.15 * cycle + 0.19 * (climate - 1);
-  const spot = 4.5 * index * supply;
+  // Both prices are USD per physical GPU hour. Translate work to hours once.
+  const spot = 4.5 * index * supply * speed;
   const rent = 1.98 * index * speed * supply;
   const unit = 31000 * Math.pow(0.992, t) * [1, 1.42, 1.92][gen];
   const wave = Math.floor(scenario() * 5);
@@ -37,6 +38,14 @@ export function marketAt(seed, month, forecast = false) {
     return { volume, context, launch: i === wave ? launch : 0 };
   });
   const quote = between(scenario, 0.41, 0.82) * index;
+  // Geographic mix and willingness to reschedule drift independently of
+  // monthly demand surprises. Expose both in the decision preview.
+  const mix = createRng('clock-' + seed);
+  const local = Math.sin(between(mix, 0, 6.28) + t / 4);
+  const organic = cap(between(mix, 0.42, 1.66) + 0.26 * local, 0.28, 1.95);
+  const hurdle = cap(between(mix, 0.02, 0.37) - 0.08 * local, 0.02, 0.42);
+  const pool = between(mix, 0.3, 1.82) * (1 + 0.22 * cycle);
+  const enterpriseUse = forecast ? 0.86 : between(createRng('usage-' + seed + '-' + month), 0.52, 1.2);
   return {
     month,
     releases,
@@ -52,16 +61,22 @@ export function marketAt(seed, month, forecast = false) {
     power: 0.107 * (1 + 0.22 * cycle),
     shift,
     quote,
+    organic,
+    hurdle,
+    pool,
+    enterpriseUse,
     supply,
   };
 }
 
-export function contractOffer(m, size) {
+export function contractOffer(m, option) {
+  const size = option > 2 ? option - 2 : option;
+  const guaranteed = option > 2;
   const tasks = (size === 1 ? 9 : 23) * Math.pow(1.025, m.month - 1);
   // Fixed Pro workload (no silent downgrade after signing). Bigger buyers
   // negotiate a lower unit price. Six monthly invoices on 60 day terms.
   const fee = tasks * (4600 * 0.96 + 530 * 3.5) * m.quote * (size === 1 ? 1 : 0.86);
-  return { tasks, fee, start: m.month, end: m.month + 5, size };
+  return { tasks, fee: fee * (guaranteed ? 0.9 : 1), start: m.month, end: m.month + 5, size, guaranteed };
 }
 
 export function marketRows(state, m, d, tech, generation, deal) {
@@ -80,7 +95,11 @@ export function marketRows(state, m, d, tech, generation, deal) {
     const price = u.perSuccess / baseline.perSuccess;
     // A company can buy accelerators itself. Only the enterprise segment
     // has enough scale to bear the fixed engineering expense.
-    const build = i === 1 ? cap(0.1 + 0.018 * m.month + 0.39 * (price - m.index), 0, 0.87) : 0;
+    // Enterprise procurement compares our price per success with amortised
+    // replacement hardware, energy at 56% utilisation, staff and integration.
+    const hostCost =
+      ((baseline.hours / m.speed) * (m.unit / (36 * 720 * 0.56) + m.power * 1.12)) / baseline.success + 3400;
+    const build = i === 1 ? cap(0.06 + 0.009 * m.month + 0.26 * (u.perSuccess / hostCost - 1), 0, 0.85) : 0;
     const addressable = volume * (1 - build);
     const sales = (d.sales === 1 && [0, 2, 4].includes(i)) || (d.sales === 2 && [1, 3].includes(i));
     const discount = i === 4 ? d.batchDeal / 100 : 0;
@@ -105,28 +124,47 @@ export function marketRows(state, m, d, tech, generation, deal) {
     // Recurring traffic reprices gradually but a price spike loses paid usage
     // immediately. Large contracts displace part of the retail business.
     const existing =
-      state.base[i] * Math.min(1, Math.pow(state.prices[i] / tariff(price, discount), s.elastic));
+      state.base[i] *
+      Math.min(
+        1,
+        Math.pow(state.prices[i] / tariff(price, discount), s.elastic),
+        Math.pow((m.index * 1.16) / tariff(price, discount), s.elastic * 0.68),
+      );
     const demand = Math.min(
       addressable,
       Math.max(0, 0.54 * target + 0.46 * existing - (deal && i === 1 ? deal.tasks * 0.32 : 0)),
     );
-    const base = s.profile.map((x) => x * demand);
+    const afterHours = s.profile[0] * m.organic;
+    const base = s.profile.map(
+      (x, w) => demand * (w === 0 ? afterHours : (x * (1 - afterHours)) / (1 - s.profile[0])),
+    );
     const night = Math.max(0, d.night / 100 - discount) / (1 - discount);
-    const moved = (demand - base[0]) * s.flex * Math.min(1, night * 1.95 * m.shift);
+    // Customers have different minimum discounts. Adoption is a smooth
+    // cumulative curve, zero at full price, with no free volume on retries.
+    const response = (x) => 1 / (1 + Math.exp((m.hurdle - x) / 0.052));
+    const willing = (response(night) - response(0)) / (1 - response(0));
+    const moved = (demand - base[0]) * s.flex * Math.min(1, m.shift * (0.14 * night + 0.76 * willing));
     const added = Math.min(
       addressable - demand,
-      (addressable - target) * 0.14 * s.flex * (1 - Math.pow(1 - night, s.elastic)) * m.shift,
+      (addressable - demand) * 0.16 * s.flex * willing * m.pool * m.shift,
     );
     const loads = shiftLoad(base, moved, Math.max(0, added));
     offers.push({
       target,
       demand,
       build,
+      hostCost,
       base: base[0],
       moved,
       added: Math.max(0, added),
       price: tariff(price, discount),
-      rivals: rivals.map((x) => (addressable * x) / denom),
+      // Attribute demand outside our recurring, new and contracted volume
+      // between the two rivals and the rest of the market.
+      rivals: rivals.map(
+        (x) =>
+          (Math.max(0, addressable - demand - added - (i === 1 && deal ? deal.tasks : 0)) * x) /
+          (denom - weight),
+      ),
       baseline,
       u,
     });
@@ -140,13 +178,19 @@ export function marketRows(state, m, d, tech, generation, deal) {
   if (deal) {
     const u = taskUnit(SEGMENTS[1], { portfolio: 2, input: 100, output: 100, billing: 0 }, tech, generation);
     SEGMENTS[1].profile.forEach((share, w) => {
-      const tasks = deal.tasks * share;
+      const tasks = deal.tasks * share * (deal.guaranteed ? m.enterpriseUse : 1);
       const factor = tech.batch ? 0.82 : 1;
       rows.push({
         i: 1,
         w,
         tasks,
-        bill: deal.fee / deal.tasks,
+        bill:
+          (deal.fee / deal.tasks) *
+          (deal.guaranteed && m.enterpriseUse > 1 ? (1 + 1.25 * (m.enterpriseUse - 1)) / m.enterpriseUse : 1),
+        hold: deal.guaranteed
+          ? deal.tasks * share * Math.max(0, 0.9 - m.enterpriseUse) * u.hours * factor
+          : 0,
+        minimum: deal.guaranteed ? deal.fee * share * Math.max(0, 0.9 - m.enterpriseUse) : 0,
         u,
         factor,
         reserved: true,

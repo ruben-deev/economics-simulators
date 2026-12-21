@@ -33,6 +33,8 @@ export function taskUnit(seg, d, tech = {}, generation = 0, context = 1) {
       prefill,
       decode,
       output,
+      promptBill: prompt * rate,
+      outputBill: output * outRate,
       list: prompt * rate + output * outRate,
       bill: prompt * (1 - 0.85 * hit) * rate + output * outRate,
     };
@@ -56,6 +58,10 @@ export function taskUnit(seg, d, tech = {}, generation = 0, context = 1) {
     decode,
     hours: prefill + decode,
     bill,
+    promptBill: d.billing ? first.promptBill * 1.32 * success : sum('promptBill'),
+    outputBill: d.billing ? first.outputBill * 1.32 * success : sum('outputBill'),
+    cacheDiscount: d.billing ? 0 : sum('list') - bill,
+    retryBill: d.billing ? 0 : retry * second.bill,
     perSuccess: bill / success,
     perRequest: bill / (1 + retry),
     hit,
@@ -87,24 +93,31 @@ export function dispatch(rows, capacity, burst, service) {
     rows.filter((x) => !x.reserved && !x.batch),
     rows.filter((x) => !x.reserved && x.batch),
   ];
-  let used = 0;
+  let used = 0,
+    held = 0;
   for (const [i, group] of tiers.entries()) {
     const wanted = totalOf(group, (x) => x.want);
-    const room = (i === 1 ? limit * (1 - headroom) : limit) - used;
+    const room = (i === 1 ? limit * (1 - headroom) : limit) - used - held;
     const share = ratio(admit(wanted, room), wanted);
     for (const row of group) {
       row.used = row.want * share;
       used += row.used;
     }
+    if (i === 0) {
+      const promised = totalOf(group, (row) => row.hold || 0);
+      held = admit(promised, limit - used);
+      for (const row of group) row.held = (row.hold || 0) * ratio(held, promised);
+    }
   }
   const synchronous = totalOf(rows, (x) => (x.batch ? 0 : x.used));
   // Provisioned burst nodes can be kept warm as a latency buffer.
-  const provisioned = Math.min(limit, Math.max(capacity, used, synchronous / (1 - headroom)));
-  const pressure = ratio(synchronous, provisioned);
+  const provisioned = Math.min(limit, Math.max(capacity, used + held, held + synchronous / (1 - headroom)));
+  const pressure = ratio(synchronous, provisioned - held);
   const wait = ((32 * pressure * pressure) / Math.max(0.028, 1 - pressure)) * [1.32, 1, 0.62][service];
   return {
     capacity,
     provisioned,
+    held,
     demand: totalOf(rows, (x) => x.want),
     used,
     base: Math.min(capacity, used),

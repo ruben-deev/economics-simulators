@@ -78,6 +78,9 @@ export function debrief(state) {
         after: d[k],
         delta: finalScore(state).equityValue - finalScore(other).equityValue,
         months: other.month,
+        sold: other.cash < 0,
+        profit: state.history[i].profit - other.history[i].profit,
+        cash: state.history[i].cash - other.history[i].cash,
       });
     }
     old = { ...d, ...ACTIONS };
@@ -99,7 +102,7 @@ export function readRun(raw, seed) {
   if (
     !x ||
     x.game !== 'INFERENCE' ||
-    ![VERSION, '1.0.0'].includes(x.version) ||
+    ![VERSION, '1.1.0', '1.0.0'].includes(x.version) ||
     typeof x.seed !== 'string' ||
     x.seed !== safeGameCode(x.seed) ||
     !x.seed ||
@@ -137,4 +140,86 @@ export function budget(state, plan, n = 6) {
     stop: s.cash < 0,
     value: finalScore(s).equityValue,
   };
+}
+
+// Only numeric fields and fixed headers. The challenge code stays in the filename.
+export function financeCsv(state) {
+  const fields = [
+    'month',
+    'owned',
+    'rented',
+    'utilization',
+    'hours',
+    'cloud',
+    'tasks',
+    'filled',
+    'requests',
+    'success',
+    'retries',
+    'fallback',
+    'input',
+    'output',
+    'organic',
+    'moved',
+    'added',
+    'batchShift',
+    'revenue',
+    'loss',
+    'nightRebate',
+    'cannibalized',
+    'credits',
+    'cloudCost',
+    'variable',
+    'cm',
+    'rentCost',
+    'fixed',
+    'commercial',
+    'support',
+    'research',
+    'upkeep',
+    'ebitda',
+    'dep',
+    'ebit',
+    'interest',
+    'tax',
+    'profit',
+    'deltaAR',
+    'cfo',
+    'capex',
+    'fcf',
+    'loan',
+    'debt',
+    'ar',
+    'cash',
+    'roic',
+    'ev',
+    'equityValue',
+    'revenueHour',
+    'cmHour',
+    'costPerMillion',
+    'costPerSuccess',
+  ];
+  const decisions = Object.keys({ ...POLICY, ...ACTIONS });
+  const millions = [
+    'tasks',
+    'filled',
+    'requests',
+    'success',
+    'retries',
+    'fallback',
+    'input',
+    'output',
+    'organic',
+    'moved',
+    'added',
+    'batchShift',
+  ];
+  const head = fields
+    .map((k) => k + (millions.includes(k) ? '_millions' : ''))
+    .concat(decisions.map((k) => 'plan_' + k));
+  return (
+    [head, ...state.history.map((x) => fields.map((k) => x[k]).concat(decisions.map((k) => x.d[k])))]
+      .map((row) => row.join(','))
+      .join('\r\n') + '\r\n'
+  );
 }

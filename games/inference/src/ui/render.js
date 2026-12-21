@@ -45,7 +45,7 @@ export function valueName(k, v) {
     billing: [say('Токены', 'Tokens'), say('Результат', 'Success')],
     service: [say('Плотно', 'Dense'), say('Баланс', 'Balanced'), say('Приоритет', 'Priority')],
     sales: [say('Самообслуживание', 'Self-serve'), say('Массовый', 'Volume'), say('Бизнес', 'Enterprise')],
-    deal: [t('none'), 'S', 'XL'],
+    deal: [t('none'), 'S', 'XL', say('Резерв S', 'Reserved S'), say('Резерв XL', 'Reserved XL')],
     project: [t('none'), ...projectKeys.map((x) => t(x))],
   };
   if (labels[k]) return labels[k][v];
@@ -103,7 +103,7 @@ export function levers(group, s, r) {
       note(usd(m.rent, 2) + say(' в час за GPU с этого месяца', ' per GPU-hour from this month')) +
       choose('burst') +
       note(
-        usd(m.spot * m.speed, 2) +
+        usd(m.spot, 2) +
           say(' за GPU·ч плюс ', ' per GPU-hour plus ') +
           usd(r.standby) +
           say(' за готовность', ' for standby'),
@@ -171,7 +171,7 @@ export function levers(group, s, r) {
     const active = s.deal && s.deal.end >= m.month;
     const desc = (x) =>
       lineItem(
-        x.size === 1 ? 'S' : 'XL',
+        valueName('deal', x.size + (x.guaranteed ? 2 : 0)),
         num(x.tasks, 1) + say(' млн · ', 'M · ') + usd(x.fee) + say('/мес.', '/mo'),
       );
     return (
@@ -181,6 +181,8 @@ export function levers(group, s, r) {
           note(say('Обязательство действует по месяц ', 'Committed through month ') + r.deal.end)
         : desc(contractOffer(m, 1)) +
           desc(contractOffer(m, 2)) +
+          desc(contractOffer(m, 3)) +
+          desc(contractOffer(m, 4)) +
           seg(
             'deal',
             say('Договор нельзя отменить. Старт в этом месяце.', 'Starts this month. No early cancellation.'),
@@ -192,11 +194,12 @@ export function levers(group, s, r) {
         ),
       ) +
       lineItem(say('Выручка контракта', 'Contract revenue'), usd(r.contractRevenue)) +
+      lineItem(say('Простой в резерве · ч G1', 'Idle reservation · G1 h'), num(r.held)) +
       lineItem(t('ar'), usd(r.ar)) +
       note(
         say(
-          'S и XL фиксируют месячный объём и цену. Остальные клиенты оплачивают фактическое потребление.',
-          'S and XL lock in monthly volume and price. All other customers pay as they go.',
+          'S и XL фиксируют объём. С резервом ставка ниже на 10%. Клиент оплачивает минимум 90% и получает гарантированные места, сверх 100% ставка выше на 25%. Фактический спрос от 52% до 120%.',
+          'Fixed S and XL orders have constant volume. Reserved plans cut rates by 10%, hold and bill at least 90%, and charge 25% extra above 100%. Usage ranges from 52% to 120%.',
         ),
       )
     );
@@ -277,6 +280,8 @@ export function profile(r, cf) {
 
 export function reportPanel(tab, r, prev, cf) {
   const dollars = (k) => lineItem(t(k), usd(r[k]));
+  const expense = (k) => lineItem(t(k), usd(-r[k]));
+  const income = (k) => (['revenue', 'profit', 'cm'].includes(k) ? dollars(k) : expense(k));
   if (tab === 'load')
     return (
       profile(r, cf) +
@@ -300,7 +305,8 @@ export function reportPanel(tab, r, prev, cf) {
       ${note(say('Единица — час GPU первого поколения. Мощность в каждом окне ', 'In first-generation GPU hours. Capacity in each window ') + num(r.capacity))}
       ${lineItem('Prefill / Decode', num(r.prefill) + ' / ' + num(r.decode))}
       ${lineItem(say('Энергия своих GPU', 'Owned power usage'), num(r.kWh) + ' kWh')}
-      ${lineItem(say('Оплачено в облаке', 'Billed cloud hours'), num(r.cloud) + ' h · ' + usd(r.cloud * r.market.spot * r.market.speed))}</section>`
+      ${lineItem(say('Пакетные задачи в других окнах', 'Batch jobs rescheduled'), num(r.batchShift, 2) + say(' млн · ожидание ', 'M · wait ') + num(r.batchWait, 1) + say(' ч', ' h'))}
+      ${lineItem(say('Оплачено в облаке', 'Billed cloud hours'), num(r.cloud) + ' h · ' + usd(r.cloudCost))}</section>`
     );
   if (tab === 'units')
     return `<section class="panel">${title(say('От токена к результату', 'From tokens to outcomes'))}
@@ -347,6 +353,7 @@ export function reportPanel(tab, r, prev, cf) {
       ${lineItem('GPU · G2 / G3', m.releases.map((x) => 'M' + x).join(' / '))}
       ${lineItem(say('Релизы моделей', 'Model releases'), m.models.map((x) => 'M' + x).join(' / '))}
       ${lineItem(say('Новый сценарий применения', 'New use case'), t(SEGMENTS[wave].id) + ' · M' + m.rows[wave].launch)}
+      ${lineItem(say('Свой парк клиента · 1 000 успехов', 'Self-hosted · 1,000 successes'), usd(r.segments[1].hostCost / 1000, 2))}
       ${lineItem(say('Поколение моделей · вы / рынок', 'Model generation · you / market'), r.generation + 1 + ' / ' + (m.version + 1))}
       ${lineItem(say('Корпорации со своим парком', 'Enterprise self-hosting'), pct(r.segments[1].build))}
       ${lineItem('GPU · G' + (m.gen + 1), usd(m.unit) + ' · ×' + num(m.speed, 2))}
@@ -383,20 +390,20 @@ export function reportPanel(tab, r, prev, cf) {
     <div class="inf-stats">${stat('EBITDA', usd(r.ebitda))}${stat('FCF', usd(r.fcf))}${stat('ROIC', pct(r.roic, 0))}${stat('EV', usd(r.ev))}</div>
     ${renderBudgetBar({ title: say('Операционные затраты', 'Operating costs'), money: usd, items: ['variable', 'rentCost', 'fixed', 'support', 'commercial', 'upkeep', 'research'].map((key, i) => ({ key, label: t(key), value: r[key], color: ['#58d4ab', '#669bff', '#b599f4', '#ffcb79', '#67c7eb', '#d3e2f1', '#fb808c'][i] })) })}
     ${title('P&L · USD')}
-    ${['revenue', 'variable', 'cm', 'rentCost', 'fixed', 'commercial', 'support', 'research', 'upkeep'].map(dollars).join('')}
-    ${lineItem('EBITDA', usd(r.ebitda))}${dollars('dep')}${lineItem('EBIT', usd(r.ebit))}
-    ${['interest', 'tax', 'profit'].map(dollars).join('')}
+    ${['revenue', 'variable', 'cm', 'rentCost', 'fixed', 'commercial', 'support', 'research', 'upkeep'].map(income).join('')}
+    ${lineItem('EBITDA', usd(r.ebitda))}${expense('dep')}${lineItem('EBIT', usd(r.ebit))}
+    ${['interest', 'tax', 'profit'].map(income).join('')}
     ${note(say('Из выручки уже вычтены компенсации SLA ', 'Revenue is net of SLA credits of ') + usd(r.credits))}
     ${title(say('Движение денег', 'Cash flow'))}
     ${lineItem(say('На начало', 'Opening cash'), usd(r.cash - r.fcf - r.loan))}
-    ${dollars('profit')}${dollars('dep')}${dollars('deltaAR')}${dollars('cfo')}${dollars('capex')}
+    ${dollars('profit')}${dollars('dep')}${expense('deltaAR')}${dollars('cfo')}${expense('capex')}
     ${lineItem('FCF', signed(r.fcf))}${dollars('loan')}${dollars('cash')}
     ${title(say('Стоимость бизнеса', 'Valuation'))}
     ${dollars('ar')}${dollars('debt')}${lineItem(say('Парк · баланс / продажа', 'Fleet · book / resale'), usd(r.book) + ' / ' + usd(r.salvage))}
     ${lineItem(say('Цена бизнеса по прибыли', 'Earnings value'), usd(r.operating))}
     ${lineItem(say('Переплата по аренде', 'Above-market leases'), usd(r.overhang))}
     ${dollars('equityValue')}
-    ${note(say('ROIC годовой по текущему месяцу. Для оценки берём большую из цены продажи парка и капитализации среднего EBIT за 6 месяцев после налога. Вычитаем переплату по аренде и долг, прибавляем деньги и дебиторку.', 'ROIC annualises this month. Value uses the higher of hardware resale and capitalised six-month after-tax EBIT. Deduct excess leases and debt, add cash and receivables.'))}</section>`;
+    ${note(say('ROIC годовой по текущему месяцу. До шестого месяца вес капитализации прибыли растёт на 1/6 в месяц, остальное приходится на балансовую стоимость парка. Сравниваем с ценой перепродажи и берём максимум. Вычитаем переплату по аренде и долг, прибавляем деньги и дебиторку.', 'ROIC annualises this month. Earnings value gains 1/6 weight per month for six months, replacing fleet book value. Hardware resale is a floor. Deduct excess leases and debt, add cash and receivables.'))}</section>`;
   if (tab === 'bridge')
     return `<section class="panel">${title(say('Как изменилась прибыль', 'Net income bridge'))}
     ${lineItem(say('Предыдущий месяц', 'Prior month'), usd(prev ? prev.profit : 0))}

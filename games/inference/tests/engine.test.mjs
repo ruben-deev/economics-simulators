@@ -5,8 +5,18 @@ import { SEEDS } from '../../../shared/tools/measure.js';
 import { ACTIONS, OPTIONS, POLICY, SEGMENTS, HOURS, START, totalOf } from '../src/model/config.js';
 import { taskUnit, shiftLoad, dispatch, tariff } from '../src/model/work.js';
 import { marketAt } from '../src/model/market.js';
-import { createInitialState, step, finalScore } from '../src/model/engine.js';
-import { factors, debrief, replay, compareMonth, exportRun, readRun } from '../src/model/analysis.js';
+import { createInitialState, step, finalScore, scheduleBatch } from '../src/model/engine.js';
+import { ledgerRows, profitBridge } from '../src/ui/desk.js';
+import { openings } from '../tools/release.mjs';
+import {
+  factors,
+  financeCsv,
+  debrief,
+  replay,
+  compareMonth,
+  exportRun,
+  readRun,
+} from '../src/model/analysis.js';
 import { measure } from '../tools/anchors.mjs';
 
 const near = (x, y) => assert.ok(Math.abs(x - y) < 1e-6, `${x} ≠ ${y}`);
@@ -153,6 +163,31 @@ test('Физический баланс, P&L, денежный поток и м�
         r.profit - (prev ? prev.profit : 0),
         totalOf(factors(prev, r), (x) => x.delta),
       );
+      near(r.cloudCost, r.cloud * r.market.spot);
+      near(r.variable, r.network + r.processing + r.energyUse + r.cloudCost);
+      near(
+        r.revenue,
+        r.promptBill +
+          r.outputBill +
+          r.contractBill -
+          r.cacheDiscount -
+          r.nightRebate -
+          r.batchDiscount -
+          r.credits,
+      );
+      near(
+        r.profit,
+        totalOf(
+          ledgerRows(r).filter((x) => !x.subtotal),
+          (x) => x.v,
+        ),
+      );
+      near(
+        r.profit - (prev?.profit || 0),
+        totalOf(profitBridge(r, prev), (x) => x.change),
+      );
+      assert.ok(r.nightRebate + 1e-6 >= r.cannibalized && r.cannibalized >= -1e-6);
+      assert.ok(r.batchWait >= 0 && r.batchWait <= 18 + 1e-7);
       near(r.cash, s.cash + r.profit + r.dep - r.deltaAR - r.capex + r.loan);
       near(
         r.cm,
@@ -173,6 +208,7 @@ test('Физический баланс, P&L, денежный поток и м�
       assert.ok(r.success <= r.filled + 1e-8 && r.filled <= r.tasks + 1e-8 && r.requests >= r.filled - 1e-8);
       for (const w of r.windows) {
         near(w.base + w.burst, w.used);
+        assert.ok(w.provisioned + 1e-7 >= w.used + w.held);
         assert.ok(w.base <= w.capacity + 1e-7 && w.cloudHours <= d.burst * HOURS + 1e-7);
         assert.ok(w.paidHours + 1e-7 >= w.cloudHours && w.paidHours <= d.burst * HOURS + 1e-7);
         assert.ok(w.used <= w.demand + 1e-7 && w.base >= 0);
@@ -206,11 +242,96 @@ test('План учитывает заказ один раз и включает
 });
 
 test('Рост выручки и прибыли может привести к продаже за долги из-за отсрочки', () => {
-  const s = createInitialState('замер-1');
-  const expansion = { buy: 32, rent: 32 };
+  const s = createInitialState('замер-20');
+  const expansion = { buy: 32, night: 30 };
   const a = step(s, expansion).report;
   const b = step(s, { ...expansion, deal: 2 }).report;
   assert.ok(a.cash > 0 && b.cash < 0);
   assert.ok(b.profit > a.profit && b.revenue > a.revenue && b.deltaAR > a.deltaAR);
   assert.ok(step(s, { ...expansion, deal: 2, loan: 200000 }).report.cash > 0);
+});
+
+test('Пакет ждёт свободного окна до 18 часов. Цена и объём привязаны к поступлению', () => {
+  const rows = scheduleBatch(
+    [
+      { w: 3, want: 10 },
+      { w: 0, want: 9 },
+      { w: 1, want: 10 },
+      { w: 3, tasks: 12, want: 6, batch: true, bill: 43 },
+    ],
+    10,
+    0,
+    0,
+  );
+  const parts = rows.filter((x) => x.batch);
+  assert.deepEqual(
+    parts.map((x) => [x.w, x.slot, x.lag, x.want, x.tasks, x.bill]),
+    [
+      [3, 0, 1, 1, 2, 43],
+      [3, 2, 3, 5, 10, 43],
+    ],
+  );
+  for (let w = 0; w < 4; ++w)
+    assert.ok(
+      totalOf(
+        rows.filter((x) => (x.slot ?? x.w) === w),
+        (x) => x.want,
+      ) <= 10,
+    );
+});
+test('Зарезервированный простой занимает реальные часы. В счёте учтены минимум и превышение', () => {
+  const a = dispatch([{ want: 5, reserved: true, hold: 3 }, { want: 10 }], 10, 0, 0);
+  assert.equal(a.held, 3);
+  assert.equal(a.used, 7);
+  const short = dispatch([{ want: 5, reserved: true, hold: 3 }], 6, 0, 0);
+  assert.equal(short.held, 1);
+  let under = 0,
+    over = 0;
+  for (const seed of SEEDS) {
+    const r = step(createInitialState(seed), { rent: 64, deal: 3 }).report;
+    const q = r.market.enterpriseUse;
+    near(r.contractBill, r.deal.fee * (Math.max(0.9, q) + Math.max(0, q - 1) * 0.25));
+    if (q < 0.9) {
+      under++;
+      assert.ok(r.held > 0);
+    }
+    if (q > 1) {
+      over++;
+      near(r.held, 0);
+    }
+  }
+  assert.ok(under && over);
+});
+test('На общих рынках у каждого стартового тарифа есть выигрышные случаи, бездействие рискованно', () => {
+  const wins = openings(SEEDS);
+  assert.ok(wins.forecast.every(Boolean) && wins.actual.every(Boolean));
+  const values = SEEDS.map(
+    (seed) =>
+      finalScore(
+        replay(
+          seed,
+          Array.from({ length: 36 }, () => ({})),
+        ),
+      ).equityValue,
+  );
+  assert.ok(values.some((x) => x > START) && values.some((x) => x < START));
+});
+test('Откат одного изменения сверяет деньги, прибыль и стоимость. CSV воспроизводит каждую строку', () => {
+  const s = replay('NIGHT', [{ night: 15 }, {}, { input: 90 }, { night: 30 }]);
+  const d = debrief(s).find((x) => x.month === 1 && x.key === 'night');
+  const alt = replay('NIGHT', [{}, {}, { input: 90 }, { night: 30 }]);
+  near(d.profit, s.history[0].profit - alt.history[0].profit);
+  near(d.cash, s.history[0].cash - alt.history[0].cash);
+  near(d.delta, finalScore(s).equityValue - finalScore(alt).equityValue);
+  const [head, ...lines] = financeCsv(s)
+    .trim()
+    .split('\r\n')
+    .map((x) => x.split(','));
+  assert.equal(lines.length, 4);
+  lines.forEach((v, i) => {
+    assert.equal(v.length, head.length);
+    assert.ok(v.every((n) => n && Number.isFinite(Number(n))));
+    near(Number(v[head.indexOf('profit')]), s.history[i].profit);
+    near(Number(v[head.indexOf('plan_night')]), s.history[i].d.night);
+  });
 });

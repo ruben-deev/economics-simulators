@@ -102,10 +102,11 @@ export function hallStatus(r, i) {
   const w = r.windows[i],
     count = r.owned + r.rented;
   const extra = Math.ceil(w.cloudHours / HOURS - 1e-8);
-  const free = Math.floor((1 - ratio(w.base, w.capacity)) * count + 1e-8);
+  const free = Math.floor(Math.max(0, 1 - ratio(w.base + w.held, w.capacity)) * count + 1e-8);
   if (w.loss >= 1) return say(`Упущено $${num(w.loss)}`, `$${num(w.loss)} lost sales`);
   if (extra > 0) return say(`+${extra} из облака`, `${extra} more from cloud`);
   if (free > 0) return say(`Свободно ${free} из ${count}`, `${free} of ${count} idle`);
+  if (w.held > 0) return say('Остаток под резервом', 'Balance reserved');
   return say('Все карты заняты', 'All GPUs busy');
 }
 
@@ -136,5 +137,5 @@ export function roomDetails(r, i) {
   return `<div class="room-view">${hallScene(r, i, 'detail')}</div>
   <div class="row">${[0, 1, 2, 3].map((j) => `<button type="button" class="btn small ${j === i ? 'primary' : ''}" data-hall="${j}">${['00–06', '06–12', '12–18', '18–24'][j]}</button>`).join('')}</div>
   <div class="between"><b>${hallStatus(r, i)}</b><span>${say('Занято', 'Busy')} ${pct(ratio(w.base, w.capacity), 0)}</span></div>
-  <p>${say(`В парке ${r.owned} своих и ${r.rented} арендованных карт. За облако в эти часы уйдёт $${num(w.paidHours * m.spot)} в месяц, включая запас на случай очереди.`, `You own ${r.owned} GPUs and lease ${r.rented}. Cloud use in this window costs $${num(w.paidHours * m.spot)} per month, including spare capacity for queues.`)}</p>`;
+  <p>${say(`В парке ${r.owned} своих и ${r.rented} арендованных карт. Облако за месяц в этом окне · ${num(w.paidHours, 1)} ч × $${num(m.spot, 2)} ≈ $${num(w.paidHours * m.spot)} в месяц, включая запас на случай очереди.`, `You own ${r.owned} GPUs and lease ${r.rented}. Cloud in this window · ${num(w.paidHours, 1)} h × $${num(m.spot, 2)} ≈ $${num(w.paidHours * m.spot)} per month, including spare capacity for queues.`)}</p>`;
 }

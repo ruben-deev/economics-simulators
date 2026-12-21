@@ -8,7 +8,7 @@ const lines = [];
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN });
   const url = (process.env.AUDIT_ROOT || 'http://127.0.0.1:8080') + '/games/inference/';
-  const offline = pathToFileURL(path.resolve('games/inference/dist/inference-ai-simulator-v1.1.0.html')).href;
+  const offline = pathToFileURL(path.resolve('games/inference/dist/inference-ai-simulator-v2.0.0.html')).href;
   const errors = [];
   for (const [width, lang, target] of [
     [1440, 'ru', url],
@@ -47,6 +47,40 @@ const lines = [];
     await tap('start');
     await check('start');
     await frame('[data-action=play]');
+    const mobile = width < 986;
+    const sheet = async (side) => {
+      if (mobile) await p.click('[data-sheet-open=' + side + ']');
+    };
+    const back = async () => {
+      if (mobile) await p.click('[data-sheet-close]');
+    };
+    const pane = async (k) => {
+      await p.click('[data-pane=' + k + ']');
+      await check(k);
+    };
+    await p.click('[data-drill=scenarios]');
+    assert.equal(await p.locator('button.scenario').count(), 4);
+    await p.click('[data-try=night][data-option="15"]');
+    assert.equal(await p.locator('#shift-work').inputValue(), '15');
+    await pane('unit');
+    await p.selectOption('[data-desk-unit]', 'hour');
+    await p.click('.expenses summary');
+    await back();
+    await sheet('left');
+    await p.click('[data-undo=night]');
+    const dial = p.locator('[data-dial=input]');
+    await dial.press('ArrowRight');
+    assert.equal(await dial.getAttribute('aria-valuetext'), '110%');
+    await p.locator('[data-setting=input].planned.opened').waitFor();
+    assert.equal(await p.locator('.expenses').getAttribute('open'), '');
+    await p.click('[data-undo=input]');
+    await p.click('[data-pick=night]');
+    await p.click('[data-drill=pnl]');
+    assert.ok((await p.locator('.moneyline').count()) > 14);
+    await pane('flow');
+    await pane('cash');
+    await pane('unit');
+    await back();
     const halls = p.locator('.hall');
     assert.equal(await halls.count(), 2);
     const lit = () => halls.last().locator('svg').getAttribute('data-lit');
@@ -102,6 +136,13 @@ const lines = [];
     await tap('play');
     assert.match(await p.locator('.receipt').innerText(), /30%/);
     assert.equal(await p.locator('.choice').getAttribute('data-current'), 'burst');
+    await p.click('[data-fact-ledger]');
+    await p.selectOption('[data-comparison]', 'forecast');
+    assert.ok((await p.locator('.bridge-line').count()) > 1);
+    await pane('scenarios');
+    assert.equal(await p.locator('.scenario[aria-pressed=true]:disabled').count(), 1);
+    await p.click('[data-period=plan]');
+    await back();
     await p.reload();
     await tap('topics');
     await p.click('[data-topic=night]');
@@ -126,6 +167,17 @@ const lines = [];
       lines.push(await p.locator('#result-line').inputValue());
       assert.match(lines[lines.length - 1], /\|36\|#/);
 
+      assert.match(await p.locator('#result-url').inputValue(), /raw.githack.com.*code=2026-w52/);
+      await p.click('[data-tab=archive]');
+      await p.selectOption('[data-history]', '1');
+      await pane('effect');
+      await p.selectOption('[data-comparison]', 'night');
+      await p.click('[data-month="2"]');
+      assert.equal(await p.locator('[data-history]').inputValue(), '2');
+      await p.click('[data-tab=result]');
+      const csv = p.waitForEvent('download');
+      await tap('csv');
+      assert.match((await csv).suggestedFilename(), /\.csv$/);
       const download = p.waitForEvent('download');
       await p.click('[data-action=download]');
       const file = await download;
@@ -143,6 +195,20 @@ const lines = [];
     if (width === 360 || width === 1024) {
       await tap('guide');
       for (let i = 1; i < 36; i++) {
+        if (i === 28) {
+          await sheet('left');
+          assert.equal(await p.locator('[data-dial=night]').getAttribute('aria-valuetext'), '30%');
+          await p.click('[data-pick=night]');
+          await pricing(15);
+          await p.reload();
+          assert.equal(await p.locator('#shift-work').inputValue(), '15');
+          await pricing(30);
+          await p.click('[data-fact-ledger]');
+          await p.selectOption('[data-history]', '1');
+          await pane('scenarios');
+          assert.match(await p.locator('.scenario[aria-pressed=true]').innerText(), /30%/);
+          await back();
+        }
         await check('guide' + i);
         await tap('play');
       }

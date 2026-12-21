@@ -1,4 +1,5 @@
 export const STRINGS = {
+  archive:{ru:'По месяцам',en:'Monthly detail'},
   welcomeTitle: { ru: 'У вас свой ИИ-сервис', en: 'You run an AI company' },
   welcomeRole: { ru: 'Разработчики платят за ответы ИИ в своих приложениях. Вы обрабатываете их запросы на 64 видеокартах. Даже в простое они стоят денег.', en: 'Developers connect their apps to your service and pay for AI answers. The GPUs behind those answers cost money even when idle.' },
   welcomeTurn: { ru: 'Один ход — месяц.', en: 'Each turn lasts one month.' },

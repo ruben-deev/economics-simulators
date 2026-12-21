@@ -69,10 +69,47 @@ function machines(state, d, m) {
   return { fleet, leases, own, rented, ownEq, capacity, rentCost, dep, book, salvage, overhang };
 }
 
+// Representative day repeated over the month. Batch jobs keep their
+// tariff and intake window. Only their execution may move, up to 18 h.
+// Fill native slots first, then defer into spare installed capacity,
+// then use available cloud hours before the 24 h deadline.
+export function scheduleBatch(rows, capacity, extra, service) {
+  const flex = rows.filter((x) => x.batch);
+  if (!flex.length) return rows;
+  const jobs = rows.filter((x) => !x.batch);
+  const used = [0, 1, 2, 3].map((w) => {
+    const a = dispatch(
+      jobs.filter((x) => x.w === w),
+      capacity,
+      extra,
+      service,
+    );
+    return a.used + a.held;
+  });
+  const left = flex.map((x) => x.want);
+  for (const limit of [capacity, capacity + extra]) {
+    for (let lag = 0; lag < 4; lag++) {
+      flex.forEach((row, i) => {
+        const slot = (row.w + lag) % 4;
+        const want = Math.max(0, Math.min(left[i], limit - used[slot]));
+        if (!want) return;
+        jobs.push({ ...row, slot, lag, want, tasks: row.tasks * ratio(want, row.want) });
+        used[slot] += want;
+        left[i] -= want;
+      });
+    }
+  }
+  flex.forEach((row, i) => {
+    if (left[i] > 1e-8) jobs.push({ ...row, want: left[i], tasks: row.tasks * ratio(left[i], row.want) });
+  });
+  return jobs;
+}
+
 function produce(state, d, m, plant, deal, tech, generation) {
-  const { rows, offers } = marketRows(state, m, d, tech, generation, deal);
+  const { rows: requested, offers } = marketRows(state, m, d, tech, generation, deal);
+  const rows = scheduleBatch(requested, plant.capacity, d.burst * HOURS * m.speed, d.service);
   const windows = [0, 1, 2, 3].map((w) => {
-    const group = rows.filter((x) => x.w === w);
+    const group = rows.filter((x) => (x.slot ?? x.w) === w);
     const a = dispatch(group, plant.capacity, d.burst * HOURS * m.speed, d.service);
     const fraction = ratio(a.base, a.capacity);
     a.baseHours = (plant.own + plant.rented) * HOURS * fraction;
@@ -82,20 +119,22 @@ function produce(state, d, m, plant, deal, tech, generation) {
     a.loss = 0;
     for (const x of group) {
       x.filled = x.tasks * ratio(x.used, x.want);
-      x.delay = x.u.latency + a.wait + (tech.batch ? 90 : 0);
+      x.delay = (x.lag || 0) * 6 * 3600000 + x.u.latency + a.wait + (tech.batch ? 90 : 0);
       x.breach = x.batch ? 0 : cap((x.delay / SEGMENTS[x.i].sla - 0.78) * 0.42, 0, 0.85);
       x.successes = x.filled * x.u.success;
       x.credits =
         x.filled * x.bill * x.breach * (x.reserved ? 0.78 : 0.18) +
         (x.reserved ? (x.tasks - x.filled) * x.bill * 0.5 : 0);
-      x.revenue = x.filled * x.bill - x.credits;
+      x.revenue = x.filled * x.bill + (x.minimum || 0) * ratio(x.held, x.hold) - x.credits;
       x.loss = (x.tasks - x.filled) * x.bill;
       a.loss += x.loss;
       x.hours = (a.baseHours + a.cloudHours) * ratio(x.used, a.used);
+      x.network = infraCost(x.filled * x.u.requests, 63);
+      x.processing = Math.max(x.revenue, 0) * financeMiscRate({ miscRateBase: 0.048, miscRateCut: 0.016 });
       x.variable =
         ratio(x.used, a.used) * (a.paidHours * m.spot + a.ownHours * 0.78 * m.power) +
-        infraCost(x.filled * x.u.requests, 63) +
-        Math.max(x.revenue, 0) * financeMiscRate({ miscRateBase: 0.048, miscRateCut: 0.016 });
+        x.network +
+        x.processing;
     }
     return a;
   });
@@ -131,6 +170,7 @@ function produce(state, d, m, plant, deal, tech, generation) {
       next,
       bad,
       attempts: ratio(requests, filled),
+      unit: offers[i].u,
       ttft: ratio(
         sum((x) => x.filled * x.delay),
         filled,
@@ -138,6 +178,7 @@ function produce(state, d, m, plant, deal, tech, generation) {
       loss: sum((x) => x.loss),
       price: offers[i].price,
       build: offers[i].build,
+      hostCost: offers[i].hostCost,
       credits: sum((x) => x.credits),
       input: sum((x) => x.filled * x.u.input),
       output: sum((x) => x.filled * x.u.output),
@@ -184,15 +225,31 @@ function produce(state, d, m, plant, deal, tech, generation) {
     ...all,
     utilization,
     cloud,
+    cloudCost: cloud * m.spot,
+    promptBill: totalOf(rows, (x) => (x.reserved ? 0 : x.u.promptBill * x.filled)),
+    outputBill: totalOf(rows, (x) => (x.reserved ? 0 : x.u.outputBill * x.filled)),
+    cacheDiscount: totalOf(rows, (x) => (x.reserved ? 0 : x.u.cacheDiscount * x.filled)),
+    contractBill: totalOf(rows, (x) => (x.reserved ? x.revenue + x.credits : 0)),
+    batchDiscount: totalOf(rows, (x) => (x.batch ? (x.u.bill * x.filled * d.batchDeal) / 100 : 0)),
+    network: totalOf(rows, (x) => x.network),
+    processing: totalOf(rows, (x) => x.processing),
+    energyUse: totalOf(windows, (x) => x.ownHours) * 0.78 * m.power,
     kWh,
     windows,
     segments,
+    batchShift: totalOf(rows, (x) => (x.lag ? x.filled : 0)),
+    batchWait: ratio(
+      totalOf(rows, (x) => (x.lag || 0) * 6 * x.filled),
+      totalOf(rows, (x) => (x.batch ? x.filled : 0)),
+    ),
+    contractWork: totalOf(rows, (x) => (x.reserved ? x.tasks : 0)),
+    held: totalOf(windows, (x) => x.held),
     contractRevenue: totalOf(rows, (x) => (x.reserved ? x.revenue : 0)),
     cannibalized: totalOf(rows, (x) => {
       if (x.w !== 0 || x.reserved) return 0;
       const o = offers[x.i];
       const rebate = x.u.bill * (x.batch ? 1 - d.batchDeal / 100 : 1) - x.bill;
-      return rebate * x.filled * ratio(o.base + o.moved, x.tasks);
+      return rebate * x.filled * ratio(o.base + o.moved, o.base + o.moved + o.added);
     }),
     nightRebate: totalOf(rows, (x) =>
       x.w === 0 && !x.reserved ? x.filled * (x.u.bill * (x.batch ? 1 - d.batchDeal / 100 : 1) - x.bill) : 0,
@@ -215,10 +272,13 @@ export function valuation(history, r) {
   );
   const multiple = (1 + growth * 0.88) / 0.16;
   const operating = Math.max(0, margin) * 0.79 * 12 * multiple;
-  const ev = Math.max(r.salvage, operating) - r.overhang;
+  // Build a six-month earnings record before paying the full multiple.
+  // At opening, the only observable valuation is the invested capital.
+  const evidence = Math.min(1, history.length / 6);
+  const ev = Math.max(r.salvage, (1 - evidence) * r.book + evidence * operating) - r.overhang;
   const net = r.cash + r.ar - r.debt;
   const equityValue = r.cash < 0 ? distressedSale(Math.max(0, ev), 0) + net : Math.max(0, ev + net);
-  return { ev, equityValue: Math.max(0, equityValue), multiple, operating };
+  return { ev, equityValue: Math.max(0, equityValue), multiple, operating, evidence };
 }
 
 export function step(state, input = {}, forecast = false) {
@@ -246,13 +306,12 @@ export function step(state, input = {}, forecast = false) {
   if (d.deal) deal = contractOffer(m, d.deal);
   const business = produce(state, d, m, p, deal, tech, generation);
   const { revenue, cm, segments, variable, contractRevenue } = business;
-  const standby = d.burst * m.spot * m.speed * 720 * 0.047;
-  const fixed =
-    69000 +
-    standby +
-    [0, 11000, 0, 23500][d.portfolio] +
-    (p.own + p.rented) * 136 +
-    p.own * 720 * 0.34 * m.power;
+  const standby = d.burst * m.spot * 720 * 0.047;
+  const payroll = 137000;
+  const stack = [0, 11000, 0, 23500][d.portfolio];
+  const racks = (p.own + p.rented) * 136;
+  const idlePower = p.own * 720 * 0.34 * m.power;
+  const fixed = payroll + standby + stack + racks + idlePower;
   const commercial = [0, 26000, 39000][d.sales];
   const support = [0, 11500, 28500][d.service];
   const ebitda = cm - fixed - commercial - support - upkeep - research - p.rentCost;
@@ -274,6 +333,10 @@ export function step(state, input = {}, forecast = false) {
   const roic = ratio(12 * (ebit - Math.max(0, ebit) * 0.21), p.book + ar);
   const report = {
     standby,
+    payroll,
+    stack,
+    racks,
+    idlePower,
     month,
     d,
     market: m,

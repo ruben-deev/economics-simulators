@@ -53,6 +53,12 @@ Flux and Meridian pay for their own capacity and staff. High utilisation pushes 
 
 S and XL sign for fixed Pro volume over six months. Unserved tasks lose the fee plus a 50% penalty. Priority displaces retail traffic. Enterprise invoices settle two months later, agents one month later, all others immediately.
 
+Reserved S and XL offer 10% off the corresponding fixed volume. Actual usage ranges from 52 to 120% of nominal, modelled at 86% in the forecast. Hold and charge for unused hours up to a 90% minimum only if available. Overage above 100% costs 25% more. Enterprise customers compare an API success with self-hosting at 56% utilisation over 36 months, power and $3,400 overhead per million solved tasks.
+
+Batch jobs fill spare fleet hours in the intake window and the next three windows before using remaining on-demand capacity. We model a repeating day. A daytime job executed at night keeps its intake price. An overnight intake gets the larger applicable discount.
+
+Organic night share and the discount required to persuade users to wait vary by market and over time. The same offer can unlock fresh orders or mostly cut existing bills. Geographic mix and response curves are game assumptions.
+
 Start one engineering project per month. Expense the project now and pay ongoing support after two or three months of implementation. Quantisation trades accuracy for throughput. Batching adds 90 ms. Speculative decoding adds 45 ms and favours predictable output. Each model migration adds maintenance.
 
 ## Finance and scoring
@@ -67,6 +73,10 @@ Net income = EBIT − 1% monthly interest on debt − 21% tax on positive pretax
 FCF = net income + depreciation − change in receivables − CAPEX
 Closing cash = opening cash + FCF + change in debt
 ```
+
+The team and office cost $137,000 per month plus $136 per GPU for racks. Lease and on-demand rates are quoted per physical hour. Divide by the generation speed to compare a G1-equivalent hour. Before supply adjustments, a unit of work follows the index `0.992^(month − 1) × 0.80^(generation − 1)`. Convert work to physical hours once.
+
+For months one through six the earnings valuation receives a weight of `month / 6` and fleet book value the remaining weight. Apply the resale floor after this blend.
 
 Credit limit is $2.4M. ROIC annualises current after-tax EBIT over fleet book value plus receivables. Capital cost is 16%. Capitalise positive trailing six-month mean after-tax EBIT with a multiple of `(1 + 0.88 × smoothed revenue growth) / 0.16`, clipping growth to ±35%. Take the higher of earnings value and hardware resale and deduct above-market lease commitments for EV. Add cash and receivables and subtract debt. Negative cash triggers a distressed sale at 28% of positive EV. Equity is floored at zero.
 

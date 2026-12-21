@@ -6,7 +6,9 @@ Would you raise utilisation from 70% to 80%? Two windows have ten slots each. Se
 
 ## One move, 10 minutes
 
-Choose Game and enter `замер-1`. Open the data centre. Drag from day to night or tap 30% and compare with full price. Play the month, then open How did that happen? and See the monthly breakdown under Actual. Use All decisions and reports to access the full dashboard. In month one utilisation rises from 72.9% to 80.2% while profit falls from $103,080 to $97,579. Repeat with `замер-5`. Profit now rises from $101,239 to $102,476.
+Enter `замер-1` in Game. Open the data centre, drag the night discount to 30% and select Compare options. Look at the one-month and six-month forecasts. Play the month, then choose Explain profit. Compare with full price and then with the forecast. At actual demand, utilisation rises from 73.1% to 73.7% while profit falls from $50,316 to $22,664. Repeat with `замер-5`. Profit now rises from $38,304 to $62,445.
+
+In Unit economics, switch between a thousand successes and a thousand requests. Discuss the cost of retries. Use Demand to identify pre-existing night orders. Reconcile profit to the change in receivables in Cash. Return to these reports after the final turn in Monthly detail.
 
 Distinguish offered demand, admitted tasks and successful outcomes. Compare the agent segment by cost per request and per successful task. In the two-window example, shifting three and adding two at a 30% discount cuts profit from 70 to −40. Two daytime refills lift it to 120.
 

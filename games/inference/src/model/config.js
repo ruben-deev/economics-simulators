@@ -1,5 +1,5 @@
 // USD, hours and millions of logical tasks. Windows are 6 h × 30 days.
-export const VERSION = '1.1.0';
+export const VERSION = '2.0.0';
 export const START = 2100000;
 export const HOURS = 180;
 export const cap = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -64,7 +64,7 @@ export const OPTIONS = {
   buy: [0, 8, 16, 24, 32, 40, 48, 56, 64],
   rent: [0, 8, 16, 24, 32, 40, 48, 56, 64, 128],
   loan: [-500000, -200000, 0, 200000, 500000, 1000000],
-  deal: [0, 1, 2],
+  deal: [0, 1, 2, 3, 4],
   project: [0, 1, 2, 3, 4, 5],
 };
 export function decisionsFor(state, input = {}) {
