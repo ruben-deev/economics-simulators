@@ -25,7 +25,7 @@
 | [🎬 **КИНОРЕКА**](https://ruben-deev.github.io/economics-simulators/games/cinema/) | онлайн-кинотеатр | месяц | 36 месяцев | война за рынок с живым конкурентом |
 | [🎟️ **БИЛЕТВИЛЬ**](https://ruben-deev.github.io/economics-simulators/games/tickets/) | билетный сервис | месяц | 36 месяцев | двусторонний рынок и конфликт каналов |
 | [🏙️ **НОВОГРАД**](https://ruben-deev.github.io/economics-simulators/games/ecosystem/) | экосистема сервисов | месяц | 36 месяцев | фокус против экспансии на общей базе клиентов |
-| [◈ **INFERENCE**](https://raw.githack.com/ruben-deev/economics-simulators/d3ab3f8c575f/games/inference/index.html) | AI API | месяц | 36 месяцев | дефицит днём, простой ночью |
+| [◈ **INFERENCE**](https://raw.githack.com/ruben-deev/economics-simulators/codex/inference/games/inference/dist/inference-ai-simulator-v3.0.0.html) | AI API | месяц | 36 месяцев | дефицит днём, простой ночью |
 
 Игры устроены одинаково, но намеренно моделируют **разные** типы экономики:
 в доставке выручка с клиента растёт вместе с его активностью, в подписке она
@@ -48,7 +48,7 @@
 [кинотеатр](https://ruben-deev.github.io/economics-simulators/games/cinema/dist/kinoreka-streaming-simulator-v1.47.0.html) ·
 [билетный сервис](https://ruben-deev.github.io/economics-simulators/games/tickets/dist/biletville-ticketing-simulator-v1.40.0.html) ·
 [экосистема](https://ruben-deev.github.io/economics-simulators/games/ecosystem/dist/novograd-ecosystem-simulator-v1.36.0.html) ·
-[INFERENCE](games/inference/dist/inference-ai-simulator-v2.0.0.html).
+[INFERENCE](games/inference/dist/inference-ai-simulator-v3.0.0.html).
 Это самодостаточные HTML: открываются двойным кликом и работают без сети.
 
 **Преподавателю** удобнее готовый пакет одним архивом — игра, заметки к занятию
@@ -115,7 +115,7 @@ JavaScript**. Встроенный браузер того же Телеграм
 эффект каждого изменения при том же спросе. Сравнить партии по одному коду
 можно через JSON ходов. Сохранение и счёт отдельные, связь с НОВОГРАДОМ отсутствует.
 
-В тестовой версии 2.0 раздел «Решения» сохраняет настройки. В «Аналитике» доступны сравнение вариантов, себестоимость, факторы, спрос, P&L и движение денег. Пример для первой партии — код `NIGHT`. Итоги и траекторию можно выгрузить в CSV, журнал ходов в JSON.
+В тестовой версии 3.0 можно управлять парком из дневного и ночного залов на любом ходу. «Аналитика» показывает сценарии спроса, себестоимость, факторы прибыли, P&L, движение денег и расчёт стоимости компании. В «Истории» выберите месяц, чтобы проверить эффект решения. Рекорды ведутся отдельно для правил 3.0. Пример для первой партии — код `NIGHT`. Итоги и траекторию можно выгрузить в CSV, журнал ходов в JSON.
 
 [Экономика и источники](docs/inference/economics.md) · [Для занятия](docs/inference/teacher-guide.md) · [Баланс и аудит](games/inference/BALANCE.md)
 

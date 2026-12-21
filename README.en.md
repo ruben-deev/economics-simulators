@@ -24,7 +24,7 @@ regardless of the language a game was played in.
 | [🎬 **KINOREKA**](https://ruben-deev.github.io/economics-simulators/games/cinema/) | streaming service | month | 36 months | a market war against a living rival |
 | [🎟️ **TICKETGRAD**](https://ruben-deev.github.io/economics-simulators/games/tickets/) | ticketing marketplace | month | 36 months | a two-sided market and channel conflict |
 | [🏙️ **NOVOGRAD**](https://ruben-deev.github.io/economics-simulators/games/ecosystem/) | service ecosystem | month | 36 months | focus against expansion over a shared customer base |
-| [◈ **INFERENCE**](https://raw.githack.com/ruben-deev/economics-simulators/d3ab3f8c575f/games/inference/index.html) | AI API | month | 36 months | peak queues and overnight idle time |
+| [◈ **INFERENCE**](https://raw.githack.com/ruben-deev/economics-simulators/codex/inference/games/inference/dist/inference-ai-simulator-v3.0.0.html) | AI API | month | 36 months | peak queues and overnight idle time |
 
 The games are built the same way but deliberately model **different** kinds of economics:
 in delivery, revenue per customer grows with their activity; in subscription it is fixed
@@ -46,7 +46,7 @@ To hand games out offline, download the single-file build:
 [streaming](https://ruben-deev.github.io/economics-simulators/games/cinema/dist/kinoreka-streaming-simulator-v1.47.0.html) ·
 [ticketing](https://ruben-deev.github.io/economics-simulators/games/tickets/dist/biletville-ticketing-simulator-v1.40.0.html) ·
 [ecosystem](https://ruben-deev.github.io/economics-simulators/games/ecosystem/dist/novograd-ecosystem-simulator-v1.36.0.html) ·
-[INFERENCE](games/inference/dist/inference-ai-simulator-v2.0.0.html).
+[INFERENCE](games/inference/dist/inference-ai-simulator-v3.0.0.html).
 These are self-contained HTML files: double-click and they run with no network.
 
 **For teachers** there is a ready pack in one archive — the game, the guide in both
@@ -113,7 +113,7 @@ A standalone 36-month strategy. Combine owned GPUs, leases and on-demand capacit
 Charge by token or successful task. Inspect a same-market replay of each change.
 Compare runs with a shared seed and a JSON decision log. Independent save and score.
 
-In preview 2.0, Decisions keeps your settings. Analytics shows alternatives, unit economics, drivers, demand, P&L and cash. Try the market code `NIGHT`. Export monthly results as CSV or moves as JSON.
+In preview 3.0, the day and night rooms control the fleet every turn. Analytics shows demand scenarios, unit economics, profit drivers, P&L, cash flow and valuation. Select a month in History to inspect your decisions. Version 3 has its own leaderboard. Try the market code `NIGHT`. Export monthly results as CSV or moves as JSON.
 
 [Economics and sources](docs/inference/en/economics.md) · [Class notes](docs/inference/en/teacher-guide.md) · [Balance audit (RU)](games/inference/BALANCE.md)
 

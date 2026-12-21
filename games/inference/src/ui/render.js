@@ -1,10 +1,10 @@
 import { t, getLang, tx } from '../../../../shared/i18n.js';
 import { num, pct } from '../../../../shared/format.js';
 import { policyHtml, renderBudgetBar } from '../../../../shared/controls.js';
-import { PROJECTS, OPTIONS, SEGMENTS, HOURS, ratio, totalOf } from '../model/config.js';
+import { START, PROJECTS, OPTIONS, SEGMENTS, HOURS, ratio, totalOf } from '../model/config.js';
 import { contractOffer } from '../model/market.js';
 import { projectAvailable } from '../model/engine.js';
-import { factors } from '../model/analysis.js';
+import { factors, valueBridge } from '../model/analysis.js';
 
 export const say = (ru, en) => tx({ ru, en });
 export const usd = (x, digits) => {
@@ -278,6 +278,44 @@ export function profile(r, cf) {
     }</section>`;
 }
 
+export function explainValue(r, prev) {
+  const titles = {
+    earnings: say('Средний EBIT', 'Average EBIT'),
+    growth: say('Рост продаж', 'Sales growth'),
+    fleet: say('Активные GPU', 'Active GPUs'),
+    evidence: say('Вес прибыли в оценке', 'Earnings weight'),
+    floor: say('Минимум по цене продажи', 'Resale floor'),
+    pipeline: say('Поставки в пути', 'Orders in transit'),
+    leases: say('Переплата по аренде', 'Above-market leases'),
+    cash: t('cash'),
+    ar: t('ar'),
+    debt: t('debt'),
+    sale: say('Продажа и ограничение убытка', 'Distress and equity floor'),
+  };
+  const old = prev?.equityValue ?? START;
+  const delta = (v) => `<span class="${v < 0 ? 'down' : 'up'}">${v > 0 ? '+' : ''}${usd(v, 0)}</span>`;
+  return `<section class="value-bridge">
+    <h3>${say('Что изменило стоимость', 'What moved value')} · M${r.month}</h3>
+    ${lineItem(say('На начало', 'Opening equity'), usd(old, 0))}
+    ${Object.entries(valueBridge(prev, r))
+      .filter(([, v]) => Math.abs(v) >= 0.5)
+      .map(([k, v]) => lineItem(titles[k], delta(v)))
+      .join('')}
+    ${lineItem(say('Изменение', 'Change'), delta(r.equityValue - old))}
+    ${lineItem(t('equityValue'), usd(r.equityValue, 0))}
+    <details><summary>${say('Как посчитали EV', 'How EV is calculated')} · ${usd(r.ev)}</summary>
+    ${lineItem(say('Средний EBIT до 6 мес.', 'Mean EBIT, up to 6 mo'), usd(r.margin, 0))}
+    ${lineItem(say('Рост продаж · множитель', 'Sales growth · multiple'), pct(r.growth, 1) + ' · ×' + num(r.multiple, 2))}
+    ${lineItem(say('По прибыли · вес', 'Earnings value · weight'), usd(r.operating, 0) + ' · ' + pct(r.evidence, 0))}
+    ${lineItem(say('Работающий парк по балансу', 'Active fleet book value'), usd(r.book - r.pendingCost, 0))}
+    ${lineItem(say('Бизнес или продажа парка', 'Operations or resale'), usd(Math.max(r.franchise, r.salvage), 0))}
+    ${lineItem(say('В пути · оплачено', 'In transit · paid') + ' (' + r.pendingUnits + ')', usd(r.pendingCost, 0))}
+    ${lineItem(say('Цена уступки заказа', 'Order transfer value'), usd(r.pendingValue, 0))}
+    ${lineItem(titles.leases, usd(-r.overhang, 0))}
+    ${note(say('Годовой EBIT после налога умножаем на коэффициент роста. За 6 месяцев прибыль заменяет баланс парка в оценке. Берём большее из этой оценки и цены продажи парка. Заказы в пути оцениваем отдельно с учётом срока и 6% на переуступку. Из EV вычитаем долг, прибавляем деньги и счета клиентов.', 'Annual after-tax EBIT times the multiple replaces active book value over six months. Take the higher of this and resale. Add paid orders net of time and 6% transfer costs, deduct excess rent. Add cash and receivables to EV and deduct debt.'))}
+    </details></section>`;
+}
+
 export function reportPanel(tab, r, prev, cf) {
   const dollars = (k) => lineItem(t(k), usd(r[k]));
   const expense = (k) => lineItem(t(k), usd(-r[k]));
@@ -353,6 +391,7 @@ export function reportPanel(tab, r, prev, cf) {
       ${lineItem('GPU · G2 / G3', m.releases.map((x) => 'M' + x).join(' / '))}
       ${lineItem(say('Релизы моделей', 'Model releases'), m.models.map((x) => 'M' + x).join(' / '))}
       ${lineItem(say('Новый сценарий применения', 'New use case'), t(SEGMENTS[wave].id) + ' · M' + m.rows[wave].launch)}
+      ${m.rows[wave].threshold ? lineItem(say('Допуск к новым задачам · с первой попытки', 'New tasks · first-pass requirement'), pct(1 - r.segments[wave].unit.retry, 1) + ' / 90%') : ''}
       ${lineItem(say('Свой парк клиента · 1 000 успехов', 'Self-hosted · 1,000 successes'), usd(r.segments[1].hostCost / 1000, 2))}
       ${lineItem(say('Поколение моделей · вы / рынок', 'Model generation · you / market'), r.generation + 1 + ' / ' + (m.version + 1))}
       ${lineItem(say('Корпорации со своим парком', 'Enterprise self-hosting'), pct(r.segments[1].build))}
@@ -402,7 +441,7 @@ export function reportPanel(tab, r, prev, cf) {
     ${dollars('ar')}${dollars('debt')}${lineItem(say('Парк · баланс / продажа', 'Fleet · book / resale'), usd(r.book) + ' / ' + usd(r.salvage))}
     ${lineItem(say('Цена бизнеса по прибыли', 'Earnings value'), usd(r.operating))}
     ${lineItem(say('Переплата по аренде', 'Above-market leases'), usd(r.overhang))}
-    ${dollars('equityValue')}
+    ${explainValue(r, prev)}
     ${note(say('ROIC годовой по текущему месяцу. До шестого месяца вес капитализации прибыли растёт на 1/6 в месяц, остальное приходится на балансовую стоимость парка. Сравниваем с ценой перепродажи и берём максимум. Вычитаем переплату по аренде и долг, прибавляем деньги и дебиторку.', 'ROIC annualises this month. Earnings value gains 1/6 weight per month for six months, replacing fleet book value. Hardware resale is a floor. Deduct excess leases and debt, add cash and receivables.'))}</section>`;
   if (tab === 'bridge')
     return `<section class="panel">${title(say('Как изменилась прибыль', 'Net income bridge'))}

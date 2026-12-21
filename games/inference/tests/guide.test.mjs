@@ -6,7 +6,7 @@ import { STRINGS } from '../src/strings.js';
 import { step, createInitialState } from '../src/model/engine.js';
 import { exportRun, readRun } from '../src/model/analysis.js';
 import { topicFor, topicGroups, brief, briefing, receipt, roomPanel } from '../src/ui/guide.js';
-import { deskView } from '../src/ui/desk.js';
+import { journal, deskView } from '../src/ui/desk.js';
 import { twinHall } from '../src/ui/center.js';
 
 setStrings(STRINGS);
@@ -64,7 +64,11 @@ test('Both languages support all available decisions for a full run, including o
       setLang(lang);
       for (const k of Object.keys(topicGroups)) {
         const topic = topicFor(s, r, k);
-        assert.doesNotMatch(brief(s, prior, r, topic, true), /undefined|NaN|Infinity|\[object Object\]/);
+        const page = brief(s, prior, r, topic, true);
+        assert.equal((page.match(/class="hall"/g) || []).length, 2);
+        assert.ok(page.includes('data-current="' + topic + '"'));
+        assert.ok(page.includes('setting opened attention " data-setting="' + topic + '"'));
+        assert.doesNotMatch(page, /undefined|NaN|Infinity|\[object Object\]/);
       }
     }
     prior = s;
@@ -92,7 +96,7 @@ test('План, принятые решения и архив объяснимы
     assert.match(after, /aria-valuetext="110%" data-dial="input"/);
     assert.doesNotMatch(after, /data-undo="input"/);
     assert.match(after, /data-pick="deal" disabled/);
-    for (const pane of ['unit', 'scenarios', 'flow', 'pnl', 'cash', 'effect']) {
+    for (const pane of ['unit', 'scenarios', 'flow', 'pnl', 'cash', 'effect', 'history']) {
       for (const month of [0, 1, 2]) {
         const view = { pane, month, fact: !!month };
         const desk = deskView(two, one, next, 'input', view);
@@ -134,4 +138,42 @@ test('Подсказки возвращаются к действующим ры
   }
   assert.notDeepEqual(names, questions('замер-1'));
   assert.deepEqual(names, questions('NIGHT'));
+});
+
+test('Центр, правая колонка и мобильная строка сверяют весь план с прежними условиями', () => {
+  setLang('ru');
+  const prior = initial(),
+    s = step(prior, { night: 15 }).state;
+  const base = step(s, {}, true).report;
+  for (const d of [{ night: 30 }, { night: 0 }, { night: 45, input: 110 }]) {
+    const r = step(s, d, true).report;
+    const page = brief(s, prior, r, 'night', true);
+    const delta = num(Math.abs(Math.round(r.profit - base.profit)));
+    for (const k of ['profit-explain', 'impact-strip', 'quick-total']) {
+      assert.ok(
+        page
+          .split('class="' + k + '"')[1]
+          .split('</button>')[0]
+          .includes(delta),
+        k,
+      );
+    }
+    const drivers = deskView(s, prior, r, 'night', { pane: 'effect' });
+    assert.match(drivers, /value="plan" selected/);
+    assert.ok(drivers.includes(delta));
+    assert.match(drivers, /value="alt"/);
+  }
+});
+
+test('История показывает ввод оборудования, запуск проекта и окончание аренды в верные месяцы', () => {
+  setLang('en');
+  let s = initial();
+  for (let i = 1; i <= 7; i++) s = step(s, i === 1 ? { buy: 8, project: 2, night: 15 } : {}).state;
+  const rows = journal(s);
+  assert.equal(rows[0].edits.length, 3);
+  assert.equal(rows[1].edits.length, 0);
+  assert.equal(rows[2].events.filter((x) => x.includes('✓') || x.includes('Delivered')).length, 2);
+  assert.ok(rows[6].events.some((x) => x.includes('Lease ended')));
+  const desk = deskView(s, null, step(s, {}, true).report, 'night', { pane: 'history' });
+  assert.equal((desk.match(/data-journal=/g) || []).length, 7);
 });

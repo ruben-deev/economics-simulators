@@ -55,8 +55,19 @@ function machines(state, d, m) {
   const rentCost = totalOf(leases, (x) => x.rate * x.units * 4 * HOURS);
   const dep = totalOf(active, (x) => (t - x.start < 36 ? (x.units * x.cost) / 36 : 0));
   const book = totalOf(fleet, (x) => x.units * x.cost * cap(1 - (t - x.start + 1) / 36, 0, 1));
+  // A paid, transferable order is an asset, not productive capacity.
+  // Mark it to the cheaper of invoice and equivalent replacement, net
+  // of 6% assignment costs and the time remaining before delivery.
+  const pipeline = fleet.filter((x) => x.start > t);
+  const pendingCost = totalOf(pipeline, (x) => x.units * x.cost);
+  const pendingUnits = totalOf(pipeline, (x) => x.units);
+  const pendingValue = totalOf(
+    pipeline,
+    (x) =>
+      (x.units * Math.min(x.cost, (m.unit * x.speed) / m.speed) * 0.94) / (1 + 0.16 / 12) ** (x.start - t),
+  );
   const salvage = totalOf(
-    fleet,
+    active,
     (x) =>
       x.units *
       Math.min(x.cost, (m.unit * x.speed) / m.speed) *
@@ -66,7 +77,22 @@ function machines(state, d, m) {
     leases,
     (x) => Math.max(0, x.rate - (m.rent * x.speed) / m.speed) * 720 * x.units * (x.end - t),
   );
-  return { fleet, leases, own, rented, ownEq, capacity, rentCost, dep, book, salvage, overhang };
+  return {
+    fleet,
+    leases,
+    own,
+    rented,
+    ownEq,
+    capacity,
+    rentCost,
+    dep,
+    book,
+    pendingCost,
+    pendingUnits,
+    pendingValue,
+    salvage,
+    overhang,
+  };
 }
 
 // Representative day repeated over the month. Batch jobs keep their
@@ -177,6 +203,7 @@ function produce(state, d, m, plant, deal, tech, generation) {
       ),
       loss: sum((x) => x.loss),
       price: offers[i].price,
+      qualifies: offers[i].qualifies,
       build: offers[i].build,
       hostCost: offers[i].hostCost,
       credits: sum((x) => x.credits),
@@ -275,10 +302,21 @@ export function valuation(history, r) {
   // Build a six-month earnings record before paying the full multiple.
   // At opening, the only observable valuation is the invested capital.
   const evidence = Math.min(1, history.length / 6);
-  const ev = Math.max(r.salvage, (1 - evidence) * r.book + evidence * operating) - r.overhang;
+  const activeBook = r.book - r.pendingCost;
+  const franchise = (1 - evidence) * activeBook + evidence * operating;
+  const ev = Math.max(r.salvage, franchise) + r.pendingValue - r.overhang;
   const net = r.cash + r.ar - r.debt;
   const equityValue = r.cash < 0 ? distressedSale(Math.max(0, ev), 0) + net : Math.max(0, ev + net);
-  return { ev, equityValue: Math.max(0, equityValue), multiple, operating, evidence };
+  return {
+    ev,
+    equityValue: Math.max(0, equityValue),
+    multiple,
+    operating,
+    evidence,
+    growth,
+    margin,
+    franchise,
+  };
 }
 
 export function step(state, input = {}, forecast = false) {
@@ -366,6 +404,9 @@ export function step(state, input = {}, forecast = false) {
     rentCost: p.rentCost,
     dep: p.dep,
     book: p.book,
+    pendingUnits: p.pendingUnits,
+    pendingCost: p.pendingCost,
+    pendingValue: p.pendingValue,
     salvage: p.salvage,
     overhang: p.overhang,
     generation,

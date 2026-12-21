@@ -8,7 +8,7 @@ import { contractOffer } from '../model/market.js';
 import { differences, budget, factors } from '../model/analysis.js';
 import { say, usd, valueName } from './render.js';
 
-import { deskView, leversRail, linkExplanation, decisionScene } from './desk.js';
+import { cueFor, deskView, leversRail, linkExplanation, decisionScene } from './desk.js';
 import { hallScene, twinHall, loadSwitch, roomDetails } from './center.js';
 const whole = (x) => (Math.round(x) < 0 ? '−' : '') + '$' + num(Math.abs(Math.round(x)));
 const deltaText = (x) => (Math.round(x) > 0 ? '+' : '') + whole(x);
@@ -68,6 +68,7 @@ export function topicFor(s, r, chosen) {
       update = market.models.includes(m);
     const wait = Math.max(...x.windows.map((w) => w.wait));
     const wave = market.rows.some((row) => row.launch === m);
+    const qualified = market.rows.some((row) => row.threshold && row.launch === m);
     const canInvest = s.history.slice(0, m - 1).filter((u) => u.d.project).length < 4 + market.version;
     const need = {
       night:
@@ -83,7 +84,7 @@ export function topicFor(s, r, chosen) {
         m > 33 || !canInvest
           ? 0
           : 0.55 + Math.min(0.8, crowd) + 0.35 * (market.version - x.generation) + (update ? 3 : 0),
-      portfolio: 0.55 + Math.min(1.7, ratio(x.filled - x.success, x.filled) * 6),
+      portfolio: (qualified ? 3 : 0) + 0.55 + Math.min(1.7, ratio(x.filled - x.success, x.filled) * 6),
       service: 0.55 + Math.min(1.8, (x.credits / income) * 25 + wait / 650),
       deal: x.deal?.end >= m || m > 34 ? 0 : 0.65 + idle * 2.7,
       batchDeal:
@@ -112,6 +113,7 @@ function question(k, s, r) {
     say('Сколько брать за текст клиента?', 'What should customers pay for the prompt?'),
     say('Сколько брать за ответ?', 'What should customers pay for the answer?'),
   ];
+  const newWork = r.market.rows.findIndex((row) => row.screened);
   const words = {
     night: [
       t('welcomeTension'),
@@ -193,10 +195,15 @@ function question(k, s, r) {
     ],
     portfolio: [
       say('Какой модели доверить задачи?', 'Which model should handle the work?'),
-      say(
-        'Lite дешевле, Pro реже ошибается. Можно дать Pro только сложных клиентов или поручить ей исправлять ошибки Lite.',
-        'Lite costs less. Pro makes fewer mistakes. Use Pro for complex customers or to retry failed Lite requests.',
-      ),
+      newWork >= 0
+        ? say(
+            `${t(r.segments[newWork].id)} требуют 90% верных ответов с первой попытки для новых задач. Сейчас ${pct(1 - r.segments[newWork].unit.retry, 1)}. Повтор не засчитывают.`,
+            `New tasks in ${t(r.segments[newWork].id)} require 90% first-pass success. You deliver ${pct(1 - r.segments[newWork].unit.retry, 1)}. Retries do not count.`,
+          )
+        : say(
+            'Lite дешевле, Pro реже ошибается. Можно дать Pro только сложных клиентов или поручить ей исправлять ошибки Lite.',
+            'Lite costs less. Pro makes fewer mistakes. Use Pro for complex customers or to retry failed Lite requests.',
+          ),
     ],
     batchDeal: [
       say('Поощрять тех, кто может подождать?', 'Reward customers who can wait?'),
@@ -258,7 +265,7 @@ function choices(s, r, key) {
   });
   const selected = r.d[key];
   if (options.length > 5 || ['project', 'loan', 'deal'].includes(key)) {
-    return `<select id="guide-choice" data-select="${key}" aria-label="${t(key)}">${options
+    return `<select id="guide-choice" data-select="${key}" class="${selected !== (s.policy[key] ?? 0) ? 'edited' : ''}" aria-label="${t(key)}">${options
       .map((v) => `<option value="${v}" ${v === selected ? 'selected' : ''}>${labelFor(key, v)}</option>`)
       .join('')}</select>`;
   }
@@ -431,9 +438,9 @@ export function receipt(s, prior) {
     <b>${t('month')} ${s.month} · ${t('actual')}</b>
     <strong class="${tone(r.profit)}">${t('profit')} ${whole(r.profit)}</strong></div>
     <p>${impact}</p>
-    ${!changes.length && !night ? `<p class="fine">${detail}</p>` : ''}
+
     <button class="quiet fact-link" data-fact-ledger>${say('Разобрать прибыль', 'Explain profit')} ↗</button><details><summary>${say('Откуда эти цифры?', 'How did that happen?')}</summary>
-    <p>${changes.length || night ? detail : say(`Выручка ${whole(r.revenue)}, расходы ${whole(r.revenue - r.profit)}.`, `Revenue ${whole(r.revenue)}, expenses ${whole(r.revenue - r.profit)}.`)} ${changes.length || night ? say('Оба варианта рассчитаны при одинаковых условиях рынка.', 'Both plans faced the same market conditions.') : ''}</p>
+    <p>${changes.length || night ? detail : detail + ' ' + say(`Выручка ${whole(r.revenue)}, расходы ${whole(r.revenue - r.profit)}.`, `Revenue ${whole(r.revenue)}, expenses ${whole(r.revenue - r.profit)}.`)} ${changes.length || night ? say('Оба варианта рассчитаны при одинаковых условиях рынка.', 'Both plans faced the same market conditions.') : ''}</p>
     <button class="quiet" data-action="inspect">${say('Разобрать месяц подробнее', 'See the monthly breakdown')} →</button></details>
     </section>`;
 }
@@ -463,13 +470,20 @@ export function brief(s, prior, r, key, stored, view = {}) {
   const edits = differences(s, r);
   const delta = edits.length ? r.profit - step(s, {}, true).report.profit : 0;
   const extras = edits.filter((x) => x.key !== key);
-  const before = key === 'night' ? 0 : (s.policy[key] ?? 0);
   const future = budget(s, r.d);
-  const without = before === r.d[key] ? future : budget(s, { ...r.d, [key]: before });
+  const without = edits.length ? budget(s, {}) : future;
   const alt = without.rows[0];
-  const scene = ['night', 'rent', 'burst'].includes(key)
-    ? twinHall(r, 'guide')
-    : decisionScene(s, r, key, view, alt, future, without);
+  const singleBase =
+    edits.length > 1 && edits.some((x) => x.key === key)
+      ? budget(s, { ...r.d, [key]: s.policy[key] ?? 0 })
+      : without;
+  const scene = decisionScene(s, r, key, view, singleBase.rows[0], future, singleBase);
+  const fleet = `<div class="fleet-strip">
+  <button data-fleet="buy">${say('Свои', 'Owned')} <b>${r.owned}</b></button>
+  <button data-fleet="rent">${say('Аренда', 'Leased')} <b>${r.rented}</b></button>
+  <button data-fleet="burst">${say('Облако', 'Cloud')} <b>${num(r.cloud / 720, 1)}/${r.d.burst}</b></button>
+  <button data-fleet="buy">${say('В пути', 'Ordered')} <b>${r.pendingUnits}</b></button>
+  </div>`;
   const fixed = key === 'night' ? '' : terms;
   const titleLine = `<span class="stage">${t('month')} ${r.month} / 36</span>`;
   return `${guideHead()}
@@ -482,14 +496,17 @@ export function brief(s, prior, r, key, stored, view = {}) {
     <section class="choice" data-current="${key}">
       <div class="between">${titleLine}
       <button class="quiet" data-action="topics">${say('Другой вопрос', 'Change topic')} ↗</button></div>
-      <h2>${title}</h2><p>${context}</p>
-      ${scene}
+      <h2>${title}</h2>${key === 'night' && first ? `<p>${context}</p>` : `<p class="why-now">◆ ${cueFor(s, r, key)}</p>`}
+      ${twinHall(r, 'guide')}
+      ${fleet}
       ${key === 'night' ? `<div class="move-hint">${say('Тяните слева направо или выберите скидку', 'Drag from day to night or pick a discount')}</div>${loadSwitch(r)}` : choices(s, r, key)}
-      ${fixed ? `<p class="terms">${fixed}</p>` : ''}
-      ${extras.length ? `<div class="extras">${say('Также в плане', 'Also planned')} · ${extras.map((x) => t(x.key) + ' ' + labelFor(x.key, x.after)).join(', ')}</div>` : ''}
       <div class="forehead between">${say('Прогноз на месяц', 'Monthly forecast')}<button class="quiet" data-drill="scenarios">${say('Сравнить варианты', 'Compare options')} ↗</button></div>
       ${forecastStrip(r)}
       <div class="feedback">${linkExplanation(s, r, alt, key, future, without)}</div>
+      ${key !== 'night' ? `<p class="explanation">${context}</p>` : ''}
+      ${fixed ? `<p class="terms">${fixed}</p>` : ''}
+      ${scene}
+      ${extras.length ? `<div class="extras">${say('Также в плане', 'Also planned')} · ${extras.map((x) => t(x.key) + ' ' + labelFor(x.key, x.after)).join(', ')}</div>` : ''}
     </section>
     <div class="turn-dock">
     <button class="quick-total" data-drill="${edits.length ? 'effect' : 'pnl'}">

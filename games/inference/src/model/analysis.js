@@ -1,5 +1,5 @@
 import { createInitialState, step, finalScore } from './engine.js';
-import { POLICY, ACTIONS, VERSION, totalOf } from './config.js';
+import { POLICY, ACTIONS, VERSION, START, totalOf } from './config.js';
 import { safeGameCode } from '../../../../shared/challenge.js';
 
 export function factors(prev, r) {
@@ -20,6 +20,45 @@ export function factors(prev, r) {
     key,
     delta: sign * (r[key] - (prev ? prev[key] : 0)),
   }));
+}
+
+// Sequential bridge. Change earnings at the old multiple, then growth,
+// then the evidence weight. A resale floor and forced sale are explicit.
+export function valueBridge(prev, r) {
+  const openingBook = START - (r.cash - r.fcf - r.loan);
+  const a = prev || {
+    cash: START - openingBook,
+    book: openingBook,
+    margin: 0,
+    multiple: 1 / 0.16,
+    evidence: 0,
+    franchise: openingBook,
+    salvage: 0,
+    pendingCost: 0,
+    pendingValue: 0,
+    overhang: 0,
+    ar: 0,
+    debt: 0,
+    ev: openingBook,
+    equityValue: START,
+  };
+  const book = (x) => x.book - x.pendingCost;
+  const earnings = (x) => Math.max(0, x.margin) * 12 * 0.79;
+  const floor = (x) => Math.max(0, x.salvage - x.franchise);
+  const distress = (x) => x.equityValue - (x.ev + x.cash + x.ar - x.debt);
+  return {
+    earnings: a.evidence * (earnings(r) - earnings(a)) * a.multiple,
+    growth: a.evidence * earnings(r) * (r.multiple - a.multiple),
+    fleet: (1 - a.evidence) * (book(r) - book(a)),
+    evidence: (r.evidence - a.evidence) * (r.operating - book(r)),
+    floor: floor(r) - floor(a),
+    pipeline: r.pendingValue - a.pendingValue,
+    leases: a.overhang - r.overhang,
+    cash: r.cash - a.cash,
+    ar: r.ar - a.ar,
+    debt: a.debt - r.debt,
+    sale: distress(r) - distress(a),
+  };
 }
 
 export function differences(state, r) {
@@ -102,7 +141,7 @@ export function readRun(raw, seed) {
   if (
     !x ||
     x.game !== 'INFERENCE' ||
-    ![VERSION, '1.1.0', '1.0.0'].includes(x.version) ||
+    ![VERSION, '2.0.0', '1.1.0', '1.0.0'].includes(x.version) ||
     typeof x.seed !== 'string' ||
     x.seed !== safeGameCode(x.seed) ||
     !x.seed ||
@@ -122,13 +161,13 @@ export function readRun(raw, seed) {
   return s;
 }
 
-// A forward budget uses public releases and the midpoint demand curve only.
+// A forward budget uses public releases and explicit demand assumptions.
 // Purchases, leases, debt draws and project starts are never repeated.
-export function budget(state, plan, n = 6) {
+export function budget(state, plan, n = 6, scenario = true) {
   let s = state;
   const rows = [];
   while (!s.done && rows.length < n) {
-    const next = step(s, rows.length ? {} : plan, true);
+    const next = step(s, rows.length ? {} : plan, scenario);
     rows.push(next.report);
     s = next.state;
   }
@@ -193,6 +232,13 @@ export function financeCsv(state) {
     'cash',
     'roic',
     'ev',
+    'pendingUnits',
+    'pendingCost',
+    'pendingValue',
+    'overhang',
+    'multiple',
+    'margin',
+    'growth',
     'equityValue',
     'revenueHour',
     'cmHour',

@@ -9,6 +9,7 @@ import { pathToFileURL } from 'node:url';
 import assert from 'node:assert/strict';
 
 export const sets = {
+  unseen3: Array.from({ length: 180 }, (_, i) => 'v3-out-of-sample-' + i),
   confirm: Array.from({ length: 128 }, (_, i) => 'ui-final-' + i),
   common: SEEDS,
   holdout: Array.from({ length: 144 }, (_, i) => 'holdout-' + i),

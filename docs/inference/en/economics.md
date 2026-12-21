@@ -47,7 +47,7 @@ With ten daytime and four nighttime sales, profit is `14 × 80 − 1050 = 70`. A
 
 ## Market and commitments
 
-Five customer groups differ in elasticity, context, accuracy, growth and urgency. A new use case expands one segment and lengthens prompts. Each segment varies by up to 17% around its forecast. The market splits between you, two rivals and outside options by successful-task cost, accuracy, sales and reputation. Some enterprise customers self-host. Demand blends 54% current choice with 46% retained usage.
+Five customer groups differ in elasticity, context, accuracy, growth and urgency. A new use case expands one segment and lengthens prompts. A shared ±18% order cycle multiplies independent segment variation of up to ±14%. Overnight preferences and reserved usage vary separately. Stress scenarios hold the common shock at −18% and +18%, pair it with low and high willingness to wait and use 52% and 120% of reserved volumes. These are sensitivities. Realised outcomes may lie outside them. The market splits between you, two rivals and outside options by successful-task cost, accuracy, sales and reputation. Some enterprise customers self-host. Demand blends 54% current choice with 46% retained usage.
 
 Flux and Meridian pay for their own capacity and staff. High utilisation pushes up prices and capacity. Each can invest 26% of positive operating surplus into efficiency. Losses freeze investment. Different player actions change competitor responses on the same market.
 
@@ -58,6 +58,10 @@ Reserved S and XL offer 10% off the corresponding fixed volume. Actual usage ran
 Batch jobs fill spare fleet hours in the intake window and the next three windows before using remaining on-demand capacity. We model a repeating day. A daytime job executed at night keeps its intake price. An overnight intake gets the larger applicable discount.
 
 Organic night share and the discount required to persuade users to wait vary by market and over time. The same offer can unlock fresh orders or mostly cut existing bills. Geographic mix and response curves are game assumptions.
+
+Set aside the latent project pool before allocating the regular market. Its share is `min(42%, 0.19 × segment flexibility × pool size × shift propensity)`. Discount adoption unlocks these projects. The provider wins a share based on the final price per success versus alternatives, quality and reputation. Customers lost at high list prices do not join this pool. Only the extra discount beyond a batch rebate induces overnight usage.
+
+New unattended workflows in developer, interactive and bulk markets require 90% first-pass accuracy. The incremental volume compares prices with Pro while ordinary orders retain their earlier benchmark. New enterprise bids vary over time. Once accepted the price stays fixed.
 
 Start one engineering project per month. Expense the project now and pay ongoing support after two or three months of implementation. Quantisation trades accuracy for throughput. Batching adds 90 ms. Speculative decoding adds 45 ms and favours predictable output. Each model migration adds maintenance.
 
@@ -76,8 +80,10 @@ Closing cash = opening cash + FCF + change in debt
 
 The team and office cost $137,000 per month plus $136 per GPU for racks. Lease and on-demand rates are quoted per physical hour. Divide by the generation speed to compare a G1-equivalent hour. Before supply adjustments, a unit of work follows the index `0.992^(month − 1) × 0.80^(generation − 1)`. Convert work to physical hours once.
 
-For months one through six the earnings valuation receives a weight of `month / 6` and fleet book value the remaining weight. Apply the resale floor after this blend.
+For months one through six the earnings valuation receives a weight of `month / 6` and active fleet book value the remaining weight. Apply the resale floor after this blend.
 
-Credit limit is $2.4M. ROIC annualises current after-tax EBIT over fleet book value plus receivables. Capital cost is 16%. Capitalise positive trailing six-month mean after-tax EBIT with a multiple of `(1 + 0.88 × smoothed revenue growth) / 0.16`, clipping growth to ±35%. Take the higher of earnings value and hardware resale and deduct above-market lease commitments for EV. Add cash and receivables and subtract debt. Negative cash triggers a distressed sale at 28% of positive EV. Equity is floored at zero.
+Credit limit is $2.4M. ROIC annualises current after-tax EBIT over fleet book value plus receivables. Capital cost is 16%. Capitalise positive trailing six-month mean after-tax EBIT with a multiple of `(1 + 0.88 × smoothed revenue growth) / 0.16`, clipping growth to ±35%. Take the higher of earnings value and hardware resale and deduct excess rent through lease expiry, including months after M36. Add the transfer value of paid orders in transit for EV.
+
+For an undelivered order use the lower of invoice and current equivalent replacement cost, times `0.94 / (1 + 0.16 / 12)^months to delivery`. The 6% transfer charge and 16% capital cost are game assumptions. Count the order in invested capital immediately. On delivery it joins the active fleet and loses its separate transfer value. Cash attributes changes in equity to EBIT at the old multiple, then changes in growth and earnings weight, resale, pending orders, excess rent and the balance sheet. Add cash and receivables and subtract debt. Negative cash triggers a distressed sale at 28% of positive EV. Equity is floored at zero.
 
 The six-month projection assumes unchanged policy. The accounting bridge reconciles net income. Each change is also evaluated by removing it in isolation. In the final replay an undone policy stays reversed until its next change. Later decisions including credit remain fixed. Effects overlap and cannot be summed. The replay evaluates a specified alternative and makes no optimality claim.

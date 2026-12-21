@@ -4,11 +4,13 @@ import { createRng } from '../../../shared/rng.js';
 import { SEEDS } from '../../../shared/tools/measure.js';
 import { ACTIONS, OPTIONS, POLICY, SEGMENTS, HOURS, START, totalOf } from '../src/model/config.js';
 import { taskUnit, shiftLoad, dispatch, tariff } from '../src/model/work.js';
-import { marketAt } from '../src/model/market.js';
+import { marketAt, marketRows } from '../src/model/market.js';
 import { createInitialState, step, finalScore, scheduleBatch } from '../src/model/engine.js';
 import { ledgerRows, profitBridge } from '../src/ui/desk.js';
 import { openings } from '../tools/release.mjs';
 import {
+  budget,
+  valueBridge,
   factors,
   financeCsv,
   debrief,
@@ -163,6 +165,10 @@ test('Физический баланс, P&L, денежный поток и м�
         r.profit - (prev ? prev.profit : 0),
         totalOf(factors(prev, r), (x) => x.delta),
       );
+      near(
+        r.equityValue - (prev?.equityValue ?? START),
+        totalOf(Object.values(valueBridge(prev, r)), (v) => v),
+      );
       near(r.cloudCost, r.cloud * r.market.spot);
       near(r.variable, r.network + r.processing + r.energyUse + r.cloudCost);
       near(
@@ -242,7 +248,7 @@ test('План учитывает заказ один раз и включает
 });
 
 test('Рост выручки и прибыли может привести к продаже за долги из-за отсрочки', () => {
-  const s = createInitialState('замер-20');
+  const s = createInitialState('замер-76');
   const expansion = { buy: 32, night: 30 };
   const a = step(s, expansion).report;
   const b = step(s, { ...expansion, deal: 2 }).report;
@@ -334,4 +340,107 @@ test('Откат одного изменения сверяет деньги, п
     near(Number(v[head.indexOf('profit')]), s.history[i].profit);
     near(Number(v[head.indexOf('plan_night')]), s.history[i].d.night);
   });
+});
+
+test('Одинаковая скидка не привлекает больше новых задач при повышении конечной цены', () => {
+  for (const seed of SEEDS) {
+    const s = createInitialState(seed);
+    for (const month of [1, 27, 36]) {
+      const m = marketAt(seed, month, true);
+      const clear = (price, batchDeal = 0) =>
+        marketRows(
+          s,
+          m,
+          { ...POLICY, night: 30, input: price, output: price, batchDeal },
+          {},
+          m.version,
+          null,
+        );
+      const low = clear(65),
+        high = clear(200);
+      for (const [i, x] of high.offers.entries()) {
+        assert.ok(x.added < low.offers[i].added);
+        assert.ok(x.demand <= x.regular && x.added <= x.latent);
+        near(x.regular + x.latent, m.rows[i].volume * (1 - x.build));
+        near(
+          totalOf(
+            high.rows.filter((y) => y.i === i),
+            (y) => y.tasks,
+          ),
+          x.demand + x.added,
+        );
+      }
+      const batch = clear(100, 50).offers[4];
+      near(batch.moved, 0);
+      near(batch.added, 0);
+    }
+  }
+});
+
+test('До поставки оценивается право на заказ, после неё только работающий парк', () => {
+  const first = step(createInitialState('NIGHT'), { buy: 8 });
+  const second = step(first.state),
+    third = step(second.state);
+  assert.equal(first.report.pendingUnits, 8);
+  assert.equal(second.report.pendingUnits, 8);
+  assert.equal(third.report.pendingUnits, 0);
+  assert.equal(third.report.owned, 40);
+  near(first.report.pendingCost, first.report.capex);
+  near(third.report.pendingValue, 0);
+  near(third.report.pendingCost, 0);
+  const start = first.report.market.releases[0];
+  const before = replay(
+    'NIGHT',
+    Array.from({ length: start - 2 }, () => ({})),
+  );
+  const order = step(before, { buy: 8 });
+  assert.ok(step(order.state).report.pendingValue < order.report.pendingValue);
+  const s = replay(
+    'NIGHT',
+    Array.from({ length: 35 }, () => ({})),
+  );
+  assert.equal(s.month, 35);
+  const a = step(s).report,
+    b = step(s, { buy: 8 }).report;
+  near(b.ev - a.ev, b.pendingValue);
+  near(b.equityValue - a.equityValue, b.pendingValue - b.capex);
+  near(b.pendingValue, (0.94 * b.capex) / (1 + 0.16 / 12) ** 2);
+  near(a.dep, b.dep);
+  near(a.capacity, b.capacity);
+  assert.ok(b.ev > a.ev && a.equityValue > b.equityValue);
+});
+
+test('Слабый и сильный рынки меняют нагрузку без подглядывания в состоявшийся ход', () => {
+  const s = createInitialState('NIGHT');
+  const d = { night: 30, buy: 8, deal: 3 };
+  const actual = step(s, d);
+  const low = budget(s, d, 6, 'soft'),
+    mid = budget(s, d),
+    high = budget(s, d, 6, 'rush');
+  assert.ok(low.rows[0].tasks < mid.rows[0].tasks && mid.rows[0].tasks < high.rows[0].tasks);
+  for (const f of [low, mid, high]) {
+    assert.equal(f.minCash, Math.min(...f.rows.map((x) => x.cash)));
+    assert.equal(f.rows.filter((x) => x.capex > 0).length, 1);
+    assert.equal(f.rows[0].deal.fee, f.rows[1].deal.fee);
+  }
+  assert.deepEqual(actual, step(s, d));
+});
+
+test('Для нового применения проверяется первый ответ. Fallback улучшает итог, но не первый ответ', () => {
+  let cases = 0;
+  for (const seed of SEEDS) {
+    const m = marketAt(seed, 36, true),
+      i = m.rows.findIndex((x) => x.screened > 0);
+    if (i < 0) continue;
+    cases++;
+    const offer = (portfolio) =>
+      marketRows(createInitialState(seed), m, { ...POLICY, portfolio }, {}, 2, null).offers[i];
+    const a = offer(0),
+      b = offer(1),
+      pro = offer(2);
+    assert.equal(a.qualifies, b.qualifies);
+    assert.ok(b.u.success >= a.u.success);
+    assert.equal(pro.qualifies, true);
+  }
+  assert.ok(cases > 0);
 });

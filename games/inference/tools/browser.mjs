@@ -8,7 +8,7 @@ const lines = [];
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN });
   const url = (process.env.AUDIT_ROOT || 'http://127.0.0.1:8080') + '/games/inference/';
-  const offline = pathToFileURL(path.resolve('games/inference/dist/inference-ai-simulator-v2.0.0.html')).href;
+  const offline = pathToFileURL(path.resolve('games/inference/dist/inference-ai-simulator-v3.0.0.html')).href;
   const errors = [];
   for (const [width, lang, target] of [
     [1440, 'ru', url],
@@ -79,6 +79,8 @@ const lines = [];
     assert.ok((await p.locator('.moneyline').count()) > 14);
     await pane('flow');
     await pane('cash');
+    await p.locator('.value-bridge summary').click();
+    assert.equal(await p.locator('.value-bridge details[open]').count(), 1);
     await pane('unit');
     await back();
     const halls = p.locator('.hall');
@@ -137,6 +139,12 @@ const lines = [];
     assert.match(await p.locator('.receipt').innerText(), /30%/);
     assert.equal(await p.locator('.choice').getAttribute('data-current'), 'burst');
     await p.click('[data-fact-ledger]');
+    await pane('history');
+    await p.selectOption('[data-metric]', 'cash');
+    await p.locator('#diary-chart').waitFor();
+    await p.click('[data-journal="1"]');
+    assert.equal(await p.locator('[data-history]').inputValue(), '1');
+    await pane('effect');
     await p.selectOption('[data-comparison]', 'forecast');
     assert.ok((await p.locator('.bridge-line').count()) > 1);
     await pane('scenarios');
@@ -165,9 +173,12 @@ const lines = [];
       await p.waitForSelector('#poster canvas');
       await check('final');
       lines.push(await p.locator('#result-line').inputValue());
-      assert.match(lines[lines.length - 1], /\|36\|#/);
+      assert.match(lines[lines.length - 1], /^INFERENCE·3\|v3\.0\.0\|.+\|36\|#/);
 
-      assert.match(await p.locator('#result-url').inputValue(), /raw\.githack\.com\/ruben-deev\/economics-simulators\/[0-9a-f]{12,40}\/games\/inference\/index\.html\?lang=(en|ru)&code=2026-w52$/);
+      assert.match(
+        await p.locator('#result-url').inputValue(),
+        /raw\.githack\.com\/ruben-deev\/economics-simulators\/[0-9a-f]{12,40}\/games\/inference\/index\.html\?lang=(en|ru)&code=2026-w52$/,
+      );
       await p.click('[data-tab=archive]');
       await p.selectOption('[data-history]', '1');
       await pane('effect');
@@ -184,6 +195,10 @@ const lines = [];
       await p.click('[data-tab=compare]');
       await p.setInputFiles('#import-log', await file.path());
       await p.waitForSelector('#legend0 span:nth-child(2)');
+      assert.equal(await p.locator('select[data-metric] option').count(), 11);
+      await p.selectOption('[data-metric]', 'profit');
+      await p.locator('#trend0').click();
+      await p.locator('.chart-probe [data-journal]').waitFor();
       await p.click('[data-tab=result]');
       const pic = p.waitForEvent('download');
       await p.click('[data-action=share]');
@@ -207,8 +222,17 @@ const lines = [];
           await p.selectOption('[data-history]', '1');
           await pane('scenarios');
           assert.match(await p.locator('.scenario[aria-pressed=true]').innerText(), /30%/);
-          await back();
+          await p.click('.ledger [data-action=full]');
+          assert.match(await p.locator('.summary').innerText(), /M1\b/);
+          await tap('guide');
+          await p.locator('[data-fleet=rent]').click();
+          assert.equal(await p.locator('.choice').getAttribute('data-current'), 'rent');
         }
+        assert.equal(await p.locator('.choice .hall').count(), 2);
+        assert.equal(
+          await p.locator('.setting.attention.opened').getAttribute('data-setting'),
+          await p.locator('.choice').getAttribute('data-current'),
+        );
         await check('guide' + i);
         await tap('play');
       }

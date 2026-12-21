@@ -36,13 +36,13 @@ import {
   directors,
 } from './render.js';
 
-import { deskView } from './desk.js';
+import { deskView, journal, chartLabels, chartValue, journalLegend } from './desk.js';
 import { twinHall } from './center.js';
 import { brief, briefing, roomPanel, receipt, topicMenu, topicFor, topicGroups } from './guide.js';
 const JUMP_PANELS = { infra: 'group', units: 'tab', market: 'tab' };
-const SAVE = 'inference-v2',
-  TOP = 'inference-top-v2',
-  TAG = 'INFERENCE';
+const SAVE = 'inference-v3',
+  TOP = 'inference-top-v3',
+  TAG = 'INFERENCE·3';
 const byId = (id) => document.getElementById(id);
 const button = (key, label = t(key), css = '') =>
   `<button class="btn ${css}" data-action="${key}">${label}</button>`;
@@ -70,9 +70,9 @@ let impacts = null,
   stored = true;
 const gameLine = () =>
   resultString({ tag: TAG, version: VERSION, seed: game.seed, score: score(game), turns: game.month });
-// Pin the tested 2.0 market and rules. Cached branch assets may belong to a prior version.
+// Pin the tested 3.0 market and rules. Cached branch assets may belong to a prior version.
 const previewBase =
-  'https://raw.githack.com/ruben-deev/economics-simulators/d3ab3f8c575f/games/inference/index.html';
+  'https://raw.githack.com/ruben-deev/economics-simulators/codex/inference/games/inference/dist/inference-ai-simulator-v3.0.0.html';
 const isSite = () => location.hostname === 'ruben-deev.github.io';
 const gameUrl = () =>
   (isSite() || location.hostname === 'raw.githack.com' ? location.origin + location.pathname : previewBase) +
@@ -120,13 +120,17 @@ function showWelcome() {
   guided = intro = true;
   topic = 'night';
 }
-function headerHtml() {
+function headerHtml(r) {
   const values = [
-    [t('month'), (game.done ? game.month : game.month + 1) + ' / 36'],
-    [t('cash'), usd(game.cash)],
-    [t('equityValue'), usd(score(game))],
+    [t('month'), (actual ? r.month : game.month + 1) + ' / 36'],
+    [t('cash'), usd(actual ? r.cash : game.cash)],
+    [t('equityValue'), usd(actual ? r.equityValue : score(game))],
   ];
-  if (game.month) values.push([t('profit') + ' M' + game.month, signed(lastOf(game).profit)]);
+  if (game.month)
+    values.push([
+      t('profit') + ' M' + (actual ? r.month : game.month),
+      signed(actual ? r.profit : lastOf(game).profit),
+    ]);
   return `<div class="brand"><div class="chip"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
     <div><div class="brand-title">INFERENCE</div><div class="brand-sub">AI Infrastructure Economics</div></div></div>
     <div id="kpis" class="kpis">${values.map(([k, v]) => `<div class="kpi"><div class="k-label">${k}</div><div class="k-value">${v}</div></div>`).join('')}</div>
@@ -144,12 +148,18 @@ function summary(r, baseline) {
 
 function trends(s) {
   const alt = other;
-  const labels = [t('equityValue'), t('revenue'), t('profit'), t('utilization')];
+  const labels = chartLabels();
+  const key = view.metric || 'equityValue';
   return `<section class="panel">${title(t('chart') + ' · ' + s.seed)}
     <div class="row">${button('download')}${button('csv', 'CSV')}<label class="btn">${t('importLog')}<input type="file" id="import-log" accept=".json" hidden></label></div>
     ${note(say('Загрузи JSON ходов с тем же кодом. Счёт пересчитается локально.', 'Choose a move log with the same code. Scores are recomputed locally.'))}
     ${alt ? lineItem(say('Вторая партия', 'Other run'), usd(score(alt))) : ''}
-    ${labels.map((label, i) => `<h3>${label}</h3><div class="legend" id="legend${i}"></div><canvas class="trend" id="trend${i}"></canvas>`).join('')}
+    ${alt?.sourceVersion && alt.sourceVersion !== VERSION ? note(say(`Ходы из v${alt.sourceVersion} пересчитаны по правилам v${VERSION}.`, `Moves from v${alt.sourceVersion} replayed under v${VERSION} rules.`)) : ''}
+    <select data-metric aria-label="${t('chart')}">${Object.entries(labels)
+      .map(([k, label]) => `<option value="${k}" ${k === key ? 'selected' : ''}>${label}</option>`)
+      .join('')}</select>
+    <div class="legend" id="legend0"></div><canvas class="trend" id="trend0"></canvas>${journalLegend()}
+    <div class="chart-probe"></div>
     ${gridTable(
       [t('month'), t('decision'), 'GPU', t('profit'), ...(alt ? [say('Вторая партия', 'Other run')] : [])],
       s.history.map((x, i) => {
@@ -189,7 +199,7 @@ function trends(s) {
           (y.d.deal ? '<br>' + t('deal') + ' ' + valueName('deal', y.d.deal) : '');
         const b = alt && alt.history[i];
         return [
-          x.month,
+          `<button class="quiet" data-journal="${x.month}">M${x.month} ↗</button>`,
           route(x),
           x.owned + ' + ' + x.rented,
           signed(x.profit),
@@ -199,16 +209,57 @@ function trends(s) {
     )}</section>`;
 }
 function paintTrends() {
-  ['equityValue', 'revenue', 'profit', 'utilization'].forEach((key, i) => {
-    const canvas = byId('trend' + i);
-    if (!canvas) return;
-    const series = [game, other].filter(Boolean).map((s, j) => ({
+  const diary = byId('diary-chart');
+  if (!diary && !byId('trend0')) return;
+  const rows = journal(game);
+  const markers = rows.flatMap(({ edits }, i) => (edits.length ? [i] : []));
+  const rounds = rows.flatMap(({ events }, i) => (events.length ? [i] : []));
+  const options = (key) => ({ markers, rounds, zeroLine: true, format: (x) => chartValue(key, x) });
+  if (diary) {
+    const key = view.metric || 'equityValue';
+    drawLineChart(
+      diary,
+      [{ label: chartLabels()[key], data: game.history.map((r) => r[key]) }],
+      options(key),
+    );
+  }
+  const canvas = diary || byId('trend0');
+  const key = view.metric || 'equityValue';
+  const runs = diary ? [game] : [game, other].filter(Boolean);
+  if (!diary) {
+    const series = runs.map((s, j) => ({
       label: j ? say('Сравнение', 'Other run') : say('Вы', 'You'),
       data: s.history.map((r) => r[key]),
     }));
-    byId('legend' + i).innerHTML = legendHtml(series);
-    drawLineChart(canvas, series, { zeroLine: true, format: (x) => (i === 3 ? pct(x, 0) : usd(x)) });
-  });
+    byId('legend0').innerHTML = legendHtml(series);
+    drawLineChart(canvas, series, options(key));
+  }
+  // Shared chart plot insets: 52 px for Y labels, 10 px at right.
+  const length = Math.max(...runs.map((s) => s.month));
+  const probe = canvas.parentElement.querySelector('.chart-probe');
+  const inspect = (index) => {
+    if (!probe) return;
+    const values = runs.map((s) => (s.history[index] ? chartValue(key, s.history[index][key]) : '—'));
+    const info = rows[index];
+    const moves = info
+      ? [...info.edits.map((x) => t(x.key) + ' ' + valueName(x.key, x.after)), ...info.events]
+      : [];
+    probe.innerHTML = `<button class="journal-row" ${info ? `data-journal="${index + 1}"` : 'disabled'}><b>M${index + 1}</b><span>${moves.join(' · ') || say('Без изменений', 'Unchanged')}</span><b>${values.join(' / ')}${info ? ' ↗' : ''}</b></button>`;
+  };
+  const at = (e) =>
+    Math.min(
+      length - 1,
+      Math.max(0, Math.round(((e.offsetX - 52) / Math.max(1, canvas.clientWidth - 62)) * (length - 1))),
+    );
+  inspect(game.month - 1);
+  canvas.onpointermove = (e) => {
+    if (e.pointerType === 'mouse') inspect(at(e));
+  };
+  canvas.onclick = (e) => {
+    const i = at(e);
+    inspect(i);
+    if (diary) document.querySelector(`[data-journal="${i + 1}"]`)?.click();
+  };
 }
 
 function resultView() {
@@ -353,7 +404,9 @@ function paintCard() {
   const portrait = card.height > card.width;
   const x = portrait ? 540 : 456,
     w = portrait ? 970 : 690;
-  const address = (isSite() ? location.origin + location.pathname : previewBase).replace(/^https:\/\//, '');
+  const address = (
+    isSite() || location.hostname === 'raw.githack.com' ? location.origin + location.pathname : previewBase
+  ).replace(/^https:\/\//, '');
   ctx.save();
   ctx.setTransform(2, 0, 0, 2, 0, 0);
   const size = portrait ? 17 : 12;
@@ -398,6 +451,7 @@ function render() {
     byId('header').innerHTML = byId('footer').innerHTML = '';
     const slots = ['.left-column', '.right-column'];
     const offsets = slots.map((k) => document.querySelector(k)?.scrollTop || 0);
+    const stressOpen = document.querySelector('.stress')?.open;
     const expenseOpen = document.querySelector('.expenses')?.open;
     byId('game').innerHTML = intro
       ? briefing(game, prediction)
@@ -406,15 +460,25 @@ function render() {
       const a = document.querySelector(k);
       if (a) a.scrollTop = offsets[i];
     });
+    if (stressOpen && document.querySelector('.stress')) document.querySelector('.stress').open = true;
     if (expenseOpen && document.querySelector('.expenses')) document.querySelector('.expenses').open = true;
     renderModal();
+    paintTrends();
     return;
   }
-  const r = actual ? lastOf(game) : prediction;
+  const selected = actual ? Math.min(view.month || game.month, game.month) : prediction.month;
+  const r = actual ? game.history[selected - 1] : prediction;
   const base = actual ? null : step(game, {}, true).report;
-  const before = actual ? prior : game;
+  const before = actual
+    ? selected === game.month
+      ? prior
+      : replay(
+          game.seed,
+          game.history.slice(0, selected - 1).map((x) => x.d),
+        )
+    : game;
   const cf = compareMonth(before, r, !actual);
-  byId('header').innerHTML = headerHtml();
+  byId('header').innerHTML = headerHtml(r);
   const reportTabs = [
     ...(game.done ? ['result', 'archive'] : []),
     'load',
@@ -446,7 +510,7 @@ function render() {
           : reportPanel(tab, r, game.history[r.month - 2], cf);
   byId('game').innerHTML =
     `<div id="reports">${last && !actual ? receipt(game, prior) : ''}${['result', 'archive'].includes(tab) ? '' : summary(r, base)}
-    ${tabs(reportTabs, tab, 'tab')}${!actual && tab === 'load' ? twinHall(r, 'full') : ''}${detail}</div>${left}<div id="insights">${recap ? '<section class="panel">' + recap + '</section>' : ''}${directors(game, r)}
+    ${tabs(reportTabs, tab, 'tab')}${!actual && tab === 'load' ? twinHall(r, 'full') : ''}${detail}</div>${left}<div id="insights">${recap ? '<section class="panel">' + recap + '</section>' : ''}${directors(before, r)}
     ${!actual ? forwardPanel(budget(game, plan), budget(game, {})) : ''}
     <section class="panel">${title(say('Экономика GPU·ч', 'Per GPU-hour'))}
     ${lineItem(t('revenue'), usd(r.revenueHour, 2))}${lineItem(t('cm'), usd(r.cmHour, 2))}
@@ -556,7 +620,7 @@ function advance() {
   if (game.month === 1) markWeeklyPlayed(TAG, game.seed);
   plan = decisionsFor(game);
   topic = null;
-  view = { unit: view.unit, segment: view.segment, pane: view.pane };
+  view = { unit: view.unit, segment: view.segment, pane: view.pane, metric: view.metric };
   actual = game.done;
   tab = game.done ? 'result' : 'load';
   if (game.done) addRecord(TOP, { seed: game.seed, score: score(game), turns: game.month, line: gameLine() });
@@ -589,11 +653,34 @@ async function onClick(e) {
   const b = e.target.closest('button');
   if (!b) return;
   const x = b.dataset;
+  if (x.journal) {
+    if (game.done) tab = 'archive';
+    else guided = true;
+    view = {
+      ...view,
+      fact: true,
+      month: Number(x.journal),
+      pane: view.metric === 'equityValue' || view.metric === 'cash' || !view.metric ? 'cash' : 'effect',
+      comparison: 'prev',
+      sheet: 'right',
+    };
+    actual = game.done;
+    render();
+    const right = document.querySelector('.right-column');
+    if (right) {
+      right.scrollTop = 0;
+      window.scrollTo(0, 0);
+    } else jumpTo('reports');
+    return;
+  }
+  if (x.review !== undefined) x.drill = 'scenarios';
+  if (x.fleet) x.pick = x.fleet;
   if (x.sheetOpen || x.sheetClose !== undefined) {
     view.sheet = x.sheetOpen || '';
     const workspace = document.querySelector('.workspace');
     workspace.dataset.sheet = view.sheet;
     document.body.classList.toggle('sheet-open', !!view.sheet);
+    paintTrends();
     return;
   }
   if (x.try && !game.done) {
@@ -627,7 +714,7 @@ async function onClick(e) {
       view.month = null;
       view.pane = 'effect';
       view.fact = x.factLedger !== undefined;
-      view.comparison = x.drivers === 'night' ? 'alt' : x.drivers;
+      view.comparison = x.drivers;
       view.sheet = 'right';
     }
     render();
@@ -702,6 +789,7 @@ async function onClick(e) {
   }
   if (x.tab) {
     tab = x.tab;
+    if (tab === 'result') view.month = null;
     render();
     return;
   }
@@ -749,11 +837,19 @@ async function onClick(e) {
     view.sheet = '';
     guided = action === 'guide';
     decisionGroup = topicGroups[topic] || 'tariffs';
+    if (action === 'inspect') view.month = null;
     actual = action === 'inspect' || (action === 'full' && view.fact && !!game.month);
     tab =
       action === 'inspect'
         ? 'bridge'
-        : { unit: 'units', pnl: 'pnl', effect: 'bridge', cash: 'pnl', flow: 'load' }[view.pane] || 'load';
+        : {
+            unit: 'units',
+            pnl: 'pnl',
+            effect: 'bridge',
+            cash: 'pnl',
+            flow: 'load',
+            history: game.month ? 'compare' : 'load',
+          }[view.pane] || 'load';
     saveRun();
     render();
     if (actual) jumpTo('reports');
@@ -761,6 +857,8 @@ async function onClick(e) {
   }
   if (action === 'toggle') {
     actual = !actual;
+    view.month = null;
+    view.fact = actual;
     render();
   }
   if (action === 'reset') {
@@ -860,6 +958,12 @@ export function init() {
   enableLoadDrag();
   document.addEventListener('change', async (e) => {
     const f = e.target;
+    if (f.matches('[data-metric]')) {
+      view.metric = f.value;
+      render();
+      document.querySelector('[data-metric]')?.focus({ preventScroll: true });
+      return;
+    }
     if (f.matches('[data-options]')) {
       if (!view.fact && !game.done) {
         topic = f.value;
@@ -907,7 +1011,9 @@ export function init() {
     if (f.id === 'import-log' && f.files[0]) {
       try {
         if (f.files[0].size > 100000) throw new Error('Size');
-        const parsed = readRun(await f.files[0].text(), game.seed);
+        const raw = await f.files[0].text();
+        const parsed = readRun(raw, game.seed);
+        parsed.sourceVersion = JSON.parse(raw).version;
         if (!parsed.month) throw new Error('Empty');
         other = parsed;
         render();
@@ -971,6 +1077,7 @@ function enableLoadDrag() {
     preview.innerHTML = brief(game, prior, r, topic, stored, view);
     const live = root.querySelector('.choice');
     const fresh = preview.querySelector('.choice');
+    if (live.querySelector('.stress')?.open) fresh.querySelector('.stress').open = true;
     if (dial) {
       // Preserve pointer capture; only update text, fill and adjacent controls.
       const rail = root.querySelector('.control-rail');
@@ -1001,13 +1108,20 @@ function enableLoadDrag() {
         room.setAttribute('aria-label', match.getAttribute('aria-label'));
         room.replaceChildren(...match.childNodes);
       }
-      for (const sel of ['.outlook', '.feedback', '.control-rail'])
+      for (const sel of [
+        ...(live.querySelector('.why-now') ? ['.why-now'] : []),
+        '.outlook',
+        '.feedback',
+        '.fleet-strip',
+        '.control-rail',
+      ])
         root.querySelector(sel).replaceWith(preview.querySelector(sel));
     }
     if (root.querySelector('.expenses')?.open && preview.querySelector('.expenses'))
       preview.querySelector('.expenses').open = true;
     for (const sel of ['.ledger', '.sheet-return', '.turn-dock'])
       root.querySelector(sel).replaceWith(preview.querySelector(sel));
+    paintTrends();
     saveRun();
   });
 }

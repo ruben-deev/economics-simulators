@@ -504,3 +504,88 @@ button.scenario:disabled {cursor:default}
   .guide .decision-column .choice {scroll-margin-bottom:125px}
 }
 @media(max-width:355px) {.guide .receipt~.turn-dock .quick-total {font-size:11px}}
+
+/* The same two rooms stay in view when the question changes. */
+.fleet-strip {display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:6px 0}
+.fleet-strip button {border:1px solid #354d6c;background:#142941;border-radius:7px;cursor:pointer;color:#aecdee;font:inherit;font-size:12px;padding:7px 2px}
+.fleet-strip button:hover,.fleet-strip button:focus-visible {border-color:#72e9d2;background:#21425d}
+.fleet-strip b {color:#ebf6ff;font-size:13px;font-variant-numeric:tabular-nums}
+.choice:not([data-current=night]) .hall {display:grid;grid-template-columns:40% 1fr;align-items:center;text-align:left}
+.choice:not([data-current=night]) .hall-view {grid-row:1/3;grid-column:1}
+.choice:not([data-current=night]) .hall-time,.choice:not([data-current=night]) .hall strong {padding:4px 6px;font-size:12px}
+.choice:not([data-current=night]) .hall-time span {font-size:10px}
+.guide .why-now {color:#ffda90;font-size:14px}
+.guide .explanation {font-size:14px;color:#b1c6e1}
+.single-impact {color:#bfcef1;font-size:12px;background:none}
+.stress {margin-top:8px;font-size:13px;color:#bdd8fa}
+.stress summary,.value-bridge summary {cursor:pointer;color:#accfff}
+.stress-grid {display:grid;grid-template-columns:1.15fr repeat(3,1fr);gap:6px 3px;padding:10px 0;text-align:right;font-size:12px;font-variant-numeric:tabular-nums}
+.stress-grid>:nth-child(4n+1) {text-align:left}
+.stress-grid>:nth-child(4n+3) {color:#82efd0}
+.stress-grid>.down {color:#ffa0a1}
+.stress .fine,.guide .stress .fine {font-size:12px}
+.value-bridge .entry {font-size:13px;gap:4px}
+.value-bridge h3 {font-size:15px;margin-top:12px}
+.value-bridge b {white-space:nowrap}
+.decision-marker {color:#ffd27b;font-weight:bold}
+.event-marker,.journal-row em {color:#80b5fc;font-style:normal}
+.journal-row {font-family:inherit;text-align:left;color:#c9dcf5;border:0;border-bottom:1px solid #324866;background:none;display:grid;grid-template-columns:36px 1fr auto;gap:5px;width:100%;padding:10px 4px;cursor:pointer;font-size:12px}
+.journal-row:hover {background:#22344f}
+.journal-row b:last-child {color:#a1eede;white-space:nowrap}
+.journal-row em {display:block}
+#diary-chart {width:100%;height:164px;display:block;margin-top:6px}
+.ledger .scenario {grid-template-columns:minmax(0,1.15fr) repeat(3,minmax(0,1fr));font-size:12px}
+.ledger .scenario span {overflow-wrap:anywhere}
+@media(max-width:600px){
+  .guide .fleet-strip button {font-size:11px;padding:4px 0}
+  .fleet-strip b {display:block;font-size:12px}
+  .choice:not([data-current=night]) .hall-time span {display:none}
+  .choice:not([data-current=night]) .hall strong,.choice:not([data-current=night]) .hall-time {padding:3px 4px;font-size:11px}
+  .guide .decision-column .choice p.why-now {font-size:12px;margin:4px 0}
+  .guide .decision-column .choice .answers, .guide .decision-column .choice select {margin-top:5px}
+  .guide .decision-column .choice .answers button {min-height:40px;padding:6px 9px;font-size:13px}
+  .guide .decision-column .choice .twin {margin-top:7px}
+  .guide .decision-column .choice h2 {margin:4px 0}
+  .guide .decision-column .choice .forehead {margin-top:6px;padding-top:5px}
+  .guide .choice .outlook>div {margin-top:3px}
+  .guide .outlook button b {font-size:13px}
+  .guide .stress {font-size:12px}
+  .guide .turn-dock .shelf:nth-child(2) {color:#ffe0a6;border-color:#9c7945}
+  .guide .turn-dock .shelf:nth-child(3) {color:#afdaff;border-color:#698eb3}
+}
+
+
+#game #guide-choice {border-color:#82afd9;background:#213a5c;color:#f0f8ff;margin-top:8px}
+#game #guide-choice.edited {border-color:var(--mint);background:#133c43;color:#9cf4db}
+#game #guide-choice:focus-visible {outline:2px solid #88ccff;outline-offset:2px}
+.launch-impact {margin-top:10px;padding-top:10px;border-top:1px solid #354d6c}
+.guide .launch-impact b {font-weight:600}
+@media(max-width:600px) {
+  .guide .receipt+.choice[data-current=night] .hall {display:grid;grid-template-columns:45% 1fr;align-items:center;text-align:left}
+  .guide .receipt+.choice[data-current=night] .hall-view {grid-row:1/3;grid-column:1}
+  .guide .receipt+.choice[data-current=night] .hall-time span {display:none}
+  .guide .receipt+.choice[data-current=night] .hall-time,.guide .receipt+.choice[data-current=night] .hall strong {padding:3px 4px;font-size:11px}
+  .guide .receipt+.choice .move-hint {margin-top:4px}
+  .guide .receipt+.choice .fleet-strip {margin:4px 0}
+  .guide .receipt+.choice .fleet-strip button {padding:2px 0}
+  .guide .receipt+.choice .fleet-strip b {font-size:11px}
+  .guide .decision-column .receipt {margin-bottom:6px}
+}
+
+
+@media(min-width:986px) {
+  .guide .choice[data-current=night] {padding-block:11px;font-size:15px;line-height:1.35}
+  .guide .choice[data-current=night] h2 {margin:4px 0;font-size:22px}
+  .guide .choice[data-current=night] .hall-time,.guide .choice[data-current=night] .hall strong {padding-block:4px}
+  .guide .choice[data-current=night] .move-hint,.guide .choice[data-current=night] .twin {margin-top:8px}
+  .guide .choice[data-current=night] .forehead {margin-top:8px;padding-top:6px}
+  .guide .choice[data-current=night] .outlook>div {margin-top:3px}
+}
+@media(min-width:986px) and (max-height:810px) {
+  .control-rail .setting .pick {padding-block:4px}
+  .control-rail .cue {padding:6px 8px}
+  .control-rail .desk-heading {margin-bottom:5px}
+}
+#game .trend {cursor:crosshair}
+#game .panel select[data-metric] {font:inherit;background:#13243d;color:#dcf4ff;border:1px solid #476484;border-radius:8px;max-width:100%;padding:7px 10px}
+.chart-probe .journal-row {min-height:44px;background:#1a2c44;align-items:center;margin-bottom:12px}

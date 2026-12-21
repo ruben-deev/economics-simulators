@@ -6,7 +6,7 @@ Would you raise utilisation from 70% to 80%? Two windows have ten slots each. Se
 
 ## One move, 10 minutes
 
-Enter `замер-1` in Game. Open the data centre, drag the night discount to 30% and select Compare options. Look at the one-month and six-month forecasts. Play the month, then choose Explain profit. Compare with full price and then with the forecast. At actual demand, utilisation rises from 73.1% to 73.7% while profit falls from $50,316 to $22,664. Repeat with `замер-5`. Profit now rises from $38,304 to $62,445.
+Enter `замер-1` in Game. Open the data centre, drag the night discount to 30% and select Compare options. Look at the one-month and six-month forecasts. Play the month, then choose Explain profit. Compare with full price and then with the forecast. At actual demand, utilisation rises from 76.7% to 77.5% while profit falls from $62,254 to $34,813. Repeat with `замер-5`. Profit now rises from $17,028 to $36,208.
 
 In Unit economics, switch between a thousand successes and a thousand requests. Discuss the cost of retries. Use Demand to identify pre-existing night orders. Reconcile profit to the change in receivables in Cash. Return to these reports after the final turn in Monthly detail.
 
@@ -23,3 +23,9 @@ For a separate trial on `замер-1`, compare accepting XL against declining i
 Collect final JSON decision logs. Use Compare with a matching code and version. The app replays the submitted decisions. Find the first divergence in equity, profit and utilisation. The short result string supports record keeping and detects typos. Retain the logs for verification.
 
 Discuss three limitations. External markets match but rivals respond to the player. A replay keeps subsequent player decisions fixed. The windows average away short spikes.
+
+## Follow the cash
+
+On `замер-76` buy 32 GPUs and set 30% off at night. Adding a fixed XL contract raises first-month profit from $9,457 to $14,407 and reduces cash from $5,160 to −$13,667. Test a $200,000 credit draw.
+
+History marks decisions with dashed lines and events with diamonds. Pick a month, open Cash and trace the change in equity through earnings, growth, pending orders and cash. In Drivers switch between unchanged policies and the previous month. Explain why the two comparisons can have opposite signs. Use `INFERENCE·3` for scoring.

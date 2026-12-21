@@ -22,9 +22,20 @@ export function marketAt(seed, month, forecast = false) {
   const unit = 31000 * Math.pow(0.992, t) * [1, 1.42, 1.92][gen];
   const wave = Math.floor(scenario() * 5);
   const shift = between(scenario, 0.7, 1.33);
+  // A common monthly order cycle, plus independent segment noise. Stress
+  // budgets hold the cycle at one extreme. They are not confidence limits.
+  const cycleRng = createRng('orders-' + seed + '-' + month);
+  const shock = forecast
+    ? forecast === 'soft'
+      ? -1
+      : forecast === 'rush'
+        ? 1
+        : 0
+    : between(cycleRng, -1, 1);
+  const mixShock = forecast ? shock : between(cycleRng, -1, 1);
   const rows = SEGMENTS.map((seg, i) => {
     const rng = createRng([seed, month, i].join('|'));
-    const noise = forecast ? 1 : between(rng, 0.83, 1.17);
+    const noise = (1 + shock * 0.18) * (forecast ? 1 : between(rng, 0.86, 1.14));
     const launch = 5 + Math.floor(scenario() * 23);
     const expansion = i === wave && month >= launch ? 2.1 : 1;
     const context = (1 + t * (i === 3 ? 0.032 : 0.009)) * (i === wave && expansion > 1 ? 1.34 : 1);
@@ -35,17 +46,32 @@ export function marketAt(seed, month, forecast = false) {
       between(scenario, 0.62, 1.46) *
       noise *
       (1 + 0.075 * Math.sin(month * 0.82 + i));
-    return { volume, context, launch: i === wave ? launch : 0 };
+    // New unattended workflows in retail segments have a first-pass
+    // acceptance test. Ordinary jobs remain available at the old standard.
+    const threshold = i === wave && seg.quality < 5 ? 0.9 : 0;
+    return {
+      volume,
+      context,
+      launch: i === wave ? launch : 0,
+      threshold,
+      screened: threshold ? (expansion - 1) / expansion : 0,
+    };
   });
-  const quote = between(scenario, 0.41, 0.82) * index;
+  // Buyers have different budgets. The current offer is observable,
+  // the accepted six-month price is then fixed regardless of later bids.
+  const budget = between(scenario, 0.41, 0.82);
+  const tender = between(createRng('tender-' + seed + '-' + month), 0.4, 1.14);
+  const quote = (month === 1 ? budget : 0.3 * budget + 0.7 * tender) * index;
   // Geographic mix and willingness to reschedule drift independently of
   // monthly demand surprises. Expose both in the decision preview.
   const mix = createRng('clock-' + seed);
   const local = Math.sin(between(mix, 0, 6.28) + t / 4);
   const organic = cap(between(mix, 0.42, 1.66) + 0.26 * local, 0.28, 1.95);
-  const hurdle = cap(between(mix, 0.02, 0.37) - 0.08 * local, 0.02, 0.42);
-  const pool = between(mix, 0.3, 1.82) * (1 + 0.22 * cycle);
-  const enterpriseUse = forecast ? 0.86 : between(createRng('usage-' + seed + '-' + month), 0.52, 1.2);
+  const hurdle = cap(between(mix, 0.02, 0.37) - 0.08 * local - 0.09 * mixShock, 0.01, 0.51);
+  const pool = between(mix, 0.3, 1.82) * (1 + 0.22 * cycle) * (1 + 0.4 * mixShock);
+  const enterpriseUse = forecast
+    ? 0.86 + 0.34 * shock
+    : between(createRng('usage-' + seed + '-' + month), 0.52, 1.2);
   return {
     month,
     releases,
@@ -119,19 +145,38 @@ export function marketRows(state, m, d, tech, generation, deal) {
         r.reputation *
         (j === 0 ? (s.quality <= 3 ? 1.6 : 0.81) : s.quality >= 5 ? 1.72 : 0.85),
     );
-    const denom = weight + rivals[0] + rivals[1] + 0.72 * Math.pow(m.index, -s.elastic);
-    const target = (addressable * weight) / denom;
+    // Separate deferrable projects BEFORE allocating normal demand. Losing
+    // customers to a high list price cannot create bargain hunters.
+    const outside = rivals[0] + rivals[1] + 0.72 * Math.pow(m.index, -s.elastic);
+    const latent = addressable * Math.min(0.42, 0.19 * s.flex * m.pool * m.shift);
+    const regular = addressable - latent;
+    const screened = m.rows[i].screened;
+    const qualifies = 1 - u.retry >= m.rows[i].threshold;
+    const pro = screened
+      ? taskUnit(s, { input: 100, output: 100, portfolio: 2, billing: 0 }, {}, m.version, context)
+      : baseline;
+    const bid = tariff(u.perSuccess / pro.perSuccess, discount);
+    const proWeight = qualifies
+      ? loyalty * Math.pow(u.success / pro.success, s.quality * 1.8) * Math.pow(bid, -s.elastic)
+      : 0;
+    const share = (w, cut) => w / (w + outside * Math.pow(1 - cut, s.elastic));
+    const win = (cut) => (1 - screened) * share(weight, cut) + screened * share(proWeight, cut);
+    const target = regular * win(0);
+    const eligible = qualifies ? 1 : 1 - screened;
+    const effective = qualifies
+      ? (1 - screened) * tariff(price, discount) + screened * bid
+      : tariff(price, discount);
     // Recurring traffic reprices gradually but a price spike loses paid usage
     // immediately. Large contracts displace part of the retail business.
     const existing =
       state.base[i] *
       Math.min(
         1,
-        Math.pow(state.prices[i] / tariff(price, discount), s.elastic),
-        Math.pow((m.index * 1.16) / tariff(price, discount), s.elastic * 0.68),
+        Math.pow(state.prices[i] / effective, s.elastic),
+        Math.pow((m.index * 1.16) / effective, s.elastic * 0.68),
       );
     const demand = Math.min(
-      addressable,
+      regular * eligible,
       Math.max(0, 0.54 * target + 0.46 * existing - (deal && i === 1 ? deal.tasks * 0.32 : 0)),
     );
     const afterHours = s.profile[0] * m.organic;
@@ -144,28 +189,32 @@ export function marketRows(state, m, d, tech, generation, deal) {
     const response = (x) => 1 / (1 + Math.exp((m.hurdle - x) / 0.052));
     const willing = (response(night) - response(0)) / (1 - response(0));
     const moved = (demand - base[0]) * s.flex * Math.min(1, m.shift * (0.14 * night + 0.76 * willing));
-    const added = Math.min(
-      addressable - demand,
-      (addressable - demand) * 0.16 * s.flex * willing * m.pool * m.shift,
-    );
+    // An incremental buyer compares the discounted cost per success
+    // against rival on-demand quotes. Already-discounted batch work
+    // responds only to the extra saving. Unconverted projects stay idle.
+    const added = latent * willing * win(night);
     const loads = shiftLoad(base, moved, Math.max(0, added));
     offers.push({
       target,
+      latent,
+      regular,
       demand,
       build,
       hostCost,
       base: base[0],
       moved,
       added: Math.max(0, added),
-      price: tariff(price, discount),
+      price: effective,
+      qualifies,
       // Attribute demand outside our recurring, new and contracted volume
       // between the two rivals and the rest of the market.
       rivals: rivals.map(
-        (x) =>
-          (Math.max(0, addressable - demand - added - (i === 1 && deal ? deal.tasks : 0)) * x) /
-          (denom - weight),
+        (x) => (Math.max(0, regular - demand - (i === 1 && deal ? deal.tasks : 0)) * x) / outside,
       ),
-      baseline,
+      baseline: {
+        hours: (1 - screened) * baseline.hours + screened * pro.hours,
+        bill: (1 - screened) * baseline.bill + screened * pro.bill,
+      },
       u,
     });
     loads.forEach((tasks, w) => {
