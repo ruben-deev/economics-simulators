@@ -8,7 +8,7 @@ const lines = [];
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN });
   const url = (process.env.AUDIT_ROOT || 'http://127.0.0.1:8080') + '/games/inference/';
-  const offline = pathToFileURL(path.resolve('games/inference/dist/inference-ai-simulator-v1.0.0.html')).href;
+  const offline = pathToFileURL(path.resolve('games/inference/dist/inference-ai-simulator-v1.1.0.html')).href;
   const errors = [];
   for (const [width, lang, target] of [
     [1440, 'ru', url],
@@ -16,7 +16,11 @@ const lines = [];
     [1024, 'en', url],
     [360, 'ru', offline],
   ]) {
-    const p = await browser.newPage({ viewport: { width, height: 900 }, locale: lang });
+    const p = await browser.newPage({
+      viewport: { width, height: width < 400 ? 740 : 900 },
+      hasTouch: width < 400,
+      locale: lang,
+    });
     p.setDefaultTimeout(4000);
     p.on('pageerror', (err) => {
       errors.push(err.message);
@@ -24,14 +28,68 @@ const lines = [];
     });
     await p.route('https://**', (route) => route.abort());
     await p.goto(target + '?lang=' + lang + '&code=2026-w52');
-    await p.waitForSelector('[data-action=play]');
-
+    await p.waitForSelector('.briefing');
+    assert.equal(await p.locator('[data-action=play]').count(), 0);
     const check = async (k) => {
       const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       if (over > 1) errors.push([width, k, over]);
     };
+    const tap = (action) => p.click('[data-action=' + action + ']');
+    const pricing = async (v) => p.click('[data-policy=night] [data-policy-value="' + v + '"]');
+    const frame = async (locator) => {
+      const pos = await p.locator(locator).boundingBox();
+      assert.ok(pos.y + pos.height <= (width < 400 ? 740 : 800), locator + ' below fold at ' + width);
+    };
+    await check('briefing');
+    await frame('[data-action=start]');
+    await tap('lang');
+    await tap('lang');
+    await tap('start');
     await check('start');
-    await p.click('[data-policy=night] [data-policy-value="30"]');
+    await frame('[data-action=play]');
+    const halls = p.locator('.hall');
+    assert.equal(await halls.count(), 2);
+    const lit = () => halls.last().locator('svg').getAttribute('data-lit');
+    const before = await lit();
+    const pos = await halls.first().boundingBox();
+    const left = pos.x + pos.width / 2,
+      mid = pos.y + pos.height / 2;
+    if (width < 400) {
+      const touch = await p.context().newCDPSession(p);
+      const send = (type, x) =>
+        touch.send('Input.dispatchTouchEvent', { type, touchPoints: x === undefined ? [] : [{ x, y: mid }] });
+      await send('touchStart', left);
+      for (let j = 1; j <= 8; j++) await send('touchMove', left + (pos.width * 0.69 * j) / 8);
+      await send('touchEnd');
+      await touch.detach();
+    } else {
+      await p.mouse.move(left, mid);
+      await p.mouse.down();
+      await p.mouse.move(left + pos.width * 0.69, mid, { steps: 10 });
+      await p.mouse.up();
+    }
+    assert.equal(await p.locator('#shift-work').inputValue(), '30');
+    assert.ok(Number(await lit()) > Number(before));
+    assert.equal(await p.locator('#overlay').isVisible(), false);
+    await pricing(0);
+    assert.equal(await lit(), before);
+    await pricing(30);
+    await halls.last().click();
+    await p.click('#overlay [data-hall="1"]');
+    await p.selectOption('[data-plant=rent]', '16');
+    assert.equal(await p.locator('.room-view svg').getAttribute('data-racks'), '5');
+    await tap('close');
+    assert.equal(await p.locator('.extras').count(), 0);
+    await halls.first().click();
+    await p.selectOption('[data-plant=burst]', '24');
+    await tap('applyRoom');
+    assert.match(await p.locator('.extras').innerText(), /24/);
+    await halls.first().click();
+    await p.selectOption('[data-plant=burst]', '8');
+    await tap('applyRoom');
+    await p.reload();
+    assert.equal(await p.locator('#shift-work').inputValue(), '30');
+    await tap('full');
     for (const k of ['infra', 'product', 'deals', 'lab', 'tariffs']) {
       await p.click('[data-group=' + k + ']');
       await check(k);
@@ -40,8 +98,16 @@ const lines = [];
     await p.selectOption('[data-select=input]', '100');
     await p.click('[data-action=lang]');
     await p.click('[data-action=lang]');
-    await p.click('[data-action=play]');
-    await p.click('[data-action=toggle]');
+    await tap('guide');
+    await tap('play');
+    assert.match(await p.locator('.receipt').innerText(), /30%/);
+    assert.equal(await p.locator('.choice').getAttribute('data-current'), 'burst');
+    await p.reload();
+    await tap('topics');
+    await p.click('[data-topic=night]');
+    assert.equal(await p.locator('#shift-work').inputValue(), '30');
+    await p.click('summary');
+    await tap('inspect');
     for (const k of ['load', 'market', 'units', 'pnl', 'bridge', 'compare']) {
       await p.click('[data-tab=' + k + ']');
       await check(k);
@@ -71,7 +137,19 @@ const lines = [];
       await p.click('[data-action=share]');
       assert.match((await pic).suggestedFilename(), /\.png$/);
       await p.click('[data-action=replay]');
-      await p.waitForSelector('[data-action=play]');
+      await tap('start');
+      await tap('full');
+    }
+    if (width === 360 || width === 1024) {
+      await tap('guide');
+      for (let i = 1; i < 36; i++) {
+        await check('guide' + i);
+        await tap('play');
+      }
+      await p.waitForSelector('#poster canvas');
+      await tap('replay');
+      await tap('start');
+      await tap('full');
     }
     await p.click('[data-group=infra]');
     await p.selectOption('[data-select=buy]', '64');

@@ -2,7 +2,7 @@
 <html lang="en" class="no-js">
 <head>
   <meta charset="utf-8" />
-  <meta name="app-version" content="1.0.0" />
+  <meta name="app-version" content="1.1.0" />
   <meta name="app-build-date" content="2026-12-21" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="author" content="Ruben Deev" />
@@ -1388,10 +1388,7 @@ body { --mint:#65e8c1; --dim:#a6b6cd; font-variant-numeric:tabular-nums; }
 .chip i { height:8px; border-radius:2px; background:var(--mint); }
 .chip i:nth-child(3n),.chip i:nth-child(2) { background:#709aff; }
 .chip i:nth-child(3) { opacity:.4; }
-#intro,#game,footer { max-width:1488px; margin:auto; }
-#intro { padding:0 16px; }
-.welcome { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; margin:14px 0 0; gap:4px; background:linear-gradient(112deg,#183547,#14203b); }
-.welcome .inf-note { margin:5px 0 0; }
+#game,footer { max-width:1488px; margin:auto; }
 #game { grid-template-columns:minmax(305px, .99fr) minmax(490px,1.88fr) minmax(255px,.86fr); padding:16px; gap:16px; align-items:start; }
 #game.finished { grid-template-columns:minmax(0,2fr) minmax(280px,1fr); max-width:1150px; }
 #reports,#insights { display:grid; gap:14px; min-width:0; }
@@ -1484,8 +1481,7 @@ footer a,.dialog a { color:#8dbfff; }
   #header .kpi { min-width:0; padding:5px 9px; }
   #header .topbar-actions .primary { flex:1; }
   #game { padding:10px; gap:10px; }
-  #intro { padding:0 10px; }
-  #game .panel,.welcome { padding:12px; }
+  #game .panel { padding:12px; }
   #decisions,#reports { scroll-margin-top:10px; }
   #insights { grid-template-columns:1fr; }
   .inf-stats { grid-template-columns:repeat(2,minmax(0,1fr)); }
@@ -1493,8 +1489,6 @@ footer a,.dialog a { color:#8dbfff; }
   #game .summary { position:relative; }
   .inf-key { gap:5px; }
   .profile .big { display:block; }
-  .welcome .inf-note { line-height:1.4; }
-  .welcome .row { margin-bottom:0; }
   .entry,.between,.row { overflow-wrap:anywhere; }
   #game table.data td { white-space:normal; overflow-wrap:anywhere; }
 }
@@ -1519,6 +1513,176 @@ footer a,.dialog a { color:#8dbfff; }
 #insights summary { color:#8dbfff; cursor:pointer; }
 @media(min-width:981px) {
   #game:not(.finished) #decisions { position:sticky; top:93px; }
+}
+
+/* One question at a time. The same plan powers both views. */
+#game.guided { display:block; max-width:666px; padding:0 16px 24px; }
+.guide { font-size:15px; line-height:1.42; }
+.guide-nav { padding:18px 0; }
+.guide-nav .brand { display:flex; gap:12px; align-items:center; font-size:16px; letter-spacing:.09em; }
+.guide-nav .chip { grid-template-columns:repeat(3,6px); gap:2px; }
+.guide-nav .chip i { height:6px; }
+.guide-nav>div:last-child { display:flex; gap:14px; }
+.quiet, .topic { font:inherit; border:0; cursor:pointer; padding:0; background:none; color:#a3caff; font-size:14px; }
+.quiet { min-height:32px; }
+.quiet:hover,.topic:hover,.receipt summary:hover { color:white; text-decoration:underline; }
+.topic { display:block; width:100%; padding:11px 0; border-top:1px solid var(--line); text-align:left; font-size:15px; }
+.guide h1, .guide h2 { margin:0; line-height:1.2; color:#f8fbff; letter-spacing:-.025em; }
+.guide h1 { font-size:30px; }
+.guide h2 { font-size:24px; margin:9px 0; }
+.guide p, .receipt p { margin:7px 0 0; color:#c6d4e8; }
+.choice,.receipt { background:linear-gradient(125deg,#192944,#121d35); padding:22px 24px; border:1px solid #3b5071; border-radius:17px; box-shadow:0 12px 40px #0002; }
+.choice>.between, .capacity>.between { font-size:13px; color:#bacae3; }
+.stage { color:var(--mint); font-weight:700; letter-spacing:.065em; text-transform:uppercase; }
+.answers { display:flex; gap:7px; margin:16px 0 0; }
+.answers button,#game #guide-choice { font:inherit; font-size:15px; font-weight:550; color:#e8efff; border:1px solid #4d688d; border-radius:9px; min-height:44px; padding:7px 8px; cursor:pointer; background:#1b2b47; }
+.answers button { flex:1 1 auto; }
+#game #guide-choice { width:100%; margin-top:15px; white-space:normal; font-size:16px; }
+.answers button:hover { border-color:#c4e6ff; }
+.answers button[aria-pressed=true] { border-color:var(--mint); background:#153d44; color:#8dffdb; box-shadow:inset 0 0 0 1px var(--mint); }
+.choice .terms,.extras { font-size:14px; color:#c1d1e8; margin-top:11px; }
+.forehead { font-size:13px; margin-top:18px; border-top:1px solid var(--line); padding-top:12px; font-weight:600; color:#c2d4eb; }
+.outlook>div { display:flex; gap:36px; margin-top:7px; }
+.outlook span,.balance { font-size:13px; color:#afc2dc; }
+.outlook b,.balance b { display:block; color:#f3f7ff; font-size:22px; white-space:nowrap; }
+.outlook p { font-size:14px; }
+.outlook p b { display:inline; font-size:inherit; }
+.guide .up,.receipt .up { color:var(--mint); }
+.guide .down,.receipt .down { color:#ff989d; }
+.guide .btn.primary { margin-top:16px; width:100%; background:var(--mint); color:#062d30; border:none; font-size:16px; min-height:46px; }
+.guide .btn.primary:hover { background:#9affdf; }
+.guide-links { margin:10px 0; display:flex; flex-wrap:wrap; gap:2px 10px; align-items:center; justify-content:space-between; color:var(--dim); font-size:12px; }
+.balance { padding-bottom:14px; }
+.balance b { font-size:18px; }
+.balance span:last-child { text-align:right; }
+.receipt { font-size:14px; line-height:1.48; background:linear-gradient(120deg,#14343e,#13273c); border-color:#305362; padding:15px 20px; }
+.guide .receipt { margin-bottom:14px; }
+.receipt .between { flex-wrap:wrap; gap:2px; }
+.receipt summary { margin-top:6px; cursor:pointer; font-size:13px; color:#a3caff; }
+@media(max-width:980px) {
+  #reports>.receipt { order:-3; }
+}
+@media(max-width:650px), (max-height:790px) {
+  .guide-nav { padding:9px 0; }
+  .guide { font-size:14px; line-height:1.37; }
+  .guide h1 { font-size:24px; }
+  .guide h2 { font-size:21px; }
+  .choice { padding:16px; }
+  .guide .receipt { padding:12px 15px; }
+  .answers { margin-top:12px; gap:5px; }
+  .forehead { margin-top:12px; padding-top:10px; }
+  .outlook>div { margin-top:4px; }
+  .guide .btn.primary { margin-top:12px; }
+}
+@media(max-width:530px) {
+  #game.guided { padding:0 12px 12px; }
+  .guide-nav .brand { gap:8px; font-size:13px; }
+  .guide-nav>div:last-child { gap:11px; }
+  .guide-nav .quiet { font-size:13px; }
+  .guide h1 { font-size:22px; }
+  .guide h2 { font-size:19px; }
+  .choice { padding:13px; }
+  .outlook>div { gap:15px; justify-content:space-between; }
+  .outlook span { font-size:12px; }
+  .outlook b { font-size:17px; }
+  .outlook p,.choice .terms { font-size:13px; }
+  .answers button { font-size:14px; padding:5px; }
+  .choice[data-current=sales] .answers,.choice[data-current=deal] .answers { flex-direction:column; }
+  .choice[data-current=portfolio] .answers { display:grid; grid-template-columns:1fr 1fr; }
+  .guide .receipt { font-size:13px; }
+  .guide .balance { font-size:12px; padding-bottom:10px; }
+  .balance b { font-size:16px; }
+}
+@media(max-width:390px) {
+  .outlook>div { gap:6px; flex-wrap:wrap; }
+  .outlook b { font-size:15px; }
+  .outlook span { font-size:11px; }
+  .answers button { font-size:13px; }
+  .guide-nav .brand { letter-spacing:.04em; }
+  .guide-nav>div:last-child { gap:7px; }
+  .guide h2 { font-size:18px; }
+  .choice { padding:11px; }
+}
+
+/* The day and night scenes illuminate the same machines. */
+.briefing { overflow:hidden; border-radius:17px; border:1px solid #3b5071; background:linear-gradient(130deg,#1a2b47,#121e36); }
+.panorama { display:flex; background:#0b1528; }
+.panorama svg { width:50%; }
+.panorama svg+svg { border-left:2px solid #141e37; }
+.brief-text { padding:24px 28px 20px; }
+.guide .brief-text h1 { margin:7px 0 11px; }
+.brief-text .stage { font-size:12px; }
+.resources { display:flex; justify-content:space-between; padding:14px 0; border-block:1px solid var(--line); font-size:13px; color:#bacce5; margin:17px 0; gap:4px; }
+.resources b { display:block; font-size:21px; color:white; }
+.mission { padding:13px 15px; background:#0e1c31; border-radius:11px; margin-top:17px; }
+.mission b { color:#8eead6; }
+.mission p { margin-top:3px; }
+.opening-note { text-align:center; font-size:13px; color:var(--dim); margin-top:12px; }
+.twin { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.choice .twin { margin-top:15px; }
+.hall { display:block; background:#0d192f; cursor:pointer; padding:0; border-radius:12px; border:1px solid #496081; color:#eef6ff; overflow:hidden; font:inherit; }
+.hall:hover,.hall:focus-visible { border-color:var(--mint); }
+.hall-view { display:block; width:100%; overflow:hidden; }
+.hall-time, .hall strong { display:flex; align-items:center; justify-content:space-between; font-size:14px; padding:7px 11px; font-weight:600; }
+.hall-time span { font-size:13px; color:#acc4e7; font-weight:450; }
+.hall strong { justify-content:center; font-size:14px; }
+.hall[data-hall="2"] strong { color:#ffda8b; }
+.hall[data-hall="0"] strong { color:#8bf7dd; }
+.hall strong.down { color:#ff9494; }
+.data-pulse { stroke-dasharray:6 80; animation:inf-packet 1s linear infinite; }
+@keyframes inf-packet { to { stroke-dashoffset:-86; } }
+@media(prefers-reduced-motion:reduce) { .data-pulse { animation:none; } }
+.move-hint { color:#cfdef2; text-align:center; font-size:14px; margin-top:13px; }
+.switchboard { position:relative; }
+.link-wire { position:absolute; left:12.5%; right:12.5%; top:20px; height:5px; background:linear-gradient(90deg,var(--mint) var(--power),#536a8d var(--power)); border-radius:6px; }
+#game #shift-work { -webkit-appearance:none; appearance:none; padding:0; margin:0 auto; display:block; position:relative; cursor:grab; height:44px; width:calc(75% + 36px); background:transparent; accent-color:var(--mint); touch-action:pan-y; }
+#game #shift-work:active { cursor:grabbing; }
+#shift-work::-webkit-slider-thumb { -webkit-appearance:none; appearance:none; box-sizing:border-box; width:36px; height:28px; border-radius:11px; border:2px solid #94ffe2; background:linear-gradient(90deg,#65e8c1 10px,#1c6657 10px 12px,#65e8c1 12px 15px,#1c6657 15px 17px,#65e8c1 17px 20px,#1c6657 20px 22px,#65e8c1 22px); box-shadow:0 0 14px #55ffc655; }
+#shift-work::-moz-range-thumb { box-sizing:border-box; width:36px; height:28px; border-radius:11px; border:2px solid #94ffe2; background:#65e8c1; }
+.stops { display:flex; }
+.stops button { cursor:pointer; flex:1; padding:0; font-size:14px; color:#becee6; font-weight:600; border:0; background:none; min-height:30px; border-radius:7px; }
+.stops button[aria-pressed=true] { color:var(--mint); background:#65e8c11a; }
+.stops button:hover { color:white; }
+.room { font-size:14px; line-height:1.4; }
+.room-view { width:min(270px,75%); margin:auto; overflow:hidden; border-radius:10px; }
+.room .row { justify-content:center; }
+.room p { color:#bacbe4; margin:8px 0; }
+.capacity-select { display:flex; justify-content:space-between; align-items:center; gap:6px; border-top:1px solid var(--line); padding:6px 0; }
+.capacity-select select { min-width:82px; font-size:16px; }
+@media(max-width:600px), (max-height:790px) {
+  .brief-text { padding:15px 17px; }
+  .resources { margin:11px 0; padding:10px 0; font-size:12px; }
+  .resources b { font-size:17px; }
+  .mission { padding:11px; margin-top:12px; }
+  .opening-note { font-size:12px; }
+  .choice .twin { margin-top:11px; }
+  .hall-time,.hall strong { font-size:13px; padding:6px 7px; }
+  .hall-time span { font-size:11px; }
+  .move-hint { font-size:13px; margin-top:10px; }
+  .stops button { font-size:13px; }
+  .twin { gap:6px; }
+}
+@media(max-width:390px) {
+  .brief-text { padding:14px; }
+  .resources b { font-size:16px; }
+  .resources { font-size:11px; }
+  .stops button { font-size:12px; }
+  .hall-time,.hall strong { font-size:12px; padding:5px; }
+  .move-hint { font-size:12px; }
+}
+
+.choice[data-current=night] .twin { touch-action:pan-y; user-select:none; -webkit-user-select:none; }
+.choice[data-current=night] .hall { cursor:grab; }
+#game.moving .hall { cursor:grabbing; box-shadow:0 0 15px #65e8c144; border-color:var(--mint); }
+#shift-work::-webkit-slider-runnable-track { background:none; }
+#shift-work::-webkit-slider-thumb { margin-top:-11px; }
+#shift-work::-moz-range-track,#shift-work::-moz-range-progress { background:none; }
+@media(max-width:530px) {
+  .guide .receipt+.choice>.between .quiet { min-height:24px; }
+  .guide .receipt+.choice .hall-time { padding-block:4px; }
+  .guide .receipt+.choice .forehead { padding-top:7px; margin-top:9px; }
+  .guide .receipt+.choice .terms { margin-top:7px; }
+  .guide .receipt+.choice h2 { margin:5px 0; }
 }
 
 </style>
@@ -1551,7 +1715,6 @@ footer a,.dialog a { color:#8dbfff; }
     </div>
   </div>
   <header class="topbar" id="header"></header>
-  <div id="intro"></div>
   <main class="layout" id="game"></main>
   <footer id="footer"></footer>
   <div id="overlay" hidden></div>
@@ -1687,14 +1850,14 @@ function t(key, vars) {
 
 // ===== src/strings.js ==============================================
 const STRINGS = {
-  welcomeTitle: { ru: 'У тебя 64 GPU и 36 месяцев', en: 'You have 64 GPUs and 36 months' },
-  welcomeRole: { ru: 'Ты продаёшь доступ к языковым моделям через API.', en: 'You sell language model access through an API.' },
+  welcomeTitle: { ru: 'У вас свой ИИ-сервис', en: 'You run an AI company' },
+  welcomeRole: { ru: 'Разработчики платят за ответы ИИ в своих приложениях. Вы обрабатываете их запросы на 64 видеокартах. Даже в простое они стоят денег.', en: 'Developers connect their apps to your service and pay for AI answers. The GPUs behind those answers cost money even when idle.' },
   welcomeTurn: { ru: 'Один ход — месяц.', en: 'Each turn lasts one month.' },
-  welcomeGoal: { ru: 'Максимизируй стоимость капитала и следи за деньгами.', en: 'Maximise equity value and keep cash positive.' },
-  welcomeTension: { ru: 'Простой ночью не спасает от очереди днём.', en: 'Idle nights cannot absorb a noon queue.' },
-  welcomeStart: { ru: 'К решениям', en: 'Make decisions' },
+  welcomeGoal: { ru: 'У вас 36 месяцев, чтобы сделать компанию как можно дороже. Если деньги закончатся раньше, её придётся продать.', en: 'Build the most valuable company you can in 36 months. Run out of cash and you must sell.' },
+  welcomeTension: { ru: 'Дать скидку на ночные заказы?', en: 'Offer a discount at night?' },
+  welcomeStart: { ru: 'Сыграть первый месяц', en: 'Play the first month' },
   welcomeMore: { ru: 'Правила', en: 'Rules' },
-  welcomeHint: { ru: 'Попробуй ночную скидку 30% и сравни загрузку с прибылью.', en: 'Try 30% off at night. Compare utilisation with profit.' },
+  welcomeHint: { ru: 'Скидка перенесёт часть заказов на ночь и привлечёт новых клиентов. Но меньше заплатят и те, кто уже заказывал ночью.', en: 'A night discount shifts some work and attracts new customers. Existing night customers will pay less too.' },
   month:{ru:'Месяц',en:'Month'}, cash:{ru:'Деньги',en:'Cash'}, equityValue:{ru:'Стоимость капитала',en:'Equity value'},
   revenue:{ru:'Выручка',en:'Revenue'}, profit:{ru:'Чистая прибыль',en:'Net income'}, utilization:{ru:'Загрузка',en:'Utilisation'},
   loss:{ru:'Упущенная выручка',en:'Lost sales'}, variable:{ru:'Переменные затраты',en:'Variable costs'},
@@ -3455,7 +3618,7 @@ async function shareCardImage(canvas, filename, shareText) {
 
 // ===== src/model/config.js =========================================
 // USD, hours and millions of logical tasks. Windows are 6 h × 30 days.
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const START = 2100000;
 const HOURS = 180;
 const cap = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -4283,7 +4446,7 @@ function readRun(raw, seed) {
   if (
     !x ||
     x.game !== 'INFERENCE' ||
-    x.version !== VERSION ||
+    ![VERSION, '1.0.0'].includes(x.version) ||
     typeof x.seed !== 'string' ||
     x.seed !== safeGameCode(x.seed) ||
     !x.seed ||
@@ -4846,6 +5009,627 @@ function forwardPanel(next, base) {
 }
 
 
+// ===== src/ui/center.js ============================================
+// The two rooms show the SAME fleet at different hours. The lights
+// represent capacity shares as the mix of GPU generations changes.
+
+const drawN = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('');
+
+function rackTower(x, y, load, night) {
+  const edge = night ? '#889dff' : '#ffce98';
+  const neon = night ? '#66f8e0' : '#ffdb77';
+  return `<g transform="translate(${x} ${y})">
+    <path d="M-8 84l23 10h39l9-13-24-9z" fill="#030f22" opacity=".8"/>
+    <path d="M0 72v10l40 6 14-8V68" fill="#070f1e" stroke="${edge}" stroke-width="1"/>
+    <path d="M40 5l14-8v81l-14 8z" fill="#10192c" stroke="#475578"/>
+    <path d="M44 11l7-4m-7 9 7-4m-7 9 7-4m-7 9 7-4m-7 9 7-4m-7 9 7-4m-7 9 7-4m-7 9 7-4m-7 9 7-4m-7 9 7-4" stroke="#344661" stroke-width="2.6"/>
+    <path d="M0 0l14-8 40 5-14 8z" fill="${night ? '#5269ac' : '#8d8890'}" stroke="${edge}"/>
+    <path d="M8 0l8-5 30 3.5-8 5z" fill="#323f56"/>
+    <g transform="skewY(7)">
+    <rect width="40" height="81" rx="1" fill="#253752" stroke="#627da1"/>
+    <rect x="3" y="3" width="34" height="75" fill="#071126" rx="1"/>
+    <rect x="6" y="6" width="12" height="2" fill="${load ? neon : '#3b4860'}"/>
+    <circle cx="32" cy="7" r="1.5" fill="${load ? neon : '#3b4860'}"/>
+    ${drawN(
+      8,
+      (i) => `<g transform="translate(5 ${12 + i * 8})">
+      <rect width="30" height="7" rx="1" fill="#293d59"/>
+      ${drawN(
+        2,
+        (
+          j,
+        ) => `<rect x="${j * 15 + 1}" y="1" rx="1" width="13" height="5" fill="${load > i * 2 + j ? neon : '#12213b'}"/>
+      <path d="M${j * 15 + 3} 3.5h5" stroke="${load > i * 2 + j ? '#fff' : '#41516b'}" opacity=".72"/>`,
+      )}</g>`,
+    )}
+    </g></g>`;
+}
+
+function skyView(night) {
+  return (
+    (night
+      ? `<circle cx="248" cy="28" r="16" fill="#fffadc"/><circle cx="255" cy="22" r="15" fill="#26316c"/>
+    ${drawN(22, (i) => `<circle cx="${(i * 53) % 298}" cy="${4 + ((i * 29) % 40)}" r="${i % 4 ? 0.8 : 1.6}" fill="#bceaff"/>`)}`
+      : `<circle cx="250" cy="31" r="27" fill="#fff6ae" opacity=".16"/><circle cx="250" cy="31" r="19" fill="#fff7bc"/>
+    <path d="M0 18h28l9-5h32l7 5h24M120 32h30l13-5h20l12 5h20" fill="#ffe2c1" opacity=".63"/>`) +
+    drawN(19, (i) => {
+      const h = 12 + ((i * 7 + i * i * 3) % 37),
+        x = i * 17 - 6;
+      return `<g transform="translate(${x} ${82 - h})"><rect y="-3" width="15" height="${h + 3}" fill="${night ? '#162447' : '#a66c70'}" opacity=".73"/>
+      ${i % 4 ? '' : '<path d="M5-3v-10" stroke="#615580"/>'}
+      ${drawN(Math.floor(h / 7), (j) => `<path d="M3 ${j * 7 + 1}h3m2 0h3" stroke="${night ? '#8fbdff' : '#ffcf95'}" stroke-width="2" opacity=".55"/>`)}</g>`;
+    })
+  );
+}
+
+function hallScene(r, i, id) {
+  const w = r.windows[i],
+    night = i === 0 || i === 3;
+  const load = ratio(w.base, w.capacity);
+  // Six racks fit on a small screen. Beyond that point each light
+  // represents a larger share of capacity. The labels use actual GPU counts.
+  const racks = Math.min(6, Math.ceil((r.owned + r.rented) / 16));
+  const scale = Math.min(1, 4 / racks);
+  const on = Math.ceil(16 * racks * load - 1e-8);
+  const sky = night ? ['#172354', '#4453a2', '#f192b1'] : ['#ec8764', '#ffb76c', '#fbe1a0'];
+  const wire = night ? '#51e9fc' : '#ffba61';
+  return `<svg class="hall-view" data-lit="${on}" data-racks="${racks}" aria-hidden="true" viewBox="0 0 300 158" xmlns="http://www.w3.org/2000/svg">
+    <defs><linearGradient id="sky-${id}" x2="0" y2="1"><stop stop-color="${sky[0]}"/><stop offset=".68" stop-color="${sky[1]}"/><stop offset="1" stop-color="${sky[2]}"/></linearGradient></defs>
+    <rect width="300" height="86" fill="url(#sky-${id})"/>
+    ${skyView(night)}
+    <path d="M0 78h300v80H0z" fill="${night ? '#172951' : '#31334b'}"/>
+    <g stroke="${night ? '#334576' : '#5a4f5c'}" fill="none" stroke-width=".8">
+    ${drawN(12, (j) => `<path d="M${j * 45 - 150} 158l145-80 M${j * 52 - 160} 78l239 80"/>`)}
+    </g>
+    <path d="M13 115L68 82 291 110 236 145z" stroke="#8690b1" stroke-width="2" fill="#0b182c"/>
+    <path d="M13 116l223 30 55-35v5l-55 36-223-30z" fill="#516484"/>
+    <g transform="translate(35 0) scale(${scale} 1) translate(-35 0)">
+    ${drawN(racks, (j) => {
+      const x = 35 + j * 57,
+        y = 24 + j * 7.5 * scale,
+        n = Math.max(0, Math.min(16, on - j * 16));
+      return rackTower(x, y, n, night);
+    })}
+    </g>
+    ${drawN(racks, (j) => {
+      const x = 35 + (19 + j * 57) * scale,
+        y = 110 + j * 7.5 * scale;
+      const d = `M${x - (j < 2 ? 45 : 34)} 161V${y + 22}L${x} ${y}`;
+      return `<path d="${d}" stroke="#607390" fill="none" stroke-width="3"/>
+        ${
+          on > j * 16
+            ? `<path d="${d}" stroke="${wire}" fill="none" stroke-width="2"/>
+        <path class="data-pulse" d="${d}" style="animation-delay:-${j * 0.33}s;animation-duration:${1.9 - load}s" fill="none" stroke="white" stroke-width="3"/>`
+            : ''
+        }`;
+    })}
+    </svg>`;
+}
+
+function hallStatus(r, i) {
+  const w = r.windows[i],
+    count = r.owned + r.rented;
+  const extra = Math.ceil(w.cloudHours / HOURS - 1e-8);
+  const free = Math.floor((1 - ratio(w.base, w.capacity)) * count + 1e-8);
+  if (w.loss >= 1) return say(`Упущено $${num(w.loss)}`, `$${num(w.loss)} lost sales`);
+  if (extra > 0) return say(`+${extra} из облака`, `${extra} more from cloud`);
+  if (free > 0) return say(`Свободно ${free} из ${count}`, `${free} of ${count} idle`);
+  return say('Все карты заняты', 'All GPUs busy');
+}
+
+function twinHall(r, id) {
+  const tile = (
+    i,
+    title,
+  ) => `<button type="button" class="hall" data-hall="${i}" aria-label="${title} · ${hallStatus(r, i)} · ${say('Управлять мощностями', 'Manage capacity')}">
+    <span class="hall-time">${title}<span>${i === 2 ? '12–18' : '00–06'} ↗</span></span>
+    ${hallScene(r, i, id + i)}
+    <strong class="${r.windows[i].loss >= 1 ? 'down' : ''}">${hallStatus(r, i)}</strong>
+  </button>`;
+  return `<div class="twin">${tile(2, say('Днём', 'Noon'))}${tile(0, say('Ночью', 'Night'))}</div>`;
+}
+
+function loadSwitch(r) {
+  const v = r.d.night;
+  return `<div class="switchboard" style="--power:${(v / 45) * 100}%">
+    <div class="link-wire"></div>
+    <input type="range" min="0" max="45" step="15" value="${v}" aria-label="${t('night')}" aria-valuetext="${v}%" id="shift-work">
+    <div class="stops" data-policy="night">${OPTIONS.night.map((n) => `<button type="button" aria-pressed="${n === v}" data-policy-value="${n}">${n ? n + '%' : say('Без скидки', 'Full price')}</button>`).join('')}</div>
+  </div>`;
+}
+
+function roomDetails(r, i) {
+  const w = r.windows[i],
+    m = r.market;
+  return `<div class="room-view">${hallScene(r, i, 'detail')}</div>
+  <div class="row">${[0, 1, 2, 3].map((j) => `<button type="button" class="btn small ${j === i ? 'primary' : ''}" data-hall="${j}">${['00–06', '06–12', '12–18', '18–24'][j]}</button>`).join('')}</div>
+  <div class="between"><b>${hallStatus(r, i)}</b><span>${say('Занято', 'Busy')} ${pct(ratio(w.base, w.capacity), 0)}</span></div>
+  <p>${say(`В парке ${r.owned} своих и ${r.rented} арендованных карт. За облако в эти часы уйдёт $${num(w.paidHours * m.spot)} в месяц, включая запас на случай очереди.`, `You own ${r.owned} GPUs and lease ${r.rented}. Cloud use in this window costs $${num(w.paidHours * m.spot)} per month, including spare capacity for queues.`)}</p>`;
+}
+
+
+// ===== src/ui/guide.js =============================================
+// The short view is a lens on the real plan, including changes made in the
+// detailed view. The only place that commits a month is advance() in app.js.
+
+const whole = (x) => (Math.round(x) < 0 ? '−' : '') + '$' + num(Math.abs(Math.round(x)));
+const deltaText = (x) => (Math.round(x) > 0 ? '+' : '') + whole(x);
+const tone = (n) => (Math.round(n) > 0 ? 'up' : Math.round(n) < 0 ? 'down' : 'neutral');
+const amountDelta = (x) => `<b class="${tone(x)}">${deltaText(x)}</b>`;
+const taskCount = (x) => num(x, 1) + say(' млн', 'M');
+const projects = Object.keys(PROJECTS);
+
+const topicGroups = {
+  night: 'tariffs',
+  burst: 'infra',
+  billing: 'tariffs',
+  project: 'lab',
+  deal: 'deals',
+  rent: 'infra',
+  sales: 'product',
+  service: 'product',
+  buy: 'infra',
+  loan: 'infra',
+  portfolio: 'product',
+  batchDeal: 'tariffs',
+  input: 'tariffs',
+  output: 'tariffs',
+};
+
+function possible(s, r, k) {
+  if (k === 'deal') return !s.deal || s.deal.end < r.month;
+  if (k === 'project') return projects.some((name) => projectAvailable(s, name, r.market));
+  return Object.prototype.hasOwnProperty.call(topicGroups, k);
+}
+
+// Pick one intelligible question. Never change a policy or sign on the player's behalf.
+function topicFor(s, r, chosen) {
+  if (chosen && possible(s, r, chosen)) return chosen;
+  if (!s.month) return 'night';
+  const recent = s.history[s.month - 1];
+  if (r.cash < 150000 && s.debt < 2400000) return 'loan';
+  if (s.leases.some((x) => x.end === s.month)) return 'rent';
+  if (s.month === 1) return 'burst';
+  if (s.month === 2) return 'billing';
+  if (s.month === 3 && possible(s, r, 'project')) return 'project';
+  if (s.month === 4 && possible(s, r, 'deal')) return 'deal';
+  if (r.market.models.includes(r.month) && possible(s, r, 'project') && s.month < 33) return 'project';
+  if (r.market.releases.includes(r.month) && s.month < 33) return 'buy';
+  if (recent.loss > recent.revenue * 0.11 && s.month % 2 === 0) return 'burst';
+  if (recent.credits > recent.revenue * 0.04 && s.month % 2 === 1) return 'service';
+  const cycle = [
+    'billing',
+    'sales',
+    'portfolio',
+    'project',
+    'deal',
+    'service',
+    'buy',
+    'night',
+    'input',
+    'burst',
+    'output',
+    'batchDeal',
+    'rent',
+  ];
+  const k = cycle[(s.month - 5) % cycle.length];
+  if (s.month >= 33 && (k === 'project' || k === 'buy')) return 'night';
+  return possible(s, r, k) ? k : 'output';
+}
+
+function question(k, s, r) {
+  const end = totalOf(s.leases, (x) => (x.end === s.month ? x.units : 0));
+  const price = whole(r.market.unit);
+  const prices = [
+    say('Сколько брать за текст клиента?', 'What should customers pay for the prompt?'),
+    say('Сколько брать за ответ?', 'What should customers pay for the answer?'),
+  ];
+  const words = {
+    night: [t('welcomeTension'), t('welcomeHint')],
+    burst: [
+      say('Сколько карт держать в запасе?', 'How many extra GPUs should you have on call?'),
+      say(
+        'На пике можно подключить карты из облака. Вы платите за резерв, даже если он не понадобится.',
+        'Rent extra GPUs by the hour for busy periods. You pay a standby fee even if you never use them.',
+      ),
+    ],
+    billing: [
+      say('Кто заплатит за ошибку ИИ?', 'Who pays when the AI gets it wrong?'),
+      say(
+        'Если ответ не подошёл, сервис пробует ещё раз. Брать деньги за обе попытки или только за решённую задачу?',
+        'When an answer fails, the service tries again. Bill for both attempts, or charge for success and absorb the cost of retries.',
+      ),
+    ],
+    project: [
+      say('Во что вложиться сейчас?', 'Which improvement is worth funding?'),
+      say(
+        'Команда может начать один проект. Счёт придёт сегодня, а эффект появится через два или три месяца.',
+        'The team can start one project. Pay now and see the effect two or three months later.',
+      ),
+    ],
+    deal: [
+      say('Брать крупный заказ на полгода?', 'Take a six-month contract?'),
+      say(
+        'Компания готова покупать ответы по фиксированной цене. Её задачи пойдут первыми, а деньги придут через два месяца. За пропущенный заказ придётся доплатить.',
+        'A company wants a fixed price and priority service. It pays two months later. You owe a credit on every missed job.',
+      ),
+    ],
+    rent: [
+      say('Сколько карт арендовать на год?', 'How many GPUs should you lease for a year?'),
+      (end ? say(`Закончилась аренда ${end} карт. `, `The lease on ${end} GPUs has ended. `) : '') +
+        say(
+          'Новые карты доступны сразу. Ставка фиксируется на 12 месяцев, платить придётся и за простой.',
+          'New GPUs arrive immediately. You pay for 12 months at the same rate, including idle hours.',
+        ),
+    ],
+    sales: [
+      say('Каких клиентов привлечь?', 'Which customers should you attract?'),
+      say(
+        'Разработчики чувствительны к цене. Крупные клиенты приносят больше за задачу, но платят с задержкой.',
+        'Developers are sensitive to prices. Larger customers pay more per task but take longer to settle.',
+      ),
+    ],
+    service: [
+      say('Сколько места оставить для срочных задач?', 'How much capacity should you hold back?'),
+      say(
+        'Чем плотнее загрузка, тем дольше очередь. За медленные ответы часть денег возвращаем клиентам.',
+        'Busy servers create longer queues. Slow answers trigger refunds.',
+      ),
+    ],
+    buy: [
+      say('Покупать новые видеокарты?', 'Buy new GPUs?'),
+      say(
+        `Одна карта стоит ${price}. Заплатите сегодня, поставка через два месяца. Новое поколение может обесценить покупку.`,
+        `One GPU costs ${price}. Pay today for delivery in two months. A newer generation can hurt resale value.`,
+      ),
+    ],
+    loan: [
+      say('Хватит ли денег до следующего платежа?', 'Will you have enough cash to pay the bills?'),
+      say(
+        'Клиенты могут заплатить позже, чем нужно платить поставщикам. Кредит стоит 1% в месяц. Отрицательный остаток в конце месяца вынудит продать компанию.',
+        'Customers may pay after your own bills come due. Borrowing costs 1% per month. Negative closing cash forces a sale.',
+      ),
+    ],
+    portfolio: [
+      say('Какой модели доверить задачи?', 'Which model should handle the work?'),
+      say(
+        'Lite дешевле, Pro реже ошибается. Можно дать Pro только сложных клиентов или поручить ей исправлять ошибки Lite.',
+        'Lite costs less. Pro makes fewer mistakes. Use Pro for complex customers or to retry failed Lite requests.',
+      ),
+    ],
+    batchDeal: [
+      say('Поощрять тех, кто может подождать?', 'Reward customers who can wait?'),
+      say(
+        'Скидка за отложенную обработку привлечёт больше заданий. Выполнять их будем, когда разобрались со срочными.',
+        'A batch discount attracts extra work that runs after urgent jobs.',
+      ),
+    ],
+  };
+  if (k === 'input' || k === 'output')
+    return [
+      prices[k === 'input' ? 0 : 1],
+      say(
+        'Плату считаем по кусочкам текста — токенам. 100% означает стартовый тариф. Подняв цену, можно потерять часть клиентов.',
+        'We bill in pieces of text called tokens. 100% is the opening rate. Raise the price and some customers may leave.',
+      ),
+    ];
+  return words[k];
+}
+
+function labelFor(key, v) {
+  const groups = {
+    night: [say('Без скидки', 'Full price'), '15%', '30%', '45%'],
+    billing: [say('За попытки', 'Per attempt'), say('За результат', 'Per success')],
+    sales: [
+      say('Без отдела продаж', 'Self-service'),
+      say('Разработчики и чаты', 'Developers & chat'),
+      say('Бизнес и агенты', 'Business & agents'),
+    ],
+    service: ['0%', '5.5%', '16%'],
+    deal: [
+      say('Отказаться', 'Decline'),
+      say('Малый объём', 'Small order'),
+      say('Большой объём', 'Large order'),
+    ],
+    portfolio: ['Lite', say('Lite, затем Pro', 'Lite then Pro'), 'Pro', say('По клиенту', 'By customer')],
+    project: [
+      say('Отложить', 'Wait'),
+      say('Запоминать повторяющийся текст', 'Reuse repeated text'),
+      say('Объединять запросы', 'Group requests'),
+      say('Сжать модели', 'Compress models'),
+      say('Ускорить ответы', 'Speed up answers'),
+      say('Обновить модели', 'Upgrade models'),
+    ],
+  };
+  if (groups[key]) return groups[key][OPTIONS[key].indexOf(v)];
+  if (key === 'loan') return v ? deltaText(v) : say('Без изменений', 'No change');
+  if (['buy', 'rent', 'burst'].includes(key)) return v ? '+' + v : say('Не брать', 'None');
+  return valueName(key, v);
+}
+
+function choices(s, r, key) {
+  const options = OPTIONS[key].filter((v) => {
+    if (key === 'project' && v) return projectAvailable(s, projects[v - 1], r.market);
+    if (key === 'loan') return !v || (v < 0 ? s.debt > 0 : s.debt < 2400000);
+    return true;
+  });
+  const selected = r.d[key];
+  if (options.length > 5 || key === 'project' || key === 'loan') {
+    return `<select id="guide-choice" data-select="${key}" aria-label="${t(key)}">${options
+      .map((v) => `<option value="${v}" ${v === selected ? 'selected' : ''}>${labelFor(key, v)}</option>`)
+      .join('')}</select>`;
+  }
+  return `<div class="answers" data-policy="${key}" role="group" aria-label="${t(key)}">${options
+    .map(
+      (v) =>
+        `<button type="button" aria-pressed="${v === selected}" data-policy-value="${v}">${labelFor(key, v)}</button>`,
+    )
+    .join('')}</div>`;
+}
+
+function condition(key, s, r) {
+  const m = r.market,
+    v = r.d[key];
+  if (key === 'burst')
+    return say(
+      `Резерв стоит ${whole(r.standby)} в месяц. Прогноз за работу карт ещё ${whole(r.cloud * m.spot)}.`,
+      `Standby costs ${whole(r.standby)} per month. Forecast usage adds ${whole(r.cloud * m.spot)}.`,
+    );
+  if (key === 'billing')
+    return (
+      say(
+        `Ожидаем ${taskCount(r.retries)} повторных запросов. `,
+        `Expect ${taskCount(r.retries)} retries. `,
+      ) +
+      (v
+        ? say(
+            'Цена успеха на 32% выше цены первой попытки.',
+            'A success costs 32% more than the first attempt.',
+          )
+        : say('Клиент платит за весь обработанный текст.', 'Customers pay for all text processed.'))
+    );
+  if (key === 'deal') {
+    const x = contractOffer(m, v || 2);
+    return (
+      (v ? '' : say('Большой заказ · ', 'Large order · ')) +
+      say(
+        `${taskCount(x.tasks)} задач за ${whole(x.fee)} в месяц при полном исполнении.`,
+        `${taskCount(x.tasks)} tasks for ${whole(x.fee)} per month if fully served.`,
+      )
+    );
+  }
+  if (key === 'project' && v) {
+    const [cost, time, fee] = PROJECTS[projects[v - 1]];
+    const limit = [
+      say('Меньше вычислений, но и счёт клиента ниже.', 'Less work, lower customer bills.'),
+      say('Выше производительность, дольше ожидание.', 'More throughput, longer waits.'),
+      say('Карты справляются быстрее, точность падает.', 'Faster processing, more mistakes.'),
+      say('Выгоднее для предсказуемого текста.', 'Helps most with predictable text.'),
+      say('Меньше ошибок, короче ответы.', 'Fewer errors and shorter responses.'),
+    ][v - 1];
+    return (
+      limit +
+      ' ' +
+      say(
+        `${whole(cost)} сейчас, через ${time} мес. ещё ${whole(fee)} ежемесячно.`,
+        `${whole(cost)} now, then ${whole(fee)} monthly starting in ${time} months.`,
+      )
+    );
+  }
+  if (key === 'rent') return say('Новая аренда в месяц · ', 'New monthly rent · ') + whole(v * m.rent * 720);
+  if (key === 'buy') return say('Сразу спишется ', 'Paid now ') + whole(r.capex);
+  if (key === 'loan')
+    return (
+      say('Изменение долга · ', 'Debt change · ') +
+      deltaText(r.loan) +
+      say(' · проценты ', ' · interest ') +
+      whole(r.interest)
+    );
+  if (key === 'portfolio')
+    return (
+      say('Успешно решено ', 'Solved ') +
+      pct(ratio(r.success, r.tasks), 1) +
+      say(' задач, включая повторные попытки.', ' of tasks, including retries.')
+    );
+  if (key === 'sales' || key === 'service')
+    return (
+      say('Цена решения в месяц · ', 'Monthly cost · ') + whole(key === 'sales' ? r.commercial : r.support)
+    );
+  return '';
+}
+
+function nightResult(r, alt) {
+  const profit = whole(alt.profit);
+  const delta = r.profit - alt.profit;
+  const amount = whole(Math.abs(delta));
+  const less = Math.round(delta) < 0;
+  const outcome =
+    Math.round(delta) === 0
+      ? say('прибыль не изменилась бы', 'profit would be unchanged')
+      : say(`на ${amount} ${less ? 'больше' : 'меньше'}`, `${amount} ${less ? 'more' : 'less'}`);
+  return (
+    (r.d.night
+      ? say(`Вы дали скидку ${r.d.night}%. Без неё`, `You gave a ${r.d.night}% discount. At full price,`)
+      : say('Вы сохранили полную цену. Со скидкой 30%', 'You kept the full price. With 30% off,')) +
+    say(` прибыль составила бы ${profit} (${outcome}).`, ` profit would have been ${profit} (${outcome}).`)
+  );
+}
+
+function nightBreakdown(r) {
+  return say(
+    `При скидке ${r.d.night}% на ночь перешло ${taskCount(r.moved)} задач и появилось ${taskCount(r.added)} новых. На прежние заказы пришлось ${whole(r.cannibalized)} скидок.`,
+    `At ${r.d.night}% off, ${taskCount(r.moved)} tasks moved into the night and ${taskCount(r.added)} new ones arrived. Discounts on existing orders cost ${whole(r.cannibalized)}.`,
+  );
+}
+
+function receipt(s, prior) {
+  const r = s.history[s.month - 1];
+  const changes = differences(prior, r);
+  const night =
+    (!prior.month && !changes.length) ||
+    (changes.length === 1 && changes[0].key === 'night' && !prior.policy.night);
+  let impact = '',
+    detail = '';
+  if (night) {
+    const alt = step(prior, { ...r.d, night: r.d.night ? 0 : 30 }).report;
+    impact = nightResult(r, alt);
+    detail = nightBreakdown(r.d.night ? r : alt);
+  } else if (changes.length) {
+    const prev = step(prior, {}).report;
+    const move = changes.map(({ key, after }) => t(key) + ' · ' + labelFor(key, after)).join(', ');
+    impact = `${move}. ${say('Влияние на прибыль за месяц', 'Impact on monthly profit')} ${amountDelta(r.profit - prev.profit)}.`;
+    detail = say(
+      `Без этих изменений прибыль составила бы ${whole(prev.profit)}, на счёте осталось бы ${whole(prev.cash)}.`,
+      `With no changes, profit would have been ${whole(prev.profit)}, leaving ${whole(prev.cash)} in cash.`,
+    );
+  } else {
+    const prev = prior.history[prior.month - 1];
+    const causes = factors(prev, r).sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
+    impact =
+      say(
+        'Вы оставили план в силе. Изменение прибыли за месяц ',
+        'You kept the plan. Profit change this month ',
+      ) +
+      amountDelta(r.profit - prev.profit) +
+      '.';
+    detail =
+      say('Больше всего на прибыль повлияли ', 'The biggest drivers of profit were ') +
+      causes
+        .slice(0, 2)
+        .map((x) => t(x.key) + ' ' + amountDelta(x.delta))
+        .join(', ') +
+      '.';
+  }
+  return `<section class="receipt" aria-label="${t('actual')}"><div class="between">
+    <b>${t('month')} ${s.month} · ${t('actual')}</b>
+    <strong class="${tone(r.profit)}">${t('profit')} ${whole(r.profit)}</strong></div>
+    <p>${impact}</p><details><summary>${say('Откуда эти цифры?', 'How did that happen?')}</summary>
+    <p>${detail} ${changes.length || night ? say('Оба варианта рассчитаны при одинаковых условиях рынка.', 'Both plans faced the same market conditions.') : ''}</p>
+    <button class="quiet" data-action="inspect">${say('Разобрать месяц подробнее', 'See the monthly breakdown')} →</button></details>
+    </section>`;
+}
+
+function outlook(s, r, key) {
+  const initial = s.policy[key] ?? 0;
+  const value = r.d[key];
+  const changed = initial !== value;
+  const base = key === 'night' ? 0 : initial;
+  const alt = base === value ? r : step(s, { ...r.d, [key]: base }, true).report;
+  const diff = r.profit - alt.profit;
+
+  let hint = '';
+  if (key === 'night') {
+    hint =
+      value === 0
+        ? say('Нажмите на серверы, чтобы добавить мощности.', 'Tap the servers to add capacity.')
+        : say(
+            `Перенос на ночь · ${taskCount(r.moved)} задач. Влияние скидки на прибыль `,
+            `${taskCount(r.moved)} tasks shifted. Profit change `,
+          ) + amountDelta(diff);
+  } else if (changed) {
+    hint = say('Влияние на прибыль за месяц ', 'Monthly profit impact ') + amountDelta(diff);
+    if (['project', 'buy', 'deal', 'rent', 'loan'].includes(key)) {
+      const a = budget(s, r.d),
+        b = budget(s, alt.d);
+      if (!a.stop && !b.stop && a.rows.length > 1)
+        hint +=
+          say(` · за ${a.rows.length} мес. `, ` · over ${a.rows.length} months `) +
+          amountDelta(a.profit - b.profit);
+    }
+  }
+  const metric = (name, value) => `<div><span>${name}</span><b>${value}</b></div>`;
+  return `<section class="outlook" aria-live="polite">
+    <div>${metric(say('Загрузка', 'Utilisation'), pct(r.utilization, 1))}
+    ${metric(say('Прибыль за месяц', 'Monthly profit'), whole(r.profit))}
+    ${s.month || r.capex || r.loan ? metric(say('На счёте', 'Closing cash'), whole(r.cash)) : ''}</div>
+    ${hint ? `<p>${hint}</p>` : ''}</section>`;
+}
+
+function brief(s, prior, r, key, stored) {
+  const [title, context] = question(key, s, r);
+  const first = !s.month;
+  const terms = condition(key, s, r);
+  const extras = differences(s, r).filter((x) => x.key !== key);
+  return `${guideHead()}
+    <div class="balance between"><span>${say('Деньги', 'Cash')} <b>${whole(s.cash)}</b></span>
+      <span>${say('Стоимость компании', 'Company value')} <b>${whole(first ? START : s.history[s.month - 1].equityValue)}</b></span>
+    </div>${first ? '' : receipt(s, prior)}
+    <section class="choice" data-current="${key}">
+      <div class="between"><span class="stage">${t('month')} ${r.month} / 36</span>
+      ${first ? `<span>${t('welcomeTurn')}</span>` : `<button class="quiet" data-action="topics">${say('Другой вопрос', 'Change topic')} ↗</button>`}</div>
+      <h2>${title}</h2><p>${context}</p>
+      ${twinHall(r, 'guide')}
+      ${key === 'night' ? `<div class="move-hint">${say('Тяните слева направо или выберите скидку', 'Drag from day to night or pick a discount')}</div>${loadSwitch(r)}` : choices(s, r, key)}
+      ${terms ? `<p class="terms">${terms}</p>` : ''}
+      ${extras.length ? `<div class="extras">${say('Также в плане', 'Also planned')} · ${extras.map((x) => t(x.key) + ' ' + labelFor(x.key, x.after)).join(', ')}</div>` : ''}
+      <div class="forehead">${say('Прогноз на месяц', 'Monthly forecast')}</div>
+      ${outlook(s, r, key)}
+      ${
+        r.cash < 0
+          ? `<div class="danger">${say('Не хватает денег. При отрицательном остатке придётся продать компанию.', 'Cash is short. A negative closing balance forces a sale.')}
+      <button class="quiet" data-topic="loan">${t('loan')} →</button></div>`
+          : ''
+      }
+      <button class="btn primary" data-action="play">${first ? t('welcomeStart') : say(`Сыграть месяц ${r.month}`, `Play month ${r.month}`)} →</button>
+    </section>
+    <div class="guide-links">
+      <button class="quiet" data-action="full">${say('Все решения и отчёты', 'All decisions and reports')} →</button>
+      <span>${first ? '' : say('Другие настройки сохраняются', 'Other settings carry over')}</span>
+    </div>
+    ${stored ? '' : say('Сохранение недоступно. Не закрывайте вкладку.', 'Storage unavailable. Keep this tab open.')}
+    </div>`;
+}
+
+function topicMenu(s, r) {
+  return Object.keys(topicGroups)
+    .filter((k) => possible(s, r, k))
+    .map((k) => `<button type="button" class="topic" data-topic="${k}">${question(k, s, r)[0]}</button>`)
+    .join('');
+}
+
+function guideHead() {
+  return `<div class="guide">
+    <div class="guide-nav between">
+      <div class="brand"><div class="chip" aria-hidden="true">${'<i></i>'.repeat(9)}</div><b>INFERENCE</b></div>
+      <div><button class="quiet" data-action="menu">${say('Партия', 'Game')}</button>
+      <button class="quiet" data-action="rules">${t('welcomeMore')}</button>
+      <button class="quiet" data-action="lang">${say('EN', 'RU')}</button></div>
+    </div>
+`;
+}
+function briefing(s, r) {
+  return `${guideHead()}<section class="briefing">
+    <div class="panorama" aria-hidden="true">${hallScene(r, 2, 'open-day')}${hallScene(r, 0, 'open-night')}</div>
+    <div class="brief-text">
+    <span class="stage">${say('Брифинг руководителя', 'Your briefing')}</span>
+    <h1>${t('welcomeTitle')}</h1>
+    <p>${t('welcomeRole')}</p>
+    <div class="resources">
+    <div><b>${whole(s.cash)}</b>${say('на счёте', 'in cash')}</div>
+    <div><b>${r.owned}</b>${say('свои карты', 'owned GPUs')}</div>
+    <div><b>${r.rented}</b>${say('в аренде', 'leased GPUs')}</div></div>
+    <p>${t('welcomeGoal')}</p>
+    <div class="mission"><b>${say('Первое решение', 'First decision')}</b>
+    <p>${say('Днём заказов больше, чем ночью. Стоит ли дать скидку, чтобы занять свободные карты?', 'Nights are quieter than days. Should you offer a discount to put idle GPUs to work?')}</p></div>
+    <button class="btn primary" data-action="start">${say('Открыть дата-центр', 'Open the data centre')} →</button>
+    <div class="opening-note">${say('Один ход — месяц. До конца хода выбор можно менять.', 'One turn per month. Try any decision before you commit.')}</div></div></section></div>`;
+}
+
+function roomPanel(r, i) {
+  const selector = (k, caption) => `<label class="capacity-select"><span>${caption}</span>
+    <select data-plant="${k}">${OPTIONS[k].map((v) => `<option value="${v}" ${v === r.d[k] ? 'selected' : ''}>${v ? '+' + v : '0'}</option>`).join('')}</select>
+    </label>`;
+  return `<div class="room">${roomDetails(r, i)}
+    ${selector('burst', say('Запас в облаке на случай пика', 'Extra cloud GPUs at peak'))}
+    ${selector('rent', say('Арендовать сейчас на год', 'Lease now for a year'))}
+    ${selector('buy', say('Купить с поставкой через 2 месяца', 'Buy for delivery in two months'))}
+    <p>${say('План действует весь месяц, и днём, и ночью.', 'These changes apply to the entire month, day and night.')}</p>
+    <b>${t('profit')} ${whole(r.profit)} · ${t('cash')} <span class="${tone(r.cash)}">${whole(r.cash)}</span></b>
+    <div class="row"><button class="btn primary" data-action="applyRoom">${say('Внести в план', 'Add to plan')}</button>
+    <button class="btn" data-action="close">${say('Отмена', 'Cancel')}</button></div></div>`;
+}
+
+
 // ===== src/ui/app.js ===============================================
 
 const JUMP_PANELS = { infra: 'group', units: 'tab', market: 'tab' };
@@ -4866,7 +5650,11 @@ let game,
   tab = 'load',
   decisionGroup = 'tariffs',
   actual = false,
-  welcome = false,
+  guided = false,
+  topic = null,
+  intro = false,
+  hall = 2,
+  draftPlant,
   submitted = false;
 let impacts = null,
   card,
@@ -4885,7 +5673,10 @@ const gameUrl = () =>
 
 function saveRun() {
   try {
-    localStorage.setItem(SAVE, JSON.stringify({ log: exportRun(game), submitted, plan }));
+    localStorage.setItem(
+      SAVE,
+      JSON.stringify({ log: exportRun(game), submitted, plan, guided, topic, intro }),
+    );
     stored = true;
   } catch {
     stored = false;
@@ -4905,7 +5696,8 @@ function begin(seed) {
   }
   plan = decisionsFor(game);
   impacts = prior = null;
-  actual = welcome = submitted = false;
+  actual = submitted = false;
+  showWelcome();
   tab = 'load';
   decisionGroup = 'tariffs';
   modal = '';
@@ -4914,7 +5706,8 @@ function begin(seed) {
   window.scrollTo(0, 0);
 }
 function showWelcome() {
-  welcome = true;
+  guided = intro = true;
+  topic = 'night';
 }
 function headerHtml() {
   const values = [
@@ -4926,22 +5719,15 @@ function headerHtml() {
   return `<div class="brand"><div class="chip"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
     <div><div class="brand-title">INFERENCE</div><div class="brand-sub">AI Infrastructure Economics</div></div></div>
     <div id="kpis" class="kpis">${values.map(([k, v]) => `<div class="kpi"><div class="k-label">${k}</div><div class="k-value">${v}</div></div>`).join('')}</div>
-    <div class="topbar-actions">${button('menu', say('Партия', 'Game'))}${button('lang', getLang() === 'ru' ? 'EN' : 'RU')}
+    <div class="topbar-actions">${game.done ? '' : button('guide', say('По одному решению', 'One question at a time'))}${button('menu', say('Партия', 'Game'))}${button('lang', getLang() === 'ru' ? 'EN' : 'RU')}
     ${game.done ? button('newGame', t('newGame'), 'primary') : button('play', t('play') + ' →', 'primary')}</div>`;
 }
-function introHtml() {
-  if (!welcome) return '';
-  return `<div class="welcome panel"><div><strong>${t('welcomeTitle')}</strong> · ${t('welcomeRole')}
-    ${note(t('welcomeTurn') + ' ' + t('welcomeGoal') + ' ' + t('welcomeHint'))}</div>
-    <div class="row">${button('start', t('welcomeStart'), 'primary small')}${button('menu', t('code'), 'small')}${button('rules', t('welcomeMore'), 'small')}${button('lang', langName(), 'small')}</div></div>`;
-}
-
 function summary(r, baseline) {
   const change = baseline ? r.profit - baseline.profit : 0;
   return `<section class="summary panel"><div class="between"><b>${t(actual ? 'actual' : 'next')} · M${r.month}</b>
     ${game.month && !game.done ? button('toggle', actual ? t('next') + ' M' + (game.month + 1) : t('actual') + ' M' + game.month, 'small') : ''}</div>
     <div class="inf-stats">${stat(t('revenue'), usd(r.revenue))}${stat(t('profit'), signed(r.profit))}${stat('FCF', signed(r.fcf))}${stat(say('Остаток денег', 'Closing cash'), usd(r.cash))}</div>
-    ${baseline ? lineItem(say('Прибыль против прежнего плана', 'Profit vs unchanged plan'), signed(change)) : ''}
+    ${baseline && Math.round(change) ? lineItem(say('Прибыль против прежнего плана', 'Profit vs unchanged plan'), signed(change)) : ''}
     ${r.cash < 0 ? `<div class="danger">${say('Кассовый разрыв. При отрицательном остатке бизнес продаётся за долги.', 'Cash shortfall. A negative closing balance forces a sale.')}</div>` : ''}</section>`;
 }
 
@@ -5121,12 +5907,24 @@ function paintCard() {
 
 function render() {
   const prediction = game.done ? lastOf(game) : step(game, plan, true).report;
+  const simple = guided && !game.done;
+  byId('header').hidden = byId('footer').hidden = simple;
+  byId('game').classList.toggle('guided', simple);
+  byId('game').classList.toggle('finished', game.done);
+  if (simple) {
+    topic = topicFor(game, prediction, topic);
+    byId('header').innerHTML = byId('footer').innerHTML = '';
+    byId('game').innerHTML = intro
+      ? briefing(game, prediction)
+      : brief(game, prior, prediction, topic, stored);
+    renderModal();
+    return;
+  }
   const r = actual ? lastOf(game) : prediction;
   const base = actual ? null : step(game, {}, true).report;
   const before = actual ? prior : game;
   const cf = compareMonth(before, r, !actual);
   byId('header').innerHTML = headerHtml();
-  byId('intro').innerHTML = introHtml();
   const reportTabs = [
     ...(game.done ? ['result'] : []),
     'load',
@@ -5154,9 +5952,9 @@ function render() {
       : tab === 'compare'
         ? trends(game)
         : reportPanel(tab, r, game.history[r.month - 2], cf);
-  byId('game').classList.toggle('finished', game.done);
-  byId('game').innerHTML = `<div id="reports">${tab === 'result' ? '' : summary(r, base)}
-    ${tabs(reportTabs, tab, 'tab')}${detail}</div>${left}<div id="insights">${recap ? '<section class="panel">' + recap + '</section>' : ''}${directors(game, r)}
+  byId('game').innerHTML =
+    `<div id="reports">${last && !actual ? receipt(game, prior) : ''}${tab === 'result' ? '' : summary(r, base)}
+    ${tabs(reportTabs, tab, 'tab')}${!actual && tab === 'load' ? twinHall(r, 'full') : ''}${detail}</div>${left}<div id="insights">${recap ? '<section class="panel">' + recap + '</section>' : ''}${directors(game, r)}
     ${!actual ? forwardPanel(budget(game, plan), budget(game, {})) : ''}
     <section class="panel">${title(say('Экономика GPU·ч', 'Per GPU-hour'))}
     ${lineItem(t('revenue'), usd(r.revenueHour, 2))}${lineItem(t('cm'), usd(r.cmHour, 2))}
@@ -5183,12 +5981,19 @@ function render() {
 function renderModal() {
   const box = byId('overlay');
   box.hidden = !modal;
+  for (const id of ['game', 'header', 'footer']) byId(id).inert = !!modal;
   if (!modal) {
     box.innerHTML = '';
     return;
   }
   let body = '';
-  if (modal === 'menu') {
+  if (modal === 'room') {
+    body = roomPanel(step(game, draftPlant, true).report, hall);
+  } else if (modal === 'topics') {
+    body =
+      title(say('Что изменить в этом месяце?', 'What would you like to change this month?')) +
+      topicMenu(game, step(game, plan, true).report);
+  } else if (modal === 'menu') {
     body =
       title(t('code') + ' · ' + game.seed) +
       note(
@@ -5218,9 +6023,12 @@ function renderModal() {
       title(t('welcomeMore')) +
       [
         t('welcomeRole') + ' ' + t('welcomeGoal'),
-        t('welcomeTension') + ' ' + t('welcomeHint'),
         say(
-          'В прогнозе нет случайных отклонений спроса. Меняй план бесплатно до завершения месяца. Справа от прогноза можно открыть факт за прошлый ход.',
+          'Один ход — один месяц. Меняйте выбор и сравнивайте прогнозы. В «Все решения и отчёты» можно изменить несколько условий за ход.',
+          'Each turn lasts one month. Try different options and compare forecasts. Open All decisions and reports to adjust several choices in one turn.',
+        ),
+        say(
+          'Прогноз не учитывает случайных колебаний спроса. После хода вы увидите, как решение повлияло на прибыль в реальных условиях месяца.',
           'Forecasts omit demand surprises. Edit freely before closing each month. Switch to Actual to inspect the last turn.',
         ),
         say(
@@ -5238,6 +6046,7 @@ function renderModal() {
       ]
         .map(note)
         .join('') +
+      note(t('helpAuthor')) +
       (window.__homeUrl
         ? `<a href="../../docs/inference/${getLang() === 'en' ? 'en/' : ''}economics.html" target="_blank" rel="noopener">${say('Формулы и источники', 'Formulas and sources')} ↗</a>`
         : '');
@@ -5254,7 +6063,7 @@ function advance() {
   game = step(game, plan).state;
   if (game.month === 1) markWeeklyPlayed(TAG, game.seed);
   plan = decisionsFor(game);
-  welcome = false;
+  topic = null;
   actual = game.done;
   tab = game.done ? 'result' : 'load';
   if (game.done) addRecord(TOP, { seed: game.seed, score: score(game), turns: game.month, line: gameLine() });
@@ -5285,8 +6094,25 @@ async function onClick(e) {
   const b = e.target.closest('button');
   if (!b) return;
   const x = b.dataset;
+  if (x.hall !== undefined && !game.done) {
+    if (modal !== 'room') draftPlant = { ...plan };
+    hall = Number(x.hall);
+    modal = 'room';
+    renderModal();
+    return;
+  }
+  if (x.topic && !game.done && Object.prototype.hasOwnProperty.call(topicGroups, x.topic)) {
+    topic = x.topic;
+    modal = '';
+    saveRun();
+    render();
+    window.scrollTo(0, 0);
+    return;
+  }
   if (x.policyValue !== undefined) {
-    revise(b.parentNode.dataset.policy, Number(x.policyValue));
+    const key = b.parentNode.dataset.policy;
+    revise(key, Number(x.policyValue));
+    document.querySelector(`[data-policy="${key}"] [aria-pressed=true]`)?.focus({ preventScroll: true });
     return;
   }
   if (x.project !== undefined) {
@@ -5319,9 +6145,23 @@ async function onClick(e) {
   }
   const action = x.action;
   if (!action) return;
-  if (['rules', 'records', 'menu', 'close'].includes(action)) {
+  if (['rules', 'records', 'menu', 'topics', 'close'].includes(action)) {
     modal = action === 'close' ? '' : action;
     renderModal();
+    return;
+  }
+  if (action === 'start') {
+    intro = false;
+    saveRun();
+    render();
+    window.scrollTo(0, 0);
+  }
+  if (action === 'applyRoom' && modal === 'room') {
+    plan = draftPlant;
+    modal = '';
+    actual = false;
+    saveRun();
+    render();
     return;
   }
   if (action === 'lang') {
@@ -5335,10 +6175,15 @@ async function onClick(e) {
     render();
     jumpTo('reports');
   }
-  if (action === 'start') {
-    welcome = false;
+  if (['full', 'guide', 'inspect'].includes(action) && !game.done) {
+    guided = action === 'guide';
+    decisionGroup = topicGroups[topic] || 'tariffs';
+    actual = action === 'inspect';
+    tab = actual ? 'bridge' : 'load';
+    saveRun();
     render();
-    jumpTo('decisions');
+    if (actual) jumpTo('reports');
+    else window.scrollTo(0, 0);
   }
   if (action === 'toggle') {
     actual = !actual;
@@ -5396,6 +6241,9 @@ function init() {
     if (data) {
       saved = readRun(data.log, seed);
       submitted = !!data.submitted;
+      guided = data.guided !== false;
+      topic = data.topic || null;
+      intro = !saved.month && (data.intro ?? data.guided === undefined);
       plan = decisionsFor(saved, data.plan || {});
     }
   } catch {
@@ -5423,10 +6271,21 @@ function init() {
       renderModal();
     }
   });
+  enableLoadDrag();
   document.addEventListener('change', async (e) => {
     const f = e.target;
+    if (f.dataset.plant && modal === 'room') {
+      const key = f.dataset.plant;
+      draftPlant[key] = Number(f.value);
+      const top = byId('overlay').querySelector('.dialog').scrollTop;
+      renderModal();
+      byId('overlay').querySelector('.dialog').scrollTop = top;
+      byId('overlay').querySelector(`[data-plant="${key}"]`).focus({ preventScroll: true });
+      return;
+    }
     if (f.dataset.select) {
       revise(f.dataset.select, Number(f.value));
+      byId('guide-choice')?.focus({ preventScroll: true });
       return;
     }
     if (f.id === 'import-log' && f.files[0]) {
@@ -5443,6 +6302,69 @@ function init() {
     }
   });
   window.addEventListener('resize', paintTrends);
+}
+
+// Keep the active slider and the captured pointer targets mounted while the
+// engine re-prices each stop. A tap opens the room. A horizontal drag shifts
+// flexible customers by changing the night discount, never by creating capacity.
+function enableLoadDrag() {
+  let drag;
+  const root = byId('game');
+  const end = () => {
+    drag = null;
+    root.classList.remove('moving');
+  };
+  root.addEventListener('pointerdown', (e) => {
+    if (!e.isPrimary || e.button !== 0 || !e.target.closest('.hall') || !byId('shift-work')) return;
+    const pair = e.target.closest('.twin');
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, pair, v: plan.night, width: pair.clientWidth / 2 };
+  });
+  root.addEventListener('pointermove', (e) => {
+    if (!drag || drag.id !== e.pointerId) return;
+    const dx = e.clientX - drag.x;
+    if (!drag.active) {
+      if (Math.abs(dx) < 7) return;
+      if (Math.abs(dx) < Math.abs(e.clientY - drag.y)) return end();
+      drag.active = true;
+      drag.pair.setPointerCapture(e.pointerId);
+      root.classList.add('moving');
+    }
+    const slider = byId('shift-work');
+    if (!slider) return end();
+    slider.value = drag.v + 15 * Math.round((3 * dx) / drag.width);
+    if (Number(slider.value) !== plan.night) slider.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  for (const event of ['pointerup', 'pointercancel', 'lostpointercapture'])
+    root.addEventListener(event, (e) => {
+      if (event === 'lostpointercapture' && drag?.pair !== e.target) return;
+      if (drag?.id === e.pointerId) end();
+    });
+  root.addEventListener('input', (e) => {
+    const slider = e.target;
+    if (slider.id !== 'shift-work') return;
+    const value = Number(slider.value);
+    plan.night = value;
+    const r = step(game, plan, true).report;
+    const preview = document.createElement('div');
+    preview.innerHTML = brief(game, prior, r, topic, stored);
+    const live = root.querySelector('.choice');
+    const fresh = preview.querySelector('.choice');
+    const control = live.querySelector('.switchboard');
+    control.style.setProperty('--power', (value / 45) * 100 + '%');
+    slider.setAttribute('aria-valuetext', value + '%');
+    for (const b of control.querySelectorAll('button'))
+      b.setAttribute('aria-pressed', String(Number(b.dataset.policyValue) === value));
+    for (const hall of live.querySelectorAll('.hall')) {
+      const match = fresh.querySelector(`[data-hall="${hall.dataset.hall}"]`);
+      hall.setAttribute('aria-label', match.getAttribute('aria-label'));
+      hall.replaceChildren(...match.childNodes);
+    }
+    live.querySelector('.outlook').replaceWith(fresh.querySelector('.outlook'));
+    live.querySelector('.danger')?.remove();
+    if (fresh.querySelector('.danger'))
+      live.querySelector('[data-action=play]').before(fresh.querySelector('.danger'));
+    saveRun();
+  });
 }
 
 

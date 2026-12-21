@@ -52,7 +52,6 @@
     </div>
   </div>
   <header class="topbar" id="header"></header>
-  <div id="intro"></div>
   <main class="layout" id="game"></main>
   <footer id="footer"></footer>
   <div id="overlay" hidden></div>
@@ -92,7 +91,7 @@
     (function () {
       var hint = document.getElementById('file-hint');
       var gameUp = function () {
-        return document.querySelector('#kpis .kpi') || document.querySelector('.crash:not([hidden])');
+        return document.querySelector('#kpis .kpi, #game .guide') || document.querySelector('.crash:not([hidden])');
       };
       var delay = location.protocol === 'file:' ? 600 : 4000;
       setTimeout(function tick() {

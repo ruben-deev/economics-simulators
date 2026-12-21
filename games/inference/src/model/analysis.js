@@ -99,7 +99,7 @@ export function readRun(raw, seed) {
   if (
     !x ||
     x.game !== 'INFERENCE' ||
-    x.version !== VERSION ||
+    ![VERSION, '1.0.0'].includes(x.version) ||
     typeof x.seed !== 'string' ||
     x.seed !== safeGameCode(x.seed) ||
     !x.seed ||

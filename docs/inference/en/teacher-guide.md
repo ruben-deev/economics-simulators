@@ -6,7 +6,7 @@ Would you raise utilisation from 70% to 80%? Two windows have ten slots each. Se
 
 ## One move, 10 minutes
 
-Choose Game and enter `замер-1`. Compare the plan with and without a 30% night discount. Close the month and open Actual and Drivers. In month one utilisation rises from 72.9% to 80.2% while profit falls from $103,080 to $97,579. Repeat with `замер-5`. Profit now rises from $101,239 to $102,476.
+Choose Game and enter `замер-1`. Open the data centre. Drag from day to night or tap 30% and compare with full price. Play the month, then open How did that happen? and See the monthly breakdown under Actual. Use All decisions and reports to access the full dashboard. In month one utilisation rises from 72.9% to 80.2% while profit falls from $103,080 to $97,579. Repeat with `замер-5`. Profit now rises from $101,239 to $102,476.
 
 Distinguish offered demand, admitted tasks and successful outcomes. Compare the agent segment by cost per request and per successful task. In the two-window example, shifting three and adding two at a 30% discount cuts profit from 70 to −40. Two daytime refills lift it to 120.
 

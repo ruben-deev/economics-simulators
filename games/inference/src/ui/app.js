@@ -36,6 +36,8 @@ import {
   directors,
 } from './render.js';
 
+import { twinHall } from './center.js';
+import { brief, briefing, roomPanel, receipt, topicMenu, topicFor, topicGroups } from './guide.js';
 const JUMP_PANELS = { infra: 'group', units: 'tab', market: 'tab' };
 const SAVE = 'inference-v1',
   TOP = 'inference-top-v1',
@@ -54,7 +56,11 @@ let game,
   tab = 'load',
   decisionGroup = 'tariffs',
   actual = false,
-  welcome = false,
+  guided = false,
+  topic = null,
+  intro = false,
+  hall = 2,
+  draftPlant,
   submitted = false;
 let impacts = null,
   card,
@@ -73,7 +79,10 @@ const gameUrl = () =>
 
 function saveRun() {
   try {
-    localStorage.setItem(SAVE, JSON.stringify({ log: exportRun(game), submitted, plan }));
+    localStorage.setItem(
+      SAVE,
+      JSON.stringify({ log: exportRun(game), submitted, plan, guided, topic, intro }),
+    );
     stored = true;
   } catch {
     stored = false;
@@ -93,7 +102,8 @@ function begin(seed) {
   }
   plan = decisionsFor(game);
   impacts = prior = null;
-  actual = welcome = submitted = false;
+  actual = submitted = false;
+  showWelcome();
   tab = 'load';
   decisionGroup = 'tariffs';
   modal = '';
@@ -102,7 +112,8 @@ function begin(seed) {
   window.scrollTo(0, 0);
 }
 function showWelcome() {
-  welcome = true;
+  guided = intro = true;
+  topic = 'night';
 }
 function headerHtml() {
   const values = [
@@ -114,22 +125,15 @@ function headerHtml() {
   return `<div class="brand"><div class="chip"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
     <div><div class="brand-title">INFERENCE</div><div class="brand-sub">AI Infrastructure Economics</div></div></div>
     <div id="kpis" class="kpis">${values.map(([k, v]) => `<div class="kpi"><div class="k-label">${k}</div><div class="k-value">${v}</div></div>`).join('')}</div>
-    <div class="topbar-actions">${button('menu', say('Партия', 'Game'))}${button('lang', getLang() === 'ru' ? 'EN' : 'RU')}
+    <div class="topbar-actions">${game.done ? '' : button('guide', say('По одному решению', 'One question at a time'))}${button('menu', say('Партия', 'Game'))}${button('lang', getLang() === 'ru' ? 'EN' : 'RU')}
     ${game.done ? button('newGame', t('newGame'), 'primary') : button('play', t('play') + ' →', 'primary')}</div>`;
 }
-function introHtml() {
-  if (!welcome) return '';
-  return `<div class="welcome panel"><div><strong>${t('welcomeTitle')}</strong> · ${t('welcomeRole')}
-    ${note(t('welcomeTurn') + ' ' + t('welcomeGoal') + ' ' + t('welcomeHint'))}</div>
-    <div class="row">${button('start', t('welcomeStart'), 'primary small')}${button('menu', t('code'), 'small')}${button('rules', t('welcomeMore'), 'small')}${button('lang', langName(), 'small')}</div></div>`;
-}
-
 function summary(r, baseline) {
   const change = baseline ? r.profit - baseline.profit : 0;
   return `<section class="summary panel"><div class="between"><b>${t(actual ? 'actual' : 'next')} · M${r.month}</b>
     ${game.month && !game.done ? button('toggle', actual ? t('next') + ' M' + (game.month + 1) : t('actual') + ' M' + game.month, 'small') : ''}</div>
     <div class="inf-stats">${stat(t('revenue'), usd(r.revenue))}${stat(t('profit'), signed(r.profit))}${stat('FCF', signed(r.fcf))}${stat(say('Остаток денег', 'Closing cash'), usd(r.cash))}</div>
-    ${baseline ? lineItem(say('Прибыль против прежнего плана', 'Profit vs unchanged plan'), signed(change)) : ''}
+    ${baseline && Math.round(change) ? lineItem(say('Прибыль против прежнего плана', 'Profit vs unchanged plan'), signed(change)) : ''}
     ${r.cash < 0 ? `<div class="danger">${say('Кассовый разрыв. При отрицательном остатке бизнес продаётся за долги.', 'Cash shortfall. A negative closing balance forces a sale.')}</div>` : ''}</section>`;
 }
 
@@ -309,12 +313,24 @@ function paintCard() {
 
 function render() {
   const prediction = game.done ? lastOf(game) : step(game, plan, true).report;
+  const simple = guided && !game.done;
+  byId('header').hidden = byId('footer').hidden = simple;
+  byId('game').classList.toggle('guided', simple);
+  byId('game').classList.toggle('finished', game.done);
+  if (simple) {
+    topic = topicFor(game, prediction, topic);
+    byId('header').innerHTML = byId('footer').innerHTML = '';
+    byId('game').innerHTML = intro
+      ? briefing(game, prediction)
+      : brief(game, prior, prediction, topic, stored);
+    renderModal();
+    return;
+  }
   const r = actual ? lastOf(game) : prediction;
   const base = actual ? null : step(game, {}, true).report;
   const before = actual ? prior : game;
   const cf = compareMonth(before, r, !actual);
   byId('header').innerHTML = headerHtml();
-  byId('intro').innerHTML = introHtml();
   const reportTabs = [
     ...(game.done ? ['result'] : []),
     'load',
@@ -342,9 +358,9 @@ function render() {
       : tab === 'compare'
         ? trends(game)
         : reportPanel(tab, r, game.history[r.month - 2], cf);
-  byId('game').classList.toggle('finished', game.done);
-  byId('game').innerHTML = `<div id="reports">${tab === 'result' ? '' : summary(r, base)}
-    ${tabs(reportTabs, tab, 'tab')}${detail}</div>${left}<div id="insights">${recap ? '<section class="panel">' + recap + '</section>' : ''}${directors(game, r)}
+  byId('game').innerHTML =
+    `<div id="reports">${last && !actual ? receipt(game, prior) : ''}${tab === 'result' ? '' : summary(r, base)}
+    ${tabs(reportTabs, tab, 'tab')}${!actual && tab === 'load' ? twinHall(r, 'full') : ''}${detail}</div>${left}<div id="insights">${recap ? '<section class="panel">' + recap + '</section>' : ''}${directors(game, r)}
     ${!actual ? forwardPanel(budget(game, plan), budget(game, {})) : ''}
     <section class="panel">${title(say('Экономика GPU·ч', 'Per GPU-hour'))}
     ${lineItem(t('revenue'), usd(r.revenueHour, 2))}${lineItem(t('cm'), usd(r.cmHour, 2))}
@@ -371,12 +387,19 @@ function render() {
 function renderModal() {
   const box = byId('overlay');
   box.hidden = !modal;
+  for (const id of ['game', 'header', 'footer']) byId(id).inert = !!modal;
   if (!modal) {
     box.innerHTML = '';
     return;
   }
   let body = '';
-  if (modal === 'menu') {
+  if (modal === 'room') {
+    body = roomPanel(step(game, draftPlant, true).report, hall);
+  } else if (modal === 'topics') {
+    body =
+      title(say('Что изменить в этом месяце?', 'What would you like to change this month?')) +
+      topicMenu(game, step(game, plan, true).report);
+  } else if (modal === 'menu') {
     body =
       title(t('code') + ' · ' + game.seed) +
       note(
@@ -406,9 +429,12 @@ function renderModal() {
       title(t('welcomeMore')) +
       [
         t('welcomeRole') + ' ' + t('welcomeGoal'),
-        t('welcomeTension') + ' ' + t('welcomeHint'),
         say(
-          'В прогнозе нет случайных отклонений спроса. Меняй план бесплатно до завершения месяца. Справа от прогноза можно открыть факт за прошлый ход.',
+          'Один ход — один месяц. Меняйте выбор и сравнивайте прогнозы. В «Все решения и отчёты» можно изменить несколько условий за ход.',
+          'Each turn lasts one month. Try different options and compare forecasts. Open All decisions and reports to adjust several choices in one turn.',
+        ),
+        say(
+          'Прогноз не учитывает случайных колебаний спроса. После хода вы увидите, как решение повлияло на прибыль в реальных условиях месяца.',
           'Forecasts omit demand surprises. Edit freely before closing each month. Switch to Actual to inspect the last turn.',
         ),
         say(
@@ -426,6 +452,7 @@ function renderModal() {
       ]
         .map(note)
         .join('') +
+      note(t('helpAuthor')) +
       (window.__homeUrl
         ? `<a href="../../docs/inference/${getLang() === 'en' ? 'en/' : ''}economics.html" target="_blank" rel="noopener">${say('Формулы и источники', 'Formulas and sources')} ↗</a>`
         : '');
@@ -442,7 +469,7 @@ function advance() {
   game = step(game, plan).state;
   if (game.month === 1) markWeeklyPlayed(TAG, game.seed);
   plan = decisionsFor(game);
-  welcome = false;
+  topic = null;
   actual = game.done;
   tab = game.done ? 'result' : 'load';
   if (game.done) addRecord(TOP, { seed: game.seed, score: score(game), turns: game.month, line: gameLine() });
@@ -473,8 +500,25 @@ async function onClick(e) {
   const b = e.target.closest('button');
   if (!b) return;
   const x = b.dataset;
+  if (x.hall !== undefined && !game.done) {
+    if (modal !== 'room') draftPlant = { ...plan };
+    hall = Number(x.hall);
+    modal = 'room';
+    renderModal();
+    return;
+  }
+  if (x.topic && !game.done && Object.prototype.hasOwnProperty.call(topicGroups, x.topic)) {
+    topic = x.topic;
+    modal = '';
+    saveRun();
+    render();
+    window.scrollTo(0, 0);
+    return;
+  }
   if (x.policyValue !== undefined) {
-    revise(b.parentNode.dataset.policy, Number(x.policyValue));
+    const key = b.parentNode.dataset.policy;
+    revise(key, Number(x.policyValue));
+    document.querySelector(`[data-policy="${key}"] [aria-pressed=true]`)?.focus({ preventScroll: true });
     return;
   }
   if (x.project !== undefined) {
@@ -507,9 +551,23 @@ async function onClick(e) {
   }
   const action = x.action;
   if (!action) return;
-  if (['rules', 'records', 'menu', 'close'].includes(action)) {
+  if (['rules', 'records', 'menu', 'topics', 'close'].includes(action)) {
     modal = action === 'close' ? '' : action;
     renderModal();
+    return;
+  }
+  if (action === 'start') {
+    intro = false;
+    saveRun();
+    render();
+    window.scrollTo(0, 0);
+  }
+  if (action === 'applyRoom' && modal === 'room') {
+    plan = draftPlant;
+    modal = '';
+    actual = false;
+    saveRun();
+    render();
     return;
   }
   if (action === 'lang') {
@@ -523,10 +581,15 @@ async function onClick(e) {
     render();
     jumpTo('reports');
   }
-  if (action === 'start') {
-    welcome = false;
+  if (['full', 'guide', 'inspect'].includes(action) && !game.done) {
+    guided = action === 'guide';
+    decisionGroup = topicGroups[topic] || 'tariffs';
+    actual = action === 'inspect';
+    tab = actual ? 'bridge' : 'load';
+    saveRun();
     render();
-    jumpTo('decisions');
+    if (actual) jumpTo('reports');
+    else window.scrollTo(0, 0);
   }
   if (action === 'toggle') {
     actual = !actual;
@@ -584,6 +647,9 @@ export function init() {
     if (data) {
       saved = readRun(data.log, seed);
       submitted = !!data.submitted;
+      guided = data.guided !== false;
+      topic = data.topic || null;
+      intro = !saved.month && (data.intro ?? data.guided === undefined);
       plan = decisionsFor(saved, data.plan || {});
     }
   } catch {
@@ -611,10 +677,21 @@ export function init() {
       renderModal();
     }
   });
+  enableLoadDrag();
   document.addEventListener('change', async (e) => {
     const f = e.target;
+    if (f.dataset.plant && modal === 'room') {
+      const key = f.dataset.plant;
+      draftPlant[key] = Number(f.value);
+      const top = byId('overlay').querySelector('.dialog').scrollTop;
+      renderModal();
+      byId('overlay').querySelector('.dialog').scrollTop = top;
+      byId('overlay').querySelector(`[data-plant="${key}"]`).focus({ preventScroll: true });
+      return;
+    }
     if (f.dataset.select) {
       revise(f.dataset.select, Number(f.value));
+      byId('guide-choice')?.focus({ preventScroll: true });
       return;
     }
     if (f.id === 'import-log' && f.files[0]) {
@@ -631,4 +708,67 @@ export function init() {
     }
   });
   window.addEventListener('resize', paintTrends);
+}
+
+// Keep the active slider and the captured pointer targets mounted while the
+// engine re-prices each stop. A tap opens the room. A horizontal drag shifts
+// flexible customers by changing the night discount, never by creating capacity.
+function enableLoadDrag() {
+  let drag;
+  const root = byId('game');
+  const end = () => {
+    drag = null;
+    root.classList.remove('moving');
+  };
+  root.addEventListener('pointerdown', (e) => {
+    if (!e.isPrimary || e.button !== 0 || !e.target.closest('.hall') || !byId('shift-work')) return;
+    const pair = e.target.closest('.twin');
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, pair, v: plan.night, width: pair.clientWidth / 2 };
+  });
+  root.addEventListener('pointermove', (e) => {
+    if (!drag || drag.id !== e.pointerId) return;
+    const dx = e.clientX - drag.x;
+    if (!drag.active) {
+      if (Math.abs(dx) < 7) return;
+      if (Math.abs(dx) < Math.abs(e.clientY - drag.y)) return end();
+      drag.active = true;
+      drag.pair.setPointerCapture(e.pointerId);
+      root.classList.add('moving');
+    }
+    const slider = byId('shift-work');
+    if (!slider) return end();
+    slider.value = drag.v + 15 * Math.round((3 * dx) / drag.width);
+    if (Number(slider.value) !== plan.night) slider.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  for (const event of ['pointerup', 'pointercancel', 'lostpointercapture'])
+    root.addEventListener(event, (e) => {
+      if (event === 'lostpointercapture' && drag?.pair !== e.target) return;
+      if (drag?.id === e.pointerId) end();
+    });
+  root.addEventListener('input', (e) => {
+    const slider = e.target;
+    if (slider.id !== 'shift-work') return;
+    const value = Number(slider.value);
+    plan.night = value;
+    const r = step(game, plan, true).report;
+    const preview = document.createElement('div');
+    preview.innerHTML = brief(game, prior, r, topic, stored);
+    const live = root.querySelector('.choice');
+    const fresh = preview.querySelector('.choice');
+    const control = live.querySelector('.switchboard');
+    control.style.setProperty('--power', (value / 45) * 100 + '%');
+    slider.setAttribute('aria-valuetext', value + '%');
+    for (const b of control.querySelectorAll('button'))
+      b.setAttribute('aria-pressed', String(Number(b.dataset.policyValue) === value));
+    for (const hall of live.querySelectorAll('.hall')) {
+      const match = fresh.querySelector(`[data-hall="${hall.dataset.hall}"]`);
+      hall.setAttribute('aria-label', match.getAttribute('aria-label'));
+      hall.replaceChildren(...match.childNodes);
+    }
+    live.querySelector('.outlook').replaceWith(fresh.querySelector('.outlook'));
+    live.querySelector('.danger')?.remove();
+    if (fresh.querySelector('.danger'))
+      live.querySelector('[data-action=play]').before(fresh.querySelector('.danger'));
+    saveRun();
+  });
 }
