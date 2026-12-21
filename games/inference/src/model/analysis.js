@@ -277,7 +277,7 @@ export function readRun(raw, seed) {
   if (
     !x ||
     x.game !== 'INFERENCE' ||
-    ![VERSION, '9.1.0', '9.0.0', '8.0.0', '7.0.0', '6.0.0', '5.0.0', '4.0.0', '3.0.0', '2.0.0', '1.1.0', '1.0.0'].includes(x.version) ||
+    ![VERSION, '9.2.0', '9.1.0', '9.0.0', '8.0.0', '7.0.0', '6.0.0', '5.0.0', '4.0.0', '3.0.0', '2.0.0', '1.1.0', '1.0.0'].includes(x.version) ||
     typeof x.seed !== 'string' ||
     x.seed !== safeGameCode(x.seed) ||
     !x.seed ||
@@ -287,7 +287,7 @@ export function readRun(raw, seed) {
     x.moves.some((d) => !d || typeof d !== 'object')
   )
     throw new Error('Invalid run');
-  if (![VERSION, '9.1.0', '9.0.0', '8.0.0', '7.0.0', '6.0.0', '5.0.0'].includes(x.version)) {
+  if (![VERSION, '9.2.0', '9.1.0', '9.0.0', '8.0.0', '7.0.0', '6.0.0', '5.0.0'].includes(x.version)) {
     x.moves = x.moves.map((d) => ({ caching: 1, compression: 1, ...d }));
   }
   const s = replay(x.seed, x.moves);

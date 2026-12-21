@@ -11,7 +11,7 @@ const lines = [];
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN });
   const url = (process.env.AUDIT_ROOT || 'http://127.0.0.1:8080') + '/games/inference/';
-  const offline = pathToFileURL(path.resolve('games/inference/dist/inference-ai-simulator-v9.2.0.html')).href;
+  const offline = pathToFileURL(path.resolve('games/inference/dist/inference-ai-simulator-v9.2.1.html')).href;
   const errors = [];
   for (const [width, lang, target] of [
     [1440, 'ru', url],
@@ -41,7 +41,7 @@ const lines = [];
     const pricing = async (v) => p.click('[data-policy=night] [data-policy-value="' + v + '"]');
     const frame = async (locator) => {
       const pos = await p.locator(locator).boundingBox();
-      assert.ok(pos.y + pos.height <= (width < 400 ? 740 : 800), locator + ' below fold at ' + width);
+      assert.ok(pos.y >= 0 && pos.y + pos.height <= p.viewportSize().height, locator + ' below fold at ' + width);
     };
     await check('briefing');
     await frame('[data-action=start]');
@@ -217,7 +217,7 @@ const lines = [];
       await p.click('[data-tab=result]');
       await check('review');
       lines.push(await p.locator('#result-line').inputValue());
-      assert.match(lines[lines.length - 1], /^INFERENCE·9\|v9\.2\.0\|.+\|36\|#/);
+      assert.match(lines[lines.length - 1], /^INFERENCE·9\|v9\.2\.1\|.+\|36\|#/);
 
       const invite = await p.locator('#result-url').inputValue();
       assert.equal(invite, target === offline ? '2026-w52' : url + '?lang=' + lang + '&code=2026-w52');

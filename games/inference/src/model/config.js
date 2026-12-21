@@ -1,5 +1,5 @@
 // USD, hours and millions of logical tasks. Windows are 6 h × 30 days.
-export const VERSION = '9.2.0';
+export const VERSION = '9.2.1';
 export const START = 2100000;
 export const HOURS = 180;
 export const cap = (v, a, b) => Math.min(b, Math.max(a, v));

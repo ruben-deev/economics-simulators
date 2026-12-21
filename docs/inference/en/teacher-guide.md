@@ -2,17 +2,19 @@
 
 ## Opening question, 5 minutes
 
-Would you raise utilisation from 70% to 80%? Two windows have ten slots each. Sell ten and four at 100, incur 20 per unit and 1,050 fixed. Ask which customers also get a discount.
+Would you raise utilization from 70% to 80%? Two windows have ten slots each. Sell ten and four at 100, incur 20 per unit and 1,050 fixed. Ask which customers also get a discount.
 
 ## One move, 10 minutes
 
-Enter `замер-1` in Game. Open the data centre, drag the night discount to 30% and select Compare options. Look at the one-month and six-month forecasts. Play the month, then choose Explain profit. Compare with full price and then with the forecast. At actual demand, utilisation rises from 82.8% to 83.1% while profit falls from $78,519 to $51,473. Repeat with `замер-5`. Profit now rises from $17,028 to $36,208.
+Enter `замер-1` in Game. Select **Set overnight pricing**, drag the night discount to 30% and select Compare options. Look at the one-month and six-month forecasts. Play the month, then choose Profit drivers. Compare with full price and then with the forecast. At actual demand, utilization rises from 82.8% to 83.1% while profit falls from $78,519 to $51,473. Repeat with `замер-5`. Profit now rises from $17,028 to $36,208.
 
 In Unit economics, switch between a thousand successes and a thousand requests. Discuss the cost of retries. Use Demand to identify pre-existing night orders. Reconcile profit to the change in receivables in Cash. Return to these reports after the final turn in Monthly detail.
 
 Distinguish offered demand, admitted tasks and successful outcomes. Compare the agent segment by cost per request and per successful task. In the two-window example, shifting three and adding two at a 30% discount cuts profit from 70 to −40. Two daytime refills lift it to 120.
 
 Try market `2026-w52` with just a 30% night discount. Open Details after month one. The discount was expected to add $666 to profit. It cost $743 instead. Identify the difference between fewer tasks moving into the night and fewer new orders. Both the forecast and actual effect subtract a full-price plan under the same external conditions.
+
+Now try `inference` with the same discount. The company forecast $7,982 in net income and lost $4,341. Revenue fell $16,027 short of forecast. At full price, net income would have been $16,106. The discount cut profit by $20,447 against a projected $22,699. Ask why a smaller loss on the discount can still leave the business in the red. From month two, compare actual results with the previous month separately.
 
 ## Competition, 25 minutes
 
@@ -24,13 +26,13 @@ For a separate trial on `замер-1`, compare accepting XL against declining i
 
 The solid line tracks your equity. The dashed line holds the starting plan on the same market until exit. A practice round starts from the supplied position. Compare the peak with the final month and open Value to explain what drove the change over the last six months.
 
-In the final report, pick Replay from month to revisit the biggest missed opportunity. The estimate changes one choice and preserves subsequent moves. The interactive replay preloads only the first revised month. You can apply the reviewed plan each turn or make your own decisions. Restore original finish returns to the original result. Assisted runs are unranked.
+In the final report, pick Replay from month to revisit the biggest missed opportunity. The estimate changes one choice and preserves subsequent moves. The interactive replay preloads only the first revised month. You can apply the reviewed plan each turn or make your own decisions. Restore original returns to the original result. Assisted runs are unranked.
 
 Compare the three equity paths during the replay. At the finish, move the slider under the gap chart to find when the replay overtook the original run. Check whether the lead lasted through M36.
 
 In the online game, open 🏆 to compare the global board, the weekly challenge or a single market code. Players can opt in to posting their score under a nickname after a regular game. The online version counts starts, fifth turns and finishes separately without a name, market code or score. Use the standalone file for offline play.
 
-Collect final JSON decision logs. Use Compare with a matching code and version. The app replays the submitted decisions. Find the first divergence in equity, profit and utilisation. The short result string supports record keeping and detects typos. Retain the logs for verification.
+Collect final JSON decision logs. Use Compare with a matching code and version. The app replays the submitted decisions. Find the first divergence in equity, profit and utilization. The short result string supports record keeping and detects typos. Retain the logs for verification.
 
 Discuss three limitations. External markets match but rivals respond to the player. A replay keeps subsequent player decisions fixed. The windows average away short spikes.
 
@@ -52,19 +54,19 @@ Compare two runs on the same market. Use First difference to identify the first 
 
 ## Two-decision exercise
 
-Read totals in every row. The smaller number underneath measures the change from Base. Cash low is the lowest balance across three demand scenarios.
+Read totals in every row. The smaller number underneath measures the change from Base. Minimum cash is the lowest balance across three demand scenarios.
 
-Use INFERENCE-M29.html for a short alternative discussion. The exercise carries the first 28 decisions. A market code alone recreates external conditions only. In the main game, open Compare options on any turn to run another comparison.
+Use INFERENCE-M29.html for a short alternative discussion. The exercise carries the first 28 decisions. A market code alone recreates external conditions only. In the main game, open Options and select Combine to run another comparison.
 
-Compare an output price increase from 35% to 65% with purchasing 64 GPUs. Pick one of four plans, explain profit and FCF and check cash low. The six-month profit forecast for raising the price is +$67,094 in isolation and −$421,950 after ordering the GPUs. Explain the difference through utilisation and revisit the forecast after the run.
+Compare an output price increase from 35% to 65% with purchasing 64 GPUs. Pick one of four plans, explain profit and FCF and check the minimum cash balance. The six-month profit forecast for raising the price is +$67,094 in isolation and −$421,950 after ordering the GPUs. Explain the difference through utilization and revisit the forecast after the run.
 
-Select Buy GPUs and Output token price in the final review. Separate facts available at decision time from realised demand. Find a decision that increased earnings while reducing liquidity.
+Select Buy GPUs and Output token price in the final review. Separate facts available at decision time from realized demand. Find a decision that increased earnings while reducing liquidity.
 
 ## Profit or equity?
 
 Open Game → Practice rounds → M31 or the standalone INFERENCE-M31.html. Before choosing a row, ask how many months the purchased GPUs will operate and how many lease payments remain after M36.
 
-Compare A and B. Buying 64 GPUs earns $7,734 more projected profit over six months. Leasing adds $1,189,007 more projected equity. Open What moved equity. Extra cash outweighs the adjustment for recent deliveries, capitalised earnings and above-market lease costs.
+Compare A and B. Buying 64 GPUs earns $7,734 more projected profit over six months. Leasing adds $1,189,007 more projected equity. Open What moved equity. Extra cash outweighs the adjustment for recent deliveries, capitalized earnings and above-market lease costs.
 
 Pick a plan and play six months. With no further changes, leasing wins by $1,166,033 in final equity while buying earns $9,949 more profit. Try another order size. The final review separates the fixed training plans from each participant’s subsequent moves. Which part of the forecast error reflects market changes and which part reflects later decisions?
 
@@ -76,4 +78,4 @@ The M13 exercise opens the financing comparison for 64 GPUs. In a regular game s
 
 ## Paying for spare capacity
 
-Open INFERENCE-M28.html or M28 in Practice rounds. Enter the daytime room. Ask for the cloud bill before opening the breakdown. The central forecast includes $26,983 in headroom and $21,388 for the monthly limit, with zero cloud hours spent on requests. Set the limit to zero inside the room and apply the plan. Forecast profit rises by $9,630 this month and falls by $355,384 over six months. Look for changes in lost sales, response times and retained demand. The final review compares the same two plans under realised demand.
+Open INFERENCE-M28.html or M28 in Practice rounds. Enter the daytime room. Ask for the cloud bill before opening the breakdown. The central forecast includes $26,983 in headroom and $21,388 for the monthly limit, with zero cloud hours spent on requests. Set the limit to zero inside the room and apply the plan. Forecast profit rises by $9,630 this month and falls by $355,384 over six months. Look for changes in lost sales, response times and retained demand. The final review compares the same two plans under realized demand.

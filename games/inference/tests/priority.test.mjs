@@ -27,7 +27,7 @@ test('A forecast loss is still a loss. The headline compares actual months, with
     const [main,details] = receipt(s,prior).split('<details>');
     assert.match(main,/data-event="loss"/);
     assert.ok(main.includes(lang==='ru'?'Компания перешла в убыток':'The company swung to a loss'));
-    assert.match(main,/M22 → M23[\s\S]*-47%[\s\S]*54%.*100%.*V3.*V1/);
+    assert.match(main,/M22 → M23[\s\S]*−47%[\s\S]*54%.*100%.*V3.*V1/);
     assert.ok(details.includes(lang==='ru'?'Прогноз и факт':'Forecast vs actual'));
     assert.doesNotMatch(main,/Главный вклад в отклонение|Largest variance driver/);
   }

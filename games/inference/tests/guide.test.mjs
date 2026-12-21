@@ -139,8 +139,9 @@ test('Центр, правая колонка и мобильная строка
   for (const d of [{ night: 30 }, { night: 0 }, { night: 45, input: 110 }]) {
     const r = step(s, d, true).report;
     const page = brief(s, prior, r, 'night', true);
+    assert.doesNotMatch(page,/quick-total/);
     const delta = num(Math.abs(Math.round(r.profit - base.profit)));
-    for (const k of ['profit-explain', 'impact-strip', 'quick-total']) {
+    for (const k of ['profit-explain', 'impact-strip']) {
       assert.ok(
         page
           .split('class="' + k + '"')[1]

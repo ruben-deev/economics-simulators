@@ -151,7 +151,7 @@ test('Billing, deal, market and investment explanations follow the selected opti
     const r = step(s, { deal: 4, billing: 1, project: 1 }, true).report;
     assert.match(cueFor(s, r, 'deal'), /XL/);
     const page = brief(s, null, r, 'project', true);
-    assert.match(page, /Скидка на вход касается только токенов|Only metered input gets discounted/);
+    assert.match(page, /Скидка на вход действует только при оплате за токены|Only metered input gets the discount/);
     assert.match(page, /против отсрочки|vs one-month delay/);
     const old = replay(
       same,
@@ -161,7 +161,7 @@ test('Billing, deal, market and investment explanations follow the selected opti
     assert.match(receipt(launch, old), /launch-link/);
     const trail = investmentTrail(launch, 12);
     assert.match(trail, /pay-bars/);
-    assert.match(trail, /Против переноса в М11|vs delay to M11/);
+    assert.match(trail, /Стоимость к варианту с отсрочкой до М11|vs delaying until M11/);
     const notice = run.history.find((x) => x.market.industry.next);
     const panel = industryPanel(notice, true);
     assert.match(panel, /data-market-pick="billing"/);

@@ -17,6 +17,9 @@ import { projectAvailable } from '../model/engine.js';
 import { equityPath, replayPath, factors, valueBridge } from '../model/analysis.js';
 
 export const say = (ru, en) => tx({ ru, en });
+// The shared charts use a dot. Keep percentages in the UI consistent
+// with localized currency and with the sign used for monetary losses.
+export const rateText = (x, digits=1) => pct(x,digits).replace('.',say(',','.')).replace('-', '−');
 export const usd = (x, digits) => {
   const v = Math.abs(x);
   const a =
@@ -51,12 +54,12 @@ const selectList = (key, choices, value, fmt) =>
 
 export function valueName(k, v) {
   const labels = {
-    portfolio: ['Lite', 'Lite → Pro', 'Pro', say('По клиенту', 'By client')],
+    portfolio: ['Lite', 'Lite → Pro', 'Pro', say('По сегменту', 'By segment')],
     caching: [say('Без кеша', 'Bypass'), say('С кешем', 'Use cache')],
     compression: [say('Без сжатия', 'Off'), say('Обе модели', 'Both'), say('Только Lite', 'Lite only')],
-    billing: [say('Токены', 'Tokens'), say('Результат + токены', 'Success + tokens')],
+    billing: [say('Токены', 'Tokens'), say('За результат и токены', 'Outcome + token fees')],
     service: ['0%', say('5,5%', '5.5%'), '16%'],
-    sales: [say('Органические', 'Organic'), say('Массовый', 'Volume'), say('Бизнес', 'Enterprise')],
+    sales: [say('Органические', 'Organic'), say('Массовый рынок', 'Broad outreach'), say('Бизнес', 'Enterprise')],
     deal: [t('none'), 'S', 'XL', say('Резерв S', 'Reserved S'), say('Резерв XL', 'Reserved XL')],
     project: [t('none'), ...projectKeys.map((x) => t(x))],
   };
@@ -82,28 +85,28 @@ export function levers(group, s, r) {
       seg(
         'night',
         say(
-          '00–06 ч. Скидка действует и на тех, кто уже работал ночью.',
-          '00–06. Existing night customers also get the discount.',
+          'С 00 до 06 часов. Скидку получат и постоянные ночные клиенты.',
+          'Midnight to 6 a.m. Existing overnight traffic gets the same discount.',
         ),
       ) +
-      title(say('Прайс за миллион токенов', 'Rates per million tokens')) +
+      title(say('Цена за миллион токенов', 'Price per million tokens')) +
       rate('input') +
       rate('output') +
       seg(
         'batchDeal',
         say(
-          'Данные обрабатываем после срочных задач. Скидки не складываются.',
-          'Process data after urgent jobs. Only the larger discount applies.',
+          'Пакетные задачи ждут, пока освободятся GPU. Из двух скидок действует большая.',
+          'Batch jobs run after urgent requests. Only the larger discount applies.',
         ),
       ) +
       seg(
         'billing',
         d.billing
           ? say(
-              'За успех берём 132% цены первой попытки. В Lite → Pro добавляем ожидаемую цену вызова Pro. Без теста остаются токены.',
-              'Bill 132% of first-pass list per success, plus expected Pro usage on Lite → Pro. Untested jobs stay metered.',
+              'Цена за результат — 132% стоимости первой попытки. Для Lite → Pro добавляется ожидаемая стоимость вызова Pro. Задачи без проверки оплачиваются за токены.',
+              'A verified success costs 132% of the first attempt plus the expected cost of Pro on the fallback route. Unverified tasks are billed per token.',
             )
-          : say('Клиент оплачивает и повторные запросы.', 'The customer also pays for retries.'),
+          : say('Клиент платит за токены при каждой попытке.', 'Customers pay for tokens on every attempt.'),
       )
     );
   if (group === 'infra')
@@ -123,8 +126,8 @@ export function levers(group, s, r) {
       choose('loan') +
       note(
         say(
-          'Лимит $2,4M под 1% в месяц. Фактическое изменение долга ',
-          '$2.4M limit at 1% per month. Actual debt change ',
+          'Лимит $2,4 млн под 1% в месяц. Изменение долга ',
+          '$2.4M limit at 1% a month. Change in debt ',
         ) + usd(r.loan),
       ) +
       title(say('График поставок и аренды', 'Deliveries and leases')) +
@@ -144,20 +147,20 @@ export function levers(group, s, r) {
         'portfolio',
         [
           say(
-            'Две попытки Lite. Низкая цена, сложные задачи часто не решаются.',
-            'Two Lite attempts. Low price, weak on complex tasks.',
+            'До двух попыток Lite. Низкая цена, но на сложных задачах больше ошибок.',
+            'Up to two attempts with Lite. Low cost, lower accuracy on complex tasks.',
           ),
           say(
-            'При ошибке вызываем Pro. За обе модели платим $11K в месяц сверху.',
-            'Pro takes over after failure. Both stacks add $11K per month.',
+            'После ошибки Lite запрос уходит в Pro. Поддержка обеих моделей стоит ещё $11 тыс. в месяц.',
+            'Pro retries failed Lite requests. Running both models costs an extra $11K a month.',
           ),
           say(
-            'Две попытки Pro. Дороже вычисления, выше точность.',
-            'Two Pro attempts. Higher accuracy and compute cost.',
+            'До двух попыток Pro. Точность выше, вычисления дороже.',
+            'Up to two attempts with Pro. Better accuracy at a higher compute cost.',
           ),
           say(
-            'Бизнес и агенты на Pro, остальные на Lite. Содержание двух линий $23,5K в месяц.',
-            'Pro for enterprise and agents, Lite elsewhere. Separate pools cost $23.5K per month.',
+            'Для компаний и агентов — Pro, для остальных — Lite. Поддержка двух моделей стоит $23,5 тыс. в месяц.',
+            'Enterprise and agent traffic goes to Pro. Lite handles the rest. Separate pools cost $23.5K a month.',
           ),
         ][d.portfolio],
       ) +
@@ -178,7 +181,7 @@ export function levers(group, s, r) {
         usd(r.commercial) +
           say(
             ' в месяц. Массовый охват привлекает разработчиков, чаты и пакетные задачи.',
-            ' per month. Volume targets developers, chat and batch jobs.',
+            ' per month. Broad outreach targets developers, chat apps and batch users.',
           ),
       )
     );
@@ -193,19 +196,19 @@ export function levers(group, s, r) {
       title(say('Корпоративный заказчик · Pro', 'Enterprise buyer · Pro')) +
       (active
         ? desc(r.deal) +
-          note(say('Обязательство действует по месяц ', 'Committed through month ') + r.deal.end)
+          note(say('Контракт действует по месяц ', 'Contract runs through month ') + r.deal.end)
         : desc(contractOffer(m, 1)) +
           desc(contractOffer(m, 2)) +
           desc(contractOffer(m, 3)) +
           desc(contractOffer(m, 4)) +
           seg(
             'deal',
-            say('Договор нельзя отменить. Старт в этом месяце.', 'Starts this month. No early cancellation.'),
+            say('Контракт начнётся в этом месяце. Отменить его нельзя.', 'The contract starts this month and cannot be canceled.'),
           )) +
       note(
         say(
-          'Приоритет на полгода. Фиксированный объём оплачивают через два месяца. За пропуск теряешь оплату и ещё 50% штрафа. Часть обычных заказов уйдёт в контракт.',
-          'Priority for six months. Fixed orders pay two months later. A missed job costs the fee plus a 50% credit. Some retail traffic moves into the contract.',
+          'Шесть месяцев у клиента приоритет. За фиксированный объём он платит через два месяца. За пропущенную задачу теряешь оплату и ещё 50% цены в виде штрафа. Часть обычного спроса перейдёт в контракт.',
+          'The customer gets priority for six months. Fixed orders pay two months later. Each missed task costs you the fee plus a 50% penalty. The contract replaces some existing traffic.',
         ),
       ) +
       lineItem(say('Выручка контракта', 'Contract revenue'), usd(r.contractRevenue)) +
@@ -214,39 +217,39 @@ export function levers(group, s, r) {
       lineItem(t('ar'), usd(r.ar)) +
       note(
         say(
-          `Ставка резерва — ${pct(r.deal?.guaranteed ? r.deal.rate : m.reserveRate, 0)} от фиксированной. Минимум 90% оплачивают сейчас, остальное через два месяца. Сверх 100% ставка выше на 25%. Спрос от 52% до 120%.`,
-          `Reserve rate is ${pct(r.deal?.guaranteed ? r.deal.rate : m.reserveRate, 0)} of fixed. Hold and prepay 90%, balance in two months. Usage ranges from 52% to 120% with a 25% premium above 100%.`,
+          `Ставка за резерв — ${rateText(r.deal?.guaranteed ? r.deal.rate : m.reserveRate, 0)} от фиксированной. Клиент сразу оплачивает минимум 90% объёма, остальное через два месяца. Спрос меняется от 52% до 120% резерва. Сверх лимита ставка выше на 25%.`,
+          `Reserved capacity costs ${rateText(r.deal?.guaranteed ? r.deal.rate : m.reserveRate, 0)} of the fixed rate. The customer prepays at least 90% of the commitment and settles the balance two months later. Usage ranges from 52% to 120%, with a 25% premium on overages.`,
         ),
       )
     );
   }
   const descriptions = [
     say(
-      'За повторный вход по токенам берём на 85% меньше. Экономим на чтении. Резерв памяти добавляет 8% работы.',
-      '85% off repeated metered input. Saves prefill but reserving memory adds 8% work.',
+      'Повторные входящие токены стоят на 85% меньше. Кеш экономит вычисления при обработке входа, но резерв памяти увеличивает нагрузку на 8%.',
+      'Cached input tokens cost 85% less under token billing. Cache hits save prefill compute, but reserving memory adds 8% overhead.',
     ),
     say(
-      'Экономит 18–33% вычислений, добавляет 90 мс ожидания.',
-      'Saves 18–33% compute but adds 90 ms of waiting.',
+      'Снижает объём вычислений на 18–33%, добавляет 90 мс ожидания.',
+      'Cuts compute by 18–33% but adds 90 ms of latency.',
     ),
     say(
-      'Экономит часы ценой точности. Можно оставить Pro без сжатия.',
-      'Save hours at the cost of accuracy. Pro can keep full precision.',
+      'Снижает расход GPU-часов и точность. Можно оставить Pro без сжатия.',
+      'Trades accuracy for fewer GPU-hours. You can keep Pro at full precision.',
     ),
     say(
-      'Ускоряет генерацию на предсказуемом тексте, добавляет 45 мс до ответа.',
-      'Faster generation on predictable text, 45 ms extra to start.',
+      'Ускоряет генерацию предсказуемого текста, добавляет 45 мс до первого токена.',
+      'Speeds up predictable output but adds 45 ms to time to first token.',
     ),
     say(
-      'Точнее и короче ответы, на 12% больше работы на токен за поколение.',
-      'More accurate, shorter answers. Each generation adds 12% work per token.',
+      'Ответы точнее и короче. Каждое поколение требует на 12% больше вычислений на токен.',
+      'Responses get shorter and more accurate. Each generation needs 12% more compute per token.',
     ),
   ];
   return (
     note(
       say(
-        'Выбери проект на этот месяц. Ниже указаны цена, срок запуска и ежемесячная поддержка.',
-        'Pick a project this month. Each shows cost, lead time and monthly maintenance.',
+        'Выбери проект. Для каждого указаны стоимость, срок запуска и ежемесячные расходы на сопровождение.',
+        'Compare upfront cost, time to launch and monthly maintenance before you choose.',
       ),
     ) +
     Object.keys(SWITCHES)
@@ -255,8 +258,8 @@ export function levers(group, s, r) {
         seg(
           k,
           say(
-            'Настройка сохраняется. Поддержка оплачивается при любом выборе.',
-            'This setting persists. Upkeep continues in every mode.',
+            'Настройка сохраняется. За сопровождение платишь в любом режиме.',
+            'The setting carries over. Maintenance costs apply in every mode.',
           ),
         ),
       )
@@ -290,38 +293,38 @@ export function profile(r, cf) {
       const part = (n, c) => `<i class="${c}" style="width:${width(n)}%"></i>`;
       return `<div class="loadrow"><span>${['00–06', '06–12', '12–18', '18–24'][i]}</span><div class="track">
       ${part(w.base, 'solid')}${part(w.burst, 'cloud')}${part(Math.max(0, w.demand - w.used), 'lost')}
-      <em style="left:${width(r.capacity)}%"></em></div><b>${pct(w.demand / r.capacity, 0)}</b></div>`;
+      <em style="left:${width(r.capacity)}%"></em></div><b>${rateText(w.demand / r.capacity, 0)}</b></div>`;
     })
     .join('');
   return `<section class="panel profile"><div class="between"><div>${title(say('Спрос к мощности парка', 'Demand vs fleet capacity'))}
-    <strong class="big">${pct(r.utilization, 0)}</strong> ${say('загрузка парка', 'fleet utilisation')}</div>
+    <strong class="big">${rateText(r.utilization, 0)}</strong> ${say('загрузка парка', 'fleet utilization')}</div>
     <div class="right"><b>${r.owned} + ${r.rented} GPU</b>${note(say('свои + аренда', 'owned + leased'))}</div></div>
     <div class="loadbars">${bars}</div><div class="inf-key"><span class="solid"></span>${say('Парк', 'Fleet')}<span class="cloud"></span>${say('Облако', 'Cloud')}<span class="lost"></span>${say('Отказы', 'Rejected')}<b>┊ 100%</b></div>
-    <div class="inf-stats">${stat(t('tasks'), num(r.tasks, 1))}${stat(say('Принято', 'Accepted'), pct(ratio(r.filled, r.tasks)))}${stat(t('loss'), usd(r.loss))}${stat(say('Пик очереди', 'Peak wait'), num(Math.max(...r.windows.map((w) => w.wait))) + ' ms')}</div>
+    <div class="inf-stats">${stat(t('tasks'), num(r.tasks, 1))}${stat(say('Принято', 'Accepted'), rateText(ratio(r.filled, r.tasks)))}${stat(t('loss'), usd(r.loss))}${stat(say('Пик очереди', 'Peak wait'), num(Math.max(...r.windows.map((w) => w.wait))) + ' ms')}</div>
     ${
       cf
         ? `<div class="night-cf">${lineItem(say('Скидка против полной цены', 'Discount vs full price'), signed(cf.nightProfit))}
-      ${note(say('Загрузка', 'Utilisation') + ' ' + (cf.nightUtil > 0 ? '+' : '') + num(cf.nightUtil * 100, 1) + say(' п. п. · задачи в миллионах', ' pp · tasks in millions'))}
-      <div class="inf-stats">${[r.organic, r.moved, r.added, cf.refill].map((x, i) => stat([say('Было ночью', 'Organic'), say('Перенос', 'Shifted'), say('Новый спрос', 'New'), say('Допродано днём', 'Day refill')][i], num(x, 2))).join('')}</div>
+      ${note(say('Загрузка', 'Utilization') + ' ' + (cf.nightUtil > 0 ? '+' : '') + num(cf.nightUtil * 100, 1) + say(' п. п. · задачи в миллионах', ' pp · tasks in millions'))}
+      <div class="inf-stats">${[r.organic, r.moved, r.added, cf.refill].map((x, i) => stat([say('Было ночью', 'Organic'), say('Перенос', 'Shifted'), say('Новый спрос', 'New'), say('Новые заказы днём', 'Daytime backfill')][i], num(x, 2))).join('')}</div>
       ${lineItem(say('Скидка на ночные заказы', 'Rebate on night sales'), usd(r.nightRebate))}
-      ${lineItem(say('Из неё на прежний спрос', 'Of which on existing demand'), usd(r.cannibalized))}</div>`
+      ${lineItem(say('Из них на прежние заказы', 'Of which on existing traffic'), usd(r.cannibalized))}</div>`
         : ''
     }</section>`;
 }
 
 export function valueLabels() {
   return {
-    earnings: say('Доход от операций в оценке', 'Capitalised earnings'),
+    earnings: say('Вклад прибыли в оценку', 'Capitalized earnings'),
     ramp: say('Недавно введённые GPU', 'Recently delivered GPUs'),
     fleet: say('Активные GPU', 'Active GPUs'),
     evidence: say('Вес прибыли в оценке', 'Earnings weight'),
-    floor: say('Минимум по цене продажи', 'Resale floor'),
+    floor: say('Минимум по цене перепродажи', 'Resale value floor'),
     pipeline: say('Поставки в пути', 'Orders in transit'),
     leases: say('Переплата по аренде', 'Above-market leases'),
     cash: t('cash'),
     ar: t('ar'),
     debt: t('debt'),
-    sale: say('Продажа и ограничение убытка', 'Distress and equity floor'),
+    sale: say('Вынужденная продажа и нижняя граница оценки', 'Forced sale and equity floor'),
   };
 }
 
@@ -339,7 +342,7 @@ function replayBars(s,origin,path) {
     const height = Math.abs(v)/scale*46;
     return `<i class="${v<0?'negative':'positive'}" style="top:${v>=0 ? 50-height : 50}%;height:${height}%" data-gap-month="${offset+i}"></i>`;
   });
-  const title = say('Разница с исходной партией', 'Difference from original');
+  const title = say('Разница с исходной партией', 'Equity vs original run');
   return `<div class="retry-diff">
     <div class="between"><b>${title}</b>${peak>.5 ? `<small>${say('Пик','Peak')} M${bestMonth} ${signed(peak)}</small>` : ''}</div>
     <div class="gap-bars" aria-hidden="true">${bars.join('')}</div>
@@ -350,7 +353,7 @@ function replayBars(s,origin,path) {
 
 // All series share the same scale and time axis. Stop the
 // comparison line at the sale month instead of inventing later earnings.
-export function equityPanel(s, offset = 0, final = false, origin = null) {
+export function equityPanel(s, offset = 0, final = false, origin = null, showCash = false) {
   const { player, idle, high, passive, delta, peak, drawdown } = equityPath(s,offset);
   const path = replayPath(s,origin,offset);
   const original = path?.original || [];
@@ -366,10 +369,14 @@ export function equityPanel(s, offset = 0, final = false, origin = null) {
   };
   const sold = passive.cash < 0;
   const caption = say('Без вмешательства','No changes') + (sold ? say(' · продажа М',' · exit M')+passive.month : '');
-  const hero = !final ? '' : drawdown >= .0005 ? say(
-    `${peak ? 'В М'+peak : 'На старте'} компания стоила ${usd(high)}. К М${s.month} она потеряла ${num(drawdown*100,1)}% от пика.`,
-    `The company peaked at ${usd(high)} in M${peak} and lost ${pct(drawdown,1)} by M${s.month}.`)
-    : say(`В М${s.month} вы завершили партию на пике стоимости.`,`You finished at peak value in M${s.month}.`);
+  const exit = s.cash < 0;
+  const hero = !final ? '' : exit
+    ? say(`В М${s.month} компании не хватило ${usd(-s.cash,0)}. Бизнес пришлось продать.`,
+      `A ${usd(-s.cash,0)} cash shortfall forced a sale in M${s.month}.`)
+    : drawdown >= .0005 ? say(
+      `Пик — ${usd(high)} ${peak ? 'в М'+peak : 'на старте'}. К М${s.month} стоимость упала на ${rateText(drawdown,1)}.`,
+      `Equity peaked at ${usd(high)} ${peak?'in M'+peak:'at launch'} and fell ${rateText(drawdown,1)} by M${s.month}.`)
+    : say(`В М${s.month} стоимость компании достигла максимума за партию.`,`You finished at peak equity value in M${s.month}.`);
   const tag = final ? 'div' : 'button';
   return `${hero ? `<h2 class="run-story">${hero}</h2>` : ''}
     <${tag} class="equity-path" ${final ? '' : 'type="button" data-drill="value"'}>
@@ -378,10 +385,11 @@ export function equityPanel(s, offset = 0, final = false, origin = null) {
       ${line(player,'own-path')}${path ? line(original,'original-path') : ''}${line(idle,'idle-path')}</svg>
       <span><small>M${offset}</small><small>${usd(player[0])} →</small><small>M${s.month}</small></span></span>
       <span class="path-key">
-        <span class="own-path">${path ? say('Переигровка','Replay') : say('Моя компания','My company')} <b>${usd(player.at(-1))}</b></span>
+        ${showCash ? `<span class="path-cash">${t('cash')} <b>${usd(s.cash,0)}</b></span>` : ''}
+        <span class="own-path">${path ? say('Переигровка','Replay') : say('Стоимость','Equity value')} <b>${usd(player.at(-1))}</b></span>
         ${path ? `<span class="original-path">${say('Исходная партия','Original run')}${origin.cash < 0 && origin.month<=s.month ? say(' · продажа М',' · exit M')+origin.month : ''} <b>${usd(original.at(-1))}</b></span>` : ''}
         <span class="idle-path">${caption} <b>${usd(idle.at(-1))}</b></span>
-        <span class="path-gap">${path ? say('К оригиналу','Vs original')+' M'+path.through : say('Вклад решений','Value added')} ${signed(path ? path.gaps.at(-1) : delta)}${final ? '' : ' ↗'}</span>
+        <span class="path-gap">${path ? say('К исходной партии','Vs original')+' M'+path.through : say('Вклад решений','Value added')} ${signed(path ? path.gaps.at(-1) : delta)}${final ? '' : ' ↗'}</span>
       </span>
     </${tag}>${path && final ? replayBars(s,origin,path) : ''}`;
 }
@@ -390,11 +398,11 @@ export function marketPosition(r, start = r) {
   const {market:m,d} = r;
   const both = d.input === d.output;
   const rates = both ? d.input+'%' : d.input+'% / '+d.output+'%';
-  const base = start !== r ? pct(start.market.index,0)+' → ' : '';
-  const position = say(`Рыночная цена ${base}${pct(m.index,0)} от старта. Ваши цены${both ? '' : ' (вход / выход)'} ${rates}.`,
-    `Market price ${base}${pct(m.index,0)} of launch. Your rates${both ? '' : ' (in / out)'} ${rates}.`);
+  const base = start !== r ? rateText(start.market.index,0)+' → ' : '';
+  const position = say(`Цена на рынке — ${base}${rateText(m.index,0)} от стартовой. Твои цены${both ? '' : ' (вход / выход)'} ${rates}.`,
+    `Market rates at ${base}${rateText(m.index,0)} of launch prices. Your rates${both ? '' : ' (in / out)'} are ${rates}.`);
   return position + (m.version > r.generation ? say(
-    ` На рынке модель V${m.version+1}, у вас V${r.generation+1}.`,
+    ` На рынке уже V${m.version+1}, у тебя V${r.generation+1}.`,
     ` The market offers V${m.version+1}. You run V${r.generation+1}.`) : '');
 }
 
@@ -426,9 +434,9 @@ export function marketStory(s, month, offset = 0, full = false) {
       ' · '+t('revenue')+' '+usd(start.revenue)+' → '+usd(r.revenue)+'.');
   }
   if (full && r.month < 36 && r.cash >= 0) {
-    const quotes = r.rivals.map(x=>pct(x.price,0)).join(' / ');
-    result.push(say(`Конкуренты выставили на следующий месяц ${quotes} от стартовой цены.`,
-      `Competitors quoted ${quotes} of launch prices for next month.`));
+    const quotes = r.rivals.map(x=>rateText(x.price,0)).join(' / ');
+    result.push(say(`Тарифы конкурентов на следующий месяц — ${quotes} от стартовых.`,
+      `Next month’s competing rates are ${quotes} of launch prices.`));
   }
   return `<div class="market-change">${result.join(' ')}</div>`;
 }
@@ -438,7 +446,7 @@ export function explainValue(r, prev) {
   const old = prev?.equityValue ?? START;
   const delta = (v) => `<span class="${v < 0 ? 'down' : 'up'}">${v > 0 ? '+' : ''}${usd(v, 0)}</span>`;
   return `<section class="value-bridge">
-    <h3>${say('Что изменило стоимость', 'What moved value')} · M${r.month}</h3>
+    <h3>${say('Что изменило стоимость компании', 'What changed equity value')} · M${r.month}</h3>
     ${lineItem(say('На начало', 'Opening equity'), usd(old, 0))}
     ${Object.entries(valueBridge(prev, r))
       .filter(([, v]) => Math.abs(v) >= 0.5)
@@ -446,18 +454,18 @@ export function explainValue(r, prev) {
       .join('')}
     ${lineItem(say('Изменение', 'Change'), delta(r.equityValue - old))}
     ${lineItem(t('equityValue'), usd(r.equityValue, 0))}
-    <details><summary>${say('Как посчитали EV', 'How EV is calculated')} · ${usd(r.ev)}</summary>
+    <details><summary>${say('Как рассчитывается стоимость бизнеса (EV)', 'How enterprise value is calculated')} · ${usd(r.ev)}</summary>
     ${lineItem(say('Средний EBIT · до 6 мес.', 'Mean EBIT · up to 6 mo'), usd(r.recentEBIT, 0))}
     ${lineItem(say('Средний EBIT · до 12 мес.', 'Mean EBIT · up to 12 mo'), usd(r.annualEBIT, 0))}
-    ${lineItem(say('База · множитель', 'Blended EBIT · multiple'), usd(r.margin, 0) + ' · ×' + num(r.multiple, 2))}
+    ${lineItem(say('Средний EBIT за два периода · множитель', 'Blended EBIT · multiple'), usd(r.margin, 0) + ' · ×' + num(r.multiple, 2))}
     ${lineItem(titles.ramp, usd(r.rampValue, 0))}
-    ${lineItem(say('По прибыли · вес', 'Earnings value · weight'), usd(r.operating, 0) + ' · ' + pct(r.evidence, 0))}
+    ${lineItem(say('По прибыли · вес', 'Earnings value · weight'), usd(r.operating, 0) + ' · ' + rateText(r.evidence, 0))}
     ${lineItem(say('Работающий парк по балансу', 'Active fleet book value'), usd(r.book - r.pendingCost, 0))}
-    ${lineItem(say('Бизнес или продажа парка', 'Operations or resale'), usd(Math.max(r.franchise, r.salvage), 0))}
+    ${lineItem(say('Операции или перепродажа GPU', 'Operating value vs resale'), usd(Math.max(r.franchise, r.salvage), 0))}
     ${lineItem(say('В пути · оплачено', 'In transit · paid') + ' (' + r.pendingUnits + ')', usd(r.pendingCost, 0))}
-    ${lineItem(say('Цена уступки заказа', 'Order transfer value'), usd(r.pendingValue, 0))}
+    ${lineItem(say('Стоимость передачи заказа', 'Order transfer value'), usd(r.pendingValue, 0))}
     ${lineItem(titles.leases, usd(-r.overhang, 0))}
-    ${note(say('Берём поровну два средних EBIT, умножаем на 12 и на 79% после налога. Делим на стоимость капитала 16%. За первые 6 месяцев эта оценка заменяет баланс парка. У новых GPU отдельно учитываем только долю, ещё не отражённую в прибыли. Берём большее из этой оценки и цены продажи парка. Заказы в пути оцениваем отдельно с учётом срока и 6% на переуступку. Из EV вычитаем долг, прибавляем деньги и счета клиентов.', 'Average the two EBIT means, multiply by 12 and 79% after tax, then divide by the 16% cost of capital. Over six months this replaces fleet book value. Newly delivered GPUs retain credit only for months missing from that record. Take the higher of this and resale. Add paid orders net of time and 6% transfer costs, deduct excess rent. Add cash and receivables to EV and deduct debt.'))}
+    ${note(say('Средние EBIT за 6 и 12 месяцев имеют равный вес. Переводим результат в годовой, умножаем на 79% после налога и делим на стоимость капитала 16%. За первые полгода оценка по прибыли постепенно заменяет балансовую стоимость парка. Для новых GPU отдельно учитываем часть стоимости, ещё не отражённую в прибыли. Сравниваем результат с ценой перепродажи парка и берём большее значение. Прибавляем стоимость заказов в пути с поправкой на срок и 6% расходов на переуступку. Вычитаем переплату по аренде. Чтобы получить стоимость собственного капитала, к EV прибавляем деньги и дебиторскую задолженность и вычитаем долг.', 'We weight the six- and twelve-month EBIT averages equally, annualize the result, multiply by 79% after tax and divide by the 16% cost of capital. Over six months, this valuation replaces fleet book value. New GPUs receive credit for the portion missing from earnings. We use the higher of operating value and resale value, add outstanding orders adjusted for delivery time and a 6% transfer fee, then deduct above-market lease costs. Equity equals EV plus cash and receivables less debt.'))}
     </details></section>`;
 }
 
@@ -467,13 +475,13 @@ export function firstPassGate(r, i, interactive = false) {
   const market = r.market.rows[i];
   if (!market?.threshold) return '';
   const segment = r.segments[i];
-  const pctFirst = pct(1 - segment.unit.retry, 2);
-  const target = pct(market.minimum, 1) + '–' + pct(market.threshold, 0);
-  const reach = pct(segment.coverage, 1);
+  const pctFirst = rateText(1 - segment.unit.retry, 2);
+  const target = rateText(market.minimum, 1) + '–' + rateText(market.threshold, 0);
+  const reach = rateText(segment.coverage, 1);
   const result = say(`Доступно ${reach} новых задач`, `Eligible for ${reach} of new jobs`);
   const volume = num(market.volume * market.screened, 1);
   const scope = market.screened
-    ? say(`Объём новых задач на всём рынке — ${volume} млн.`, `New jobs across the market total ${volume}M.`)
+    ? say(`Новый спрос на рынке — ${volume} млн задач.`, `New demand totals ${volume}M tasks across the market.`)
     : say(`Новые заказы с М${market.launch}.`, `New orders start in M${market.launch}.`);
   return `<section class="first-pass">
     <strong>${t(segment.id)} · ${say('первая попытка','first pass')}</strong>
@@ -481,7 +489,7 @@ export function firstPassGate(r, i, interactive = false) {
       <span>${say('Точность','Accuracy')} ${pctFirst}</span></div>
     <div class="reach" aria-hidden="true"><i style="width:${100 * segment.coverage}%"></i></div>
     <div>${say('Требования клиентов','Customer thresholds')} · ${target}</div>
-    <div class="fine">${scope} ${say('Повторы не учитываются. Обычные заказы доступны всем.', 'Retries do not count. Standard orders stay open to all.')}</div>
+    <div class="fine">${scope} ${say('Клиенты оценивают только первую попытку. На обычные заказы порог не распространяется.', 'Only the first attempt counts. Standard orders have no threshold.')}</div>
     ${interactive ? `<button class="quiet" data-market-pick="portfolio">${say('Проверить модели','Test models')} ↗</button>` : ''}
   </section>`;
 }
@@ -491,34 +499,34 @@ export function industryPanel(r, interactive = false) {
     next = phase.target || phase.next;
   const scale = (x) => '×' + num(x, 2);
   const rows = [
-    ['portfolio', say('Типовые задачи бизнеса', 'Routine business jobs'), 'routine'],
+    ['portfolio', say('Типовые задачи компаний', 'Routine enterprise workloads'), 'routine'],
     ['sales', say('Компании и агенты', 'Enterprise & agents'), 'business'],
     ['sales', say('Остальные клиенты', 'Other buyers'), 'retail'],
     ['burst', say('Цена облака', 'Cloud price'), 'cloud'],
     ['service', say('Чувствительны к задержке', 'Latency-sensitive share'), 'urgent'],
-    [r.cacheReady ? 'caching' : 'project', say('Повторяемость входа', 'Prefix reuse'), 'reuse'],
+    [r.cacheReady ? 'caching' : 'project', say('Доля повторяющихся префиксов', 'Prefix reuse'), 'reuse'],
   ];
   const change = (a, b) =>
-    Math.abs(b / a - 1) < 0.005 ? '≈' : (b > a ? '↑ ' : '↓ ') + pct(Math.abs(b / a - 1), 0);
+    Math.abs(b / a - 1) < 0.005 ? '≈' : (b > a ? '↑ ' : '↓ ') + rateText(Math.abs(b / a - 1), 0);
   return `<section class="industry">
     <strong>${say('Что меняется на рынке', 'Market outlook')} · M${r.month}</strong>
     ${firstPassGate(r, r.market.rows.findIndex(x => x.threshold), interactive)}
-    <p class="fine">${next ? say(`М${next.start}–${next.start + 2} · условия меняются постепенно. Справа показано изменение от сегодняшнего уровня к М${next.start + 2}.`, `M${next.start}–${next.start + 2} · gradual shift. The right column shows the change from today to M${next.start + 2}.`) : say('На ближайшие пять месяцев смены условий не объявлены.', 'No new shifts announced within five months.')}</p>
+    <p class="fine">${next ? say(`М${next.start}–${next.start + 2} · Справа показано, как изменятся условия к М${next.start + 2} относительно текущего месяца.`, `M${next.start}–${next.start + 2} · The right column compares M${next.start + 2} with the current month.`) : say('На ближайшие пять месяцев изменений не объявлено.', 'No changes announced for the next five months.')}</p>
     ${rows
       .map(([key, label, k]) => {
         const tag = interactive && !(key === 'project' && r.month > 33) ? 'button' : 'div';
         return `<${tag} class="market-signal" ${tag === 'button' ? `data-market-pick="${key}"` : ''}>
-       <span>${label}${tag === 'button' ? ' ↗' : ''}</span><b>${['urgent', 'routine'].includes(k) ? pct(phase[k], 0) : scale(phase[k])}</b>${next ? `<b>${['urgent', 'routine'].includes(k) ? '→ ' + pct(next[k], 0) : change(phase[k], next[k])}</b>` : ''}</${tag}>`;
+       <span>${label}${tag === 'button' ? ' ↗' : ''}</span><b>${['urgent', 'routine'].includes(k) ? rateText(phase[k], 0) : scale(phase[k])}</b>${next ? `<b>${['urgent', 'routine'].includes(k) ? '→ ' + rateText(next[k], 0) : change(phase[k], next[k])}</b>` : ''}</${tag}>`;
       })
       .join('')}
-    <p class="fine">${say('Коэффициенты к базовому тренду. Реальный спрос зависит ещё от цены и качества.', 'Multipliers on base trends. Demand also depends on price and service quality.')}</p>
-    ${lineItem(say('Автоматизация', 'Automation'), pct(phase.automation,0))}
+    <p class="fine">${say('Коэффициенты применяются к базовому тренду. Спрос зависит также от цены и качества.', 'These multipliers apply to the underlying trend. Price and quality also affect demand.')}</p>
+    ${lineItem(say('Автоматизация', 'Automation'), rateText(phase.automation,0))}
     ${lineItem(say('Этапы приёмки задачи', 'Checks per job'), phase.checks + (phase.nextChecks ? ` → ${phase.nextChecks.count} · M${phase.nextChecks.start}` : ''))}
-    ${note(say('Клиенты сверяют результат с одной или несколькими системами. При оплате за успех платим за каждый этап даже при неудаче.', 'Buyers check one or more systems. With outcome billing, we pay per step even on failed jobs.'))}
-    ${lineItem(say('Проверяемые задачи', 'Verifiable tasks'), pct(r.verifiable, 0))}
+    ${note(say('Клиенты проверяют результат в одной или нескольких системах. При оплате за результат ты платишь за каждый этап проверки даже при неудаче.', 'Customers verify results against one or more systems. With outcome pricing, you pay for each check even if the task fails.'))}
+    ${lineItem(say('Проверяемые задачи', 'Verifiable tasks'), rateText(r.verifiable, 0))}
     ${lineItem(say('Облако / аренда за час', 'Cloud / lease per hour'), usd(r.market.spot, 2) + ' / ' + usd(r.market.rent, 2))}
     ${lineItem(say('Проверки за месяц', 'Monthly check cost'), usd(r.verification, 0))}
-    ${next ? `<p class="fine">${next.automation > phase.automation ? say('Больше задач получат тесты. Каждый этап станет дешевле.', 'More jobs will have acceptance tests. Each step gets cheaper.') : say('Меньше заказов с тестами. Каждый этап подорожает.', 'Fewer jobs with tests. Each step gets more expensive.')}</p>` : ''}
+    ${next ? `<p class="fine">${next.automation > phase.automation ? say('Проверяемых задач станет больше, каждый этап проверки подешевеет.', 'More tasks will require verification. Each check will cost less.') : say('Проверяемых задач станет меньше, каждый этап проверки подорожает.', 'Fewer tasks will require verification. Each check will cost more.')}</p>` : ''}
     ${interactive ? `<button class="impact-strip" data-market-pick="billing">${say('Сравнить способы оплаты', 'Compare billing plans')} ↗</button>` : ''}
   </section>`;
 }
@@ -530,7 +538,7 @@ export function reportPanel(tab, r, prev, cf) {
   if (tab === 'load')
     return (
       profile(r, cf) +
-      `<section class="panel">${title(say('Производство за месяц', 'Monthly production'))}
+      `<section class="panel">${title(say('Нагрузка за месяц', 'Monthly workloads'))}
       ${gridTable(
         [
           say('Окно', 'Time'),
@@ -547,23 +555,23 @@ export function reportPanel(tab, r, prev, cf) {
           usd(w.loss),
         ]),
       )}
-      ${note(say('Единица — час GPU первого поколения. Мощность в каждом окне ', 'In first-generation GPU hours. Capacity in each window ') + num(r.capacity))}
+      ${note(say('В часах GPU первого поколения. Мощность в каждом окне ', 'In first-generation GPU-hours. Capacity per window ') + num(r.capacity))}
       ${lineItem('Prefill / Decode', num(r.prefill) + ' / ' + num(r.decode))}
-      ${lineItem(say('Энергия своих GPU', 'Owned power usage'), num(r.kWh) + ' kWh')}
-      ${lineItem(say('Пакетные задачи в других окнах', 'Batch jobs rescheduled'), num(r.batchShift, 2) + say(' млн · ожидание ', 'M · wait ') + num(r.batchWait, 1) + say(' ч', ' h'))}
+      ${lineItem(say('Энергопотребление своих GPU', 'Power used by owned GPUs'), num(r.kWh) + ' kWh')}
+      ${lineItem(say('Перенесено пакетных задач', 'Rescheduled batch jobs'), num(r.batchShift, 2) + say(' млн · ожидание ', 'M · wait ') + num(r.batchWait, 1) + say(' ч', ' h'))}
       ${lineItem(say('Оплачено в облаке', 'Billed cloud hours'), num(r.cloud) + ' h · ' + usd(r.cloudCost))}</section>`
     );
   if (tab === 'units')
     return `<section class="panel">${title(say('От токена к результату', 'From tokens to outcomes'))}
     <div class="inf-stats">${stat(say('Выручка / GPU·ч', 'Revenue / GPU h'), usd(r.revenueHour, 2))}${stat('CM / GPU·h', usd(r.cmHour, 2))}
-    ${stat(say('Затраты / 1M ток.', 'Cost / 1M tok.'), usd(r.costPerMillion, 3))}${stat(say('Затраты / успех', 'Cost / success'), usd(r.costPerSuccess, 5))}</div>
+    ${stat(say('Затраты на 1 млн токенов', 'Cost per 1M tokens'), usd(r.costPerMillion, 3))}${stat(say('Затраты на решённую задачу', 'Cost per successful task'), usd(r.costPerSuccess, 5))}</div>
     ${lineItem(say('Токены, млн · вход / выход', 'Tokens, M · in / out'), num(r.input) + ' / ' + num(r.output))}
     ${lineItem(say('Запросы / повторы / переходы на Pro, млн', 'Requests / retries / fallbacks, M'), [r.requests, r.retries, r.fallback].map((x) => num(x, 1)).join(' / '))}
     ${lineItem(say('Проверено задач, млн', 'Checked tasks, M'), num(r.checked, 1))}
     ${lineItem(say('Расходы на проверку', 'Verification costs'), usd(r.verification, 0))}
-    ${lineItem(say('Счёт за 1M токенов', 'Bill per 1M tokens'), usd(ratio(r.revenue, r.input + r.output), 3))}
-    ${lineItem(say('Счёт за запрос / за успех', 'Bill per request / per success'), usd(ratio(r.revenue, r.requests * 1e6), 5) + ' / ' + usd(ratio(r.revenue, r.success * 1e6), 5))}
-    ${note(say('Токены учитывают производственные затраты. За успех показаны полные операционные затраты. CM вычитает переменные расходы.', 'Token cost includes production costs. Cost per success includes all operating expenses. CM deducts variable costs.'))}
+    ${lineItem(say('Плата за 1 млн токенов', 'Charge per 1M tokens'), usd(ratio(r.revenue, r.input + r.output), 3))}
+    ${lineItem(say('Плата за запрос / за решённую задачу', 'Charge per request / successful task'), usd(ratio(r.revenue, r.requests * 1e6), 5) + ' / ' + usd(ratio(r.revenue, r.success * 1e6), 5))}
+    ${note(say('В затраты на токены входит производство. В затраты на решённую задачу входят все операционные расходы. Маржинальная прибыль (CM) равна выручке за вычетом переменных затрат.', 'Token cost covers production. Cost per successful task includes all operating expenses. Contribution margin (CM) is revenue less variable costs.'))}
     ${gridTable(
       [t('segment'), t('revenue'), 'CM', 'CM / GPU·h', t('loss')],
       r.segments.map((x) => [
@@ -580,29 +588,29 @@ export function reportPanel(tab, r, prev, cf) {
         t('tasks'),
         t('success'),
         say('Попыток', 'Attempts'),
-        say('Счёт / успех', 'Bill / success'),
+        say('Счёт за решённую задачу', 'Charge per successful task'),
         'TTFT, ms',
       ],
       r.segments.map((x) => [
         t(x.id),
         num(x.tasks, 1),
-        pct(ratio(x.success, x.tasks)),
+        rateText(ratio(x.success, x.tasks)),
         num(x.attempts, 2),
         usd(ratio(x.revenue, x.success * 1e6), 5),
         num(x.ttft),
       ]),
     )}
-    ${note(say('TTFT — среднее время до первого токена. Доля успехов учитывает отказы.', 'TTFT is mean time to first token. Success rates include rejected tasks.'))}</section>`;
+    ${note(say('TTFT — среднее время до первого токена. При расчёте доли успешных задач отказы считаются неудачами.', 'TTFT is the average time to first token. Rejected tasks count as failures.'))}</section>`;
   if (tab === 'market') {
     const m = r.market;
     const wave = m.rows.findIndex((x) => x.launch > 0);
-    return `<section class="panel">${industryPanel(r)}${title(say('Известный календарь', 'Market calendar'))}
+    return `<section class="panel">${industryPanel(r)}${title(say('Календарь рынка', 'Market calendar'))}
       ${lineItem('GPU · G2 / G3', m.releases.map((x) => 'M' + x).join(' / '))}
       ${lineItem(say('Релизы моделей', 'Model releases'), m.models.map((x) => 'M' + x).join(' / '))}
       ${lineItem(say('Новый сценарий применения', 'New use case'), t(SEGMENTS[wave].id) + ' · M' + m.rows[wave].launch)}
-      ${lineItem(say('Свой парк клиента · 1 000 успехов', 'Self-hosted · 1,000 successes'), usd(r.segments[1].hostCost / 1000, 2))}
-      ${lineItem(say('Поколение моделей · вы / рынок', 'Model generation · you / market'), r.generation + 1 + ' / ' + (m.version + 1))}
-      ${lineItem(say('Корпорации со своим парком', 'Enterprise self-hosting'), pct(r.segments[1].build))}
+      ${lineItem(say('Собственный парк клиента · 1 000 решённых задач', 'Self-hosting per 1,000 successful tasks'), usd(r.segments[1].hostCost / 1000, 2))}
+      ${lineItem(say('Поколение модели · у тебя / на рынке', 'Model generation · yours / market'), r.generation + 1 + ' / ' + (m.version + 1))}
+      ${lineItem(say('Корпорации со своим парком', 'Enterprise self-hosting'), rateText(r.segments[1].build))}
       ${lineItem('GPU · G' + (m.gen + 1), usd(m.unit) + ' · ×' + num(m.speed, 2))}
       ${lineItem(say('Электроэнергия', 'Power'), usd(m.power, 3) + ' / kWh')}
       ${gridTable(
@@ -611,33 +619,33 @@ export function reportPanel(tab, r, prev, cf) {
           say('Рынок, млн', 'Market, M'),
           say('Вход, ток.', 'Input, tok.'),
           say('С тестом', 'With tests'),
-          say('У вас, млн', 'Your tasks, M'),
+          say('Твой объём, млн', 'Your volume, M'),
         ],
         m.rows.map((x, i) => [
           t(SEGMENTS[i].id),
           num(x.volume, 1),
           num(SEGMENTS[i].input * x.context),
-          pct(x.verifiable, 0),
+          rateText(x.verifiable, 0),
           num(r.segments[i].tasks, 1),
         ]),
       )}
-      ${title(say('Конкуренты к следующему месяцу', 'Rivals heading into next month'))}
+      ${title(say('Конкуренты в следующем месяце', 'Competitors next month'))}
       ${gridTable(
         [say('Компания', 'Provider'), say('Цена', 'Price'), t('utilization'), t('profit'), t('research')],
         r.rivals.map((x, i) => [
           ['Flux', 'Meridian'][i] +
             (x.invest ? ' · ' + (x.focus ? say('бизнес', 'B2B') : say('массовый', 'retail')) : ''),
-          pct(x.price, 0),
-          pct(Math.min(1, x.util), 0),
+          rateText(x.price, 0),
+          rateText(Math.min(1, x.util), 0),
           usd(x.profit - x.invest),
           usd(x.invest),
         ]),
       )}
-      ${note(say('Цены в процентах от стартового прайса. При дефиците конкуренты поднимают цены и расширяются. Инвестиции идут в самый загруженный сегмент, при убытке их замораживают.', 'Prices relative to the starting list. Capacity pressure raises rival prices and spending. R&D targets the busiest segment. Losses freeze it.'))}</section>`;
+      ${note(say('Цены указаны в процентах от стартовых. При дефиците конкуренты повышают тарифы и наращивают мощности. Они инвестируют в самый загруженный сегмент и приостанавливают вложения при убытке.', 'Prices are relative to launch rates. Capacity shortages prompt rivals to raise prices and expand. They invest in their busiest segment and suspend investment when they lose money.'))}</section>`;
   }
   if (tab === 'pnl')
     return `<section class="panel">
-    <div class="inf-stats">${stat('EBITDA', usd(r.ebitda))}${stat('FCF', usd(r.fcf))}${stat('ROIC', pct(r.roic, 0))}${stat('EV', usd(r.ev))}</div>
+    <div class="inf-stats">${stat('EBITDA', usd(r.ebitda))}${stat('FCF', usd(r.fcf))}${stat('ROIC', rateText(r.roic, 0))}${stat('EV', usd(r.ev))}</div>
     ${renderBudgetBar({ title: say('Операционные затраты', 'Operating costs'), money: usd, items: ['variable', 'rentCost', 'fixed', 'support', 'commercial', 'upkeep', 'research'].map((key, i) => ({ key, label: t(key), value: r[key], color: ['#58d4ab', '#669bff', '#b599f4', '#ffcb79', '#67c7eb', '#d3e2f1', '#fb808c'][i] })) })}
     ${title('P&L · USD')}
     ${['revenue', 'variable', 'cm', 'rentCost', 'fixed', 'commercial', 'support', 'research', 'upkeep'].map(income).join('')}
@@ -653,7 +661,7 @@ export function reportPanel(tab, r, prev, cf) {
     ${lineItem(say('Цена бизнеса по прибыли', 'Earnings value'), usd(r.operating))}
     ${lineItem(say('Переплата по аренде', 'Above-market leases'), usd(r.overhang))}
     ${explainValue(r, prev)}
-    ${note(say('ROIC годовой по текущему месяцу. До шестого месяца вес капитализации прибыли растёт на 1/6 в месяц, остальное приходится на балансовую стоимость парка. Сравниваем с ценой перепродажи и берём максимум. Вычитаем переплату по аренде и долг, прибавляем деньги и дебиторку.', 'ROIC annualises this month. Earnings value gains 1/6 weight per month for six months, replacing fleet book value. Hardware resale is a floor. Deduct excess leases and debt, add cash and receivables.'))}</section>`;
+    ${note(say('ROIC приведён к году по результатам месяца. За полгода вес оценки по прибыли растёт с нуля до 100%, заменяя балансовую стоимость парка. Минимум — цена перепродажи GPU. Учитываем переплату по аренде, долг, деньги и дебиторскую задолженность.', 'ROIC annualizes this month’s return. Over six months the earnings valuation replaces fleet book value, with resale value as the floor. Equity also reflects lease premiums, debt, cash and receivables.'))}</section>`;
   if (tab === 'bridge')
     return `<section class="panel">${title(say('Как изменилась прибыль', 'Net income bridge'))}
     ${lineItem(say('Предыдущий месяц', 'Prior month'), usd(prev ? prev.profit : 0))}
@@ -662,7 +670,7 @@ export function reportPanel(tab, r, prev, cf) {
       .map((x) => lineItem(t(x.key), signed(x.delta)))
       .join('')}
     ${lineItem(t('profit'), usd(r.profit))}
-    ${title(say('Цена решения за месяц', 'One-month decision impact'))}
+    ${title(say('Влияние решения на прибыль за месяц', 'Monthly net income impact'))}
     ${
       cf.changes.length
         ? gridTable(
@@ -673,9 +681,9 @@ export function reportPanel(tab, r, prev, cf) {
               signed(x.cash),
             ]),
           )
-        : note(say('Политика не менялась.', 'Policy unchanged.'))
+        : note(say('Настройки не менялись.', 'Settings unchanged.'))
     }
-    ${note(say('Убираем по одному решению при том же спросе рынка. Эффекты пересекаются. Вложения могут окупиться позже.', 'Undo one move at a time with the same market draw. Effects overlap. Investments may pay off later.'))}</section>`;
+    ${note(say('По очереди отменяем каждое решение в тех же рыночных условиях. Эффекты пересекаются. Инвестиции могут окупиться позже.', 'We remove one decision at a time under the same market conditions. Effects can overlap. Investments may pay off later.'))}</section>`;
   return '';
 }
 
@@ -686,13 +694,13 @@ export function directors(s, r) {
   if (r.cash < 300000)
     items.push(
       say(
-        'Под угрозой ликвидность. Проверь кредит и сроки оплаты.',
-        'Cash at risk. Check credit and receivables.',
+        'Деньги заканчиваются. Проверь кредитный лимит и сроки оплаты.',
+        'Cash is running low. Check the credit line and payment terms.',
       ),
     );
   if (expiring)
     items.push(
-      say('В конце месяца истекает аренда ', 'Lease expires at month end for ') + expiring + ' GPU.',
+      say(`В конце месяца истекает аренда ${expiring} GPU.`, `The lease on ${expiring} GPUs expires at month end.`),
     );
   const wave = r.market.rows.findIndex((x) => x.launch >= m && x.launch <= m + 2);
   if (wave >= 0)
@@ -716,45 +724,45 @@ export function directors(s, r) {
     );
   if (r.revenue > 0 && r.credits / r.revenue > 0.05)
     items.push(
-      say('Компенсации за SLA съели ', 'SLA credits consumed ') +
+      say('Компенсации за нарушение SLA составили ', 'SLA credits totaled ') +
         usd(r.credits) +
         say('. Проверь запас мощности.', '. Check headroom.'),
     );
   if (r.market.version > r.generation)
     items.push(
       say(
-        'Вышло новое поколение моделей. Проверьте стоимость обновления.',
+        'Вышло новое поколение моделей. Проверь стоимость обновления.',
         'A new model generation is available. Check the migration cost.',
       ),
     );
   if (r.market.releases.includes(m + 1) || r.market.releases.includes(m + 2))
     items.push(
       say(
-        'Скоро новые GPU. Сравни цену покупки с арендой.',
-        'New GPUs soon. Compare ownership with leasing.',
+        'Скоро выйдут новые GPU. Сравни покупку с арендой.',
+        'New GPUs are due soon. Compare buying with leasing.',
       ),
     );
   if (r.loss > 5000)
     items.push(
       say(
-        'В пик не хватает GPU. Ценность свободного часа зависит от того, кто ждёт в очереди.',
-        'Peak capacity is scarce. The value of spare time depends on who is waiting.',
+        'В пик не хватает GPU. Проверь маржу заказов, которые ждут в очереди.',
+        'GPUs are scarce at peak times. Check the margins on queued work.',
       ),
     );
   if (!items.length)
     items.push(
       say(
-        'Сопоставь маржу на GPU·ч по сегментам перед расширением.',
-        'Compare segment contribution per GPU-hour before expanding.',
+        'Перед расширением сравни маржинальную прибыль на GPU·ч по сегментам.',
+        'Compare contribution per GPU-hour by segment before expanding.',
       ),
     );
   const target =
     m <= 12
-      ? say('Год 1 · выйти в операционную прибыль', 'Year 1 · reach operating profit')
+      ? say('Цель на первый год · EBIT > 0', 'Year 1 target · EBIT > 0')
       : m <= 24
-        ? say('Год 2 · получить положительный FCF', 'Year 2 · generate positive FCF')
-        : say('Год 3 · превысить стоимость капитала 16%', 'Year 3 · beat the 16% capital cost');
-  return `<section class="panel board">${title(t('board'))}${lineItem(target, m <= 12 ? signed(r.ebit) : m <= 24 ? signed(r.fcf) : pct(r.roic))}
+        ? say('Цель на второй год · FCF > 0', 'Year 2 target · FCF > 0')
+        : say('Цель на третий год · ROIC > 16%', 'Year 3 target · ROIC > 16%');
+  return `<section class="panel board">${title(t('board'))}${note(target)}${lineItem('M' + m + ' · ' + (m <= 12 ? 'EBIT' : m <= 24 ? 'FCF' : 'ROIC'), m <= 12 ? signed(r.ebit) : m <= 24 ? signed(r.fcf) : rateText(r.roic))}
     ${items.slice(0, 2).map(note).join('')}
     <div class="links"><button data-jump="infra">${t('infra')} ↗</button><button data-jump="units">${t('units')} ↗</button><button data-jump="market">${t('market')} ↗</button></div></section>`;
 }
@@ -762,22 +770,22 @@ export function directors(s, r) {
 export function forwardPanel(next, base) {
   const period = 'M' + next.rows[0].month + '–' + next.rows[next.rows.length - 1].month;
   return `<section class="panel">${title(say('План без новых решений', 'No further changes') + ' · ' + period)}
-    ${lineItem(say('Минимум денег', 'Lowest cash'), usd(next.minCash))}
+    ${lineItem(say('Минимальный остаток', 'Minimum cash balance'), usd(next.minCash))}
     ${lineItem(say('Суммарный FCF', 'Total FCF'), signed(next.fcf))}
     ${
       next.stop || base.stop
         ? note(
             say(
-              'Один из планов ведёт к продаже за долги. Сравнение прибыли за разные сроки пропущено.',
-              'One plan forces a sale. Profit over unequal periods is omitted.',
+              'Один из планов ведёт к вынужденной продаже. Прибыль за разные периоды несопоставима.',
+              'One plan forces a sale. The profit totals cover different periods and cannot be compared.',
             ),
           )
         : lineItem(
-            say('Прибыль сверх старого плана', 'Extra profit vs baseline'),
+            say('Изменение прибыли к прежнему плану', 'Net income vs previous plan'),
             signed(next.profit - base.profit),
           )
     }
-    <details><summary>${say('Как изменится бизнес', 'See monthly projection')}</summary>
-    ${next.rows.map((r) => lineItem('M' + r.month + ' · ' + (r.owned + r.rented) + ' GPU', pct(r.utilization, 0) + ' · ' + usd(r.profit))).join('')}
-    ${note(say('Парк, загрузка, чистая прибыль. Спрос по среднему прогнозу. Учитываем поставки, окончание аренды и запуск проектов.', 'Fleet, utilisation and net income. Midpoint demand, scheduled deliveries, lease expirations and launches.'))}</details></section>`;
+    <details><summary>${say('Прогноз по месяцам', 'Monthly projections')}</summary>
+    ${next.rows.map((r) => lineItem('M' + r.month + ' · ' + (r.owned + r.rented) + ' GPU', rateText(r.utilization, 0) + ' · ' + usd(r.profit))).join('')}
+    ${note(say('Парк, загрузка и чистая прибыль при базовом спросе. Учтены поставки, окончание аренды и запуск проектов.', 'Fleet size, utilization and net income under base demand, including deliveries, expiring leases and project launches.'))}</details></section>`;
 }

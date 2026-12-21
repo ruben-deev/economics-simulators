@@ -41,7 +41,7 @@ test('M31. Profit favours buying, equity favours leasing. The forecast never loo
     }
   }
   assert.equal(exportRun(s),log);
-  assert.deepEqual(readRun(log.replace('9.2.0','8.0.0')),s);
+  assert.deepEqual(readRun(log.replace('9.2.1','8.0.0')),s);
 });
 
 test('Both languages distinguish interim and final equity, with a direct route to the trade-off', () => {
@@ -54,8 +54,8 @@ test('Both languages distinguish interim and final equity, with a direct route t
     assert.match(pair,/data-capital/);
     assert.match(pair,/class="equity-contrast" data-reversal="true"/);
     assert.equal((pair.match(/class="equity-cell"/g)||[]).length,4);
-    assert.match(pair,/Финал М36|Final M36/);
-    assert.match(show({pair:lesson31.pair, horizon:1}),/оценка М31|Interim value M31/);
+    assert.match(pair,/Итог М36|Final equity in M36/);
+    assert.match(show({pair:lesson31.pair, horizon:1}),/Оценка на М31|Equity at M31/);
     assert.match(show({measure:'value'}),/data-measure="value" aria-pressed="true"/);
     assert.match(briefing(s,r),/64 GPU/);
     assert.doesNotMatch(pair,/NaN|undefined|Infinity/);

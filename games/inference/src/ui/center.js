@@ -1,9 +1,9 @@
 // The two rooms show the SAME fleet at different hours. The lights
 // represent capacity shares as the mix of GPU generations changes.
 import { t } from '../../../../shared/i18n.js';
-import { num, pct } from '../../../../shared/format.js';
+import { num } from '../../../../shared/format.js';
 import { HOURS, ratio, OPTIONS } from '../model/config.js';
-import { say, usd } from './render.js';
+import { say, usd, rateText } from './render.js';
 
 const drawN = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('');
 
@@ -103,16 +103,16 @@ export function hallStatus(r, i) {
     count = r.owned + r.rented;
   const extra = Math.ceil(w.cloudHours / HOURS - 1e-8);
   const free = Math.floor(Math.max(0, 1 - ratio(w.base + w.held, w.capacity)) * count + 1e-8);
-  if (w.loss >= 1) return say(`Упущено $${num(w.loss)}`, `$${num(w.loss)} lost sales`);
-  if (extra > 0) return say(`+${extra} из облака`, `${extra} more from cloud`);
-  if (free > 0) return say(`Свободно ${free} из ${count}`, `${free} of ${count} idle`);
-  if (w.held > 0) return say('Остаток под резервом', 'Balance reserved');
+  if (w.loss >= 1) return say(`Упущено $${num(w.loss)}`, `$${num(w.loss)} in lost revenue`);
+  if (extra > 0) return say(`+${extra} GPU из облака`, `+${extra} cloud GPUs`);
+  if (free > 0) return say(`Свободно ${free} из ${count}`, `${free} of ${count} free`);
+  if (w.held > 0) return say('Остальное в резерве', 'Rest reserved');
   return say('Все карты заняты', 'All GPUs busy');
 }
 
 function cloudLabel(r, i) {
   const w = r.windows[i], cost = (w.cloudHeld + w.cloudBuffer) * r.market.spot;
-  return cost >= 1 ? say(`За запас ${usd(cost)}`, `Spare ${usd(cost)}`) : '';
+  return cost >= 1 ? say(`Резерв в облаке ${usd(cost)}`, `Cloud reserve ${usd(cost)}`) : '';
 }
 
 export function twinHall(r, id) {
@@ -125,7 +125,7 @@ export function twinHall(r, id) {
     <strong class="${r.windows[i].loss >= 1 ? 'down' : ''}">${hallStatus(r, i)}
       ${cloudLabel(r, i) ? `<small class="spare-price">${cloudLabel(r, i)}</small>` : ''}</strong>
   </button>`;
-  return `<div class="twin">${tile(2, say('Днём', 'Noon'))}${tile(0, say('Ночью', 'Night'))}</div>`;
+  return `<div class="twin">${tile(2, say('Днём', 'Day'))}${tile(0, say('Ночью', 'Night'))}</div>`;
 }
 
 export function loadSwitch(r) {
@@ -133,7 +133,7 @@ export function loadSwitch(r) {
   return `<div class="switchboard" style="--power:${(v / 45) * 100}%">
     <div class="link-wire"></div>
     <input type="range" min="0" max="45" step="15" value="${v}" aria-label="${t('night')}" aria-valuetext="${v}%" id="shift-work">
-    <div class="stops" data-policy="night">${OPTIONS.night.map((n) => `<button type="button" aria-pressed="${n === v}" data-policy-value="${n}">${n ? n + '%' : say('Без скидки', 'Full price')}</button>`).join('')}</div>
+    <div class="stops" data-policy="night">${OPTIONS.night.map((n) => `<button type="button" aria-pressed="${n === v}" data-policy-value="${n}">${n ? n + '%' : say('Без скидки', 'No discount')}</button>`).join('')}</div>
   </div>`;
 }
 
@@ -143,13 +143,13 @@ export function roomDetails(r, i) {
   const split = (name, hours) => `<div class="between"><span>${name} · ${num(hours, 1)} ${say('ч','h')}</span><b>${usd(hours * m.spot)}</b></div>`;
   return `<div class="room-view">${hallScene(r, i, 'detail')}</div>
   <div class="row">${[0, 1, 2, 3].map((j) => `<button type="button" class="btn small ${j === i ? 'primary' : ''}" data-hall="${j}">${['00–06', '06–12', '12–18', '18–24'][j]}</button>`).join('')}</div>
-  <div class="between"><b>${hallStatus(r, i)}</b><span>${say('Занято', 'Busy')} ${pct(ratio(w.base, w.capacity), 0)}</span></div>
+  <div class="between"><b>${hallStatus(r, i)}</b><span>${say('Занято', 'Busy')} ${rateText(ratio(w.base, w.capacity), 0)}</span></div>
   <div class="cloud-detail">
-    <div class="between"><b>${say('Облако за месяц в этом окне', 'Cloud this window, monthly')}</b><b>${usd(w.paidHours*m.spot)}</b></div>
-    ${split(say('Работа','Work'),w.cloudHours)}
-    ${split(say('Запас от очереди','Queue buffer'),w.cloudBuffer)}
-    ${w.cloudHeld > 0 ? split(say('Резерв по контракту','Reserved idle'),w.cloudHeld) : ''}
-    <div class="fine">${num(w.paidHours,1)} ${say('ч','h')} × $${num(m.spot,2)} · ${say('Плата за лимит за весь месяц отдельно','Monthly limit fee, separate')} ${usd(r.standby)}</div>
+    <div class="between"><b>${say('Облако за месяц в эти часы', 'Monthly cloud costs in this window')}</b><b>${usd(w.paidHours*m.spot)}</b></div>
+    ${split(say('Вычисления','Compute'),w.cloudHours)}
+    ${split(say('Защита от очередей','Queue buffer'),w.cloudBuffer)}
+    ${w.cloudHeld > 0 ? split(say('Резерв по контракту','Unused contract capacity'),w.cloudHeld) : ''}
+    <div class="fine">${num(w.paidHours,1)} ${say('ч','h')} × $${num(m.spot,2)} · ${say('Плата за лимит за весь месяц','Monthly standby fee')} ${usd(r.standby)}</div>
   </div>
-  <div class="fine">${say(`В парке ${r.owned} своих и ${r.rented} арендованных карт.`, `Fleet · ${r.owned} owned and ${r.rented} leased GPUs.`)}</div>`;
+  <div class="fine">${say(`Свои GPU — ${r.owned}, в аренде — ${r.rented}.`, `${r.owned} owned GPUs, ${r.rented} leased.`)}</div>`;
 }
