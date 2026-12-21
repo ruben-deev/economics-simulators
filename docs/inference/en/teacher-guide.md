@@ -12,6 +12,8 @@ In Unit economics, switch between a thousand successes and a thousand requests. 
 
 Distinguish offered demand, admitted tasks and successful outcomes. Compare the agent segment by cost per request and per successful task. In the two-window example, shifting three and adding two at a 30% discount cuts profit from 70 to −40. Two daytime refills lift it to 120.
 
+Try market `2026-w52` with just a 30% night discount. Open Details after month one. The discount was expected to add $666 to profit. It cost $743 instead. Identify the difference between fewer tasks moving into the night and fewer new orders. Both the forecast and actual effect subtract a full-price plan under the same external conditions.
+
 ## Competition, 25 minutes
 
 Use one code. Assign initial hypotheses of leasing, ownership and enterprise Pro. Teams can adapt freely. Ask for the minimum projected cash at month six, an investment still awaiting payback at month twelve and the impact of the new GPU generation at month twenty-four.
@@ -19,6 +21,10 @@ Use one code. Assign initial hypotheses of leasing, ownership and enterprise Pro
 For a separate trial on `замер-1`, compare accepting XL against declining it. Repeat both branches after leasing 64 additional GPUs. The sign of contract profit reverses. Check whether the combined expansion and contract pay off.
 
 ## Debrief, 10 minutes
+
+The solid line tracks your equity. The dashed line holds the starting plan on the same market until exit. A practice round starts from the supplied position. Compare the peak with the final month and open Value to explain what drove the change over the last six months.
+
+In the final report, pick Replay from month to revisit the biggest missed opportunity. The estimate changes one choice and preserves subsequent moves. The interactive replay preloads only the first revised month. You can apply the reviewed plan each turn or make your own decisions. Restore original finish returns to the original result. Assisted runs are unranked.
 
 Collect final JSON decision logs. Use Compare with a matching code and version. The app replays the submitted decisions. Find the first divergence in equity, profit and utilisation. The short result string supports record keeping and detects typos. Retain the logs for verification.
 
@@ -42,11 +48,13 @@ Compare two runs on the same market. Use First difference to identify the first 
 
 ## Two-decision exercise
 
+Read totals in every row. The smaller number underneath measures the change from Base. Cash low is the lowest balance across three demand scenarios.
+
 Use INFERENCE-M29.html for a short alternative discussion. The exercise carries the first 28 decisions. A market code alone recreates external conditions only. In the main game, open Compare options on any turn to run another comparison.
 
 Compare an output price increase from 35% to 65% with purchasing 64 GPUs. Pick one of four plans, explain profit and FCF and check cash low. The six-month profit forecast for raising the price is +$67,094 in isolation and −$421,950 after ordering the GPUs. Explain the difference through utilisation and revisit the forecast after the run.
 
-Select Buy GPUs and Output price in the final review. Separate facts available at decision time from realised demand. Find a decision that increased earnings while reducing liquidity.
+Select Buy GPUs and Output token price in the final review. Separate facts available at decision time from realised demand. Find a decision that increased earnings while reducing liquidity.
 
 ## Profit or equity?
 

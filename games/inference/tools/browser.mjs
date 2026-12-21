@@ -11,7 +11,7 @@ const lines = [];
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN });
   const url = (process.env.AUDIT_ROOT || 'http://127.0.0.1:8080') + '/games/inference/';
-  const offline = pathToFileURL(path.resolve('games/inference/dist/inference-ai-simulator-v9.0.0.html')).href;
+  const offline = pathToFileURL(path.resolve('games/inference/dist/inference-ai-simulator-v9.1.0.html')).href;
   const errors = [];
   for (const [width, lang, target] of [
     [1440, 'ru', url],
@@ -168,6 +168,12 @@ const lines = [];
     await tap('guide');
     await tap('play');
     assert.match(await p.locator('.receipt').innerText(), /30%/);
+    const feedback = (await p.innerText('.receipt')).replace(/[\s,]/g,'');
+    assert.ok(feedback.includes('+$666') && feedback.includes('−$743'));
+    assert.equal(await p.locator('.equity-path polyline').count(),2);
+    await p.click('.equity-path');
+    await p.locator('.ledger .value-bridge').waitFor();
+    await back();
     assert.equal(await p.locator('.choice').getAttribute('data-current'), 'burst');
     await p.click('[data-fact-ledger]');
     await pane('history');
@@ -211,7 +217,7 @@ const lines = [];
       await p.click('[data-tab=result]');
       await check('review');
       lines.push(await p.locator('#result-line').inputValue());
-      assert.match(lines[lines.length - 1], /^INFERENCE·9\|v9\.0\.0\|.+\|36\|#/);
+      assert.match(lines[lines.length - 1], /^INFERENCE·9\|v9\.1\.0\|.+\|36\|#/);
 
       const invite = await p.locator('#result-url').inputValue();
       assert.equal(invite, target === offline ? '2026-w52' : url + '?lang=' + lang + '&code=2026-w52');
@@ -257,6 +263,36 @@ const lines = [];
       const pic = p.waitForEvent('download');
       await p.click('[data-action=share]');
       assert.match((await pic).suggestedFilename(), /\.png$/);
+      // Rewind a later decision, including offline. Replaying a suggestion
+      // must survive refresh and never replace the original leaderboard entry.
+      const readSave = () => p.evaluate(()=>JSON.parse(localStorage.getItem('inference-v9')));
+      const savedRun = await readSave();
+      const rank = () => p.evaluate(()=>localStorage.getItem('inference-top-v9'));
+      const originalRank = await rank();
+      await p.selectOption('[data-review-select]','rent');
+      await p.click('[data-restart=rent]');
+      await p.waitForSelector('.retry-line');
+      const rev = await readSave();
+      const at = rev.retry.month;
+      assert.ok(at > 1);
+      const old = JSON.parse(savedRun.log).moves;
+      const recommended = JSON.parse(rev.retry.suggested).moves;
+      assert.deepEqual(JSON.parse(rev.log).moves,old.slice(0,at-1));
+      assert.deepEqual(rev.plan,recommended[at-1]);
+      await p.reload();
+      await p.locator('.choice[data-current=rent]').waitFor();
+      await tap('play');
+      assert.deepEqual(JSON.parse((await readSave()).log).moves,recommended.slice(0,at));
+      for(let j=at; j<recommended.length; j++){
+        if (await p.locator('[data-action=suggested]').count()) await tap('suggested');
+        await tap('play');
+      }
+      await p.waitForSelector('.run-story');
+      assert.deepEqual(JSON.parse((await readSave()).log).moves,recommended);
+      assert.equal(await rank(),originalRank);
+      await tap('restoreRun');
+      assert.equal((await readSave()).log,savedRun.log);
+      assert.equal((await readSave()).retry,null);
       await p.click('[data-action=replay]');
       await tap('start');
       await tap('full');

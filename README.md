@@ -48,7 +48,7 @@
 [кинотеатр](https://ruben-deev.github.io/economics-simulators/games/cinema/dist/kinoreka-streaming-simulator-v1.47.0.html) ·
 [билетный сервис](https://ruben-deev.github.io/economics-simulators/games/tickets/dist/biletville-ticketing-simulator-v1.40.0.html) ·
 [экосистема](https://ruben-deev.github.io/economics-simulators/games/ecosystem/dist/novograd-ecosystem-simulator-v1.36.0.html) ·
-[INFERENCE](https://ruben-deev.github.io/economics-simulators/games/inference/dist/inference-ai-simulator-v9.0.0.html).
+[INFERENCE](https://ruben-deev.github.io/economics-simulators/games/inference/dist/inference-ai-simulator-v9.1.0.html).
 Это самодостаточные HTML: открываются двойным кликом и работают без сети.
 
 **Преподавателю** удобнее готовый пакет одним архивом — игра, заметки к занятию
@@ -115,7 +115,7 @@ JavaScript**. Встроенный браузер того же Телеграм
 эффект каждого изменения при том же спросе. Сравнить партии по одному коду
 можно через JSON ходов. Сохранение и счёт отдельные, связь с НОВОГРАДОМ отсутствует.
 
-На каждом ходу можно управлять парком GPU из дневного и ночного залов. «Аналитика» показывает сценарии спроса, себестоимость, факторы прибыли, P&L, движение денег и расчёт стоимости компании. В «Истории» выберите месяц, чтобы проверить эффект решения. Рекорды ведутся отдельно для версии 9.0. Пример для первой партии — код `NIGHT`. Итоги и траекторию можно выгрузить в CSV, журнал ходов в JSON.
+На каждом ходу можно управлять парком GPU из дневного и ночного залов. «Аналитика» показывает сценарии спроса, себестоимость, факторы прибыли, P&L, движение денег и расчёт стоимости компании. В «Истории» выберите месяц, чтобы проверить эффект решения. В финале можно вернуться к упущенному решению и сравнить новую попытку с исходной. Версии 9.0 и 9.1 используют общий зачёт. Переигровки с подсказками в него не попадают. Пример для первой партии — код `NIGHT`. Итоги и траекторию можно выгрузить в CSV, журнал ходов в JSON.
 
 [Экономика и источники](docs/inference/economics.md) · [Для занятия](docs/inference/teacher-guide.md) · [Баланс и аудит](games/inference/BALANCE.md)
 

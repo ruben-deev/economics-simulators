@@ -13,8 +13,8 @@ import {
 } from '../model/config.js';
 import { contractOffer } from '../model/market.js';
 import { projectAvailable, step } from '../model/engine.js';
-import { purchaseQuotes, investmentEffect, differences, compareMonth, replay, budget, pairedBudget, valueBridge } from '../model/analysis.js';
-import { say, usd, valueName, explainValue, valueLabels, firstPassGate, industryPanel } from './render.js';
+import { purchaseQuotes, investmentEffect, differences, decisionGap, compareMonth, replay, budget, pairedBudget, valueBridge } from '../model/analysis.js';
+import { say, usd, valueName, marketStory, explainValue, valueLabels, firstPassGate, industryPanel } from './render.js';
 
 export const itemLabel = (key) =>
   ({
@@ -39,7 +39,7 @@ export const itemLabel = (key) =>
     idlePower: say('Питание в простое', 'Base power'),
     stack: say('Поддержка моделей', 'Model operations'),
     sales: say('Продажи', 'Sales'),
-    support: say('Сервис', 'Service'),
+    support: t('support'),
     cm: say('Вклад', 'Contribution'),
     rentCost: say('Аренда карт', 'GPU leases'),
     deltaAR: say('Изменение долгов клиентов', 'Receivables change'),
@@ -404,6 +404,56 @@ export function investmentTrail(s, through, focus) {
   );
 }
 
+// The same explanation appears after the move and in the monthly archive.
+export function gapExplanation(start, r) {
+  const { edits, keptNight, expected: a, observed: b, drivers, gap } = decisionGap(start,r);
+  const effect = !!b.b;
+  const night = edits.some(x => x.key === 'night') || keptNight;
+  const topic = keptNight ? say('Полная цена против скидки 30%', 'Full price vs 30% off')
+    : !edits.length ? t('profit')
+    : edits.length > 1 ? say('Все изменения плана', 'All edits together')
+    : controlNames()[edits[0].key] + ' · ' + readSetting(edits[0].key, edits[0].after);
+  const labels = {
+    revenue: t('revenue'), cloud: say('Экономия на облаке', 'Cloud savings'),
+    other: say('Остальные расходы', 'Other costs'), tax: t('tax'),
+  };
+  const quantity = n => num(n,1) + say(' млн','M');
+  const lead = `<b>${topic}</b> · ${effect ? say('эффект на прибыль','profit effect') : say('план сохранён','plan unchanged')}<br>
+    ${say('Прогноз','Forecast')} ${colored(a.profit)} → ${say('Факт','Actual')} ${colored(b.profit)}`;
+  const why = [];
+  if (night && a.added > 0) {
+    const diff = (b.added/a.added-1)*100;
+    if (Math.abs(diff)>=0.5) why.push(say(
+      `Новых задач на ${num(Math.abs(diff))}% ${diff < 0 ? 'меньше' : 'больше'} прогноза.`,
+      `New tasks came in ${num(Math.abs(diff))}% ${diff < 0 ? 'below' : 'above'} forecast.`));
+  }
+  if (effect && Math.abs(b.cloud-a.cloud) >= 1 && a.cloud >= 0 && b.cloud >= 0 && (night || drivers[0].key === 'cloud'))
+    why.push(say(`На облаке сэкономили ${dollarsExact(b.cloud)} вместо ${dollarsExact(a.cloud)}.`,
+      `Cloud savings were ${dollarsExact(b.cloud)} vs ${dollarsExact(a.cloud)} forecast.`));
+  if (!why.length && Math.abs(gap) >= 0.5) {
+    const top = drivers[0];
+    const reason = top.key === 'cloud' ? say('Облако','Cloud') : labels[top.key];
+    why.push(say('Главный вклад в отклонение — ', 'Largest variance driver — ') + reason.toLowerCase() + ' ' + colored(top.delta) + '.');
+  }
+  const row = (name,left,right,format=colored) =>
+    `<div><span>${name}</span><span>${format(left)}</span><span>${format(right)}</span></div>`;
+  const heading = effect ? say('Эффект на прибыль','Profit effect') : t('profit');
+  const detail = `<div class="gap-table">
+    ${row(say('Млн задач','Million tasks'),say('Прогноз','Forecast'),say('Факт','Actual'),v=>v)}
+    ${night ? row(say('Перенос на ночь','Shifted to night'),a.moved,b.moved,quantity) +
+      row(say('Новые задачи','New tasks'),a.added,b.added,quantity) : ''}
+    ${row(say('Обслужено','Served'),a.filled,b.filled,quantity)}
+    ${row(say('Вклад в прибыль','Profit drivers'),say('Прогноз','Forecast'),say('Факт','Actual'),v=>v)}
+    ${Object.keys(labels).map(k=>row(k==='cloud' && !effect ? say('Облако','Cloud') : labels[k],a[k],b[k])).join('')}
+    ${row(heading,a.profit,b.profit)}
+    </div><p class="fine">${say('Отклонение','Variance')} ${colored(gap)}. ${keptNight
+      ? say('Сравниваем с ночной скидкой 30%.','Compared with 30% off at night.')
+      : effect ? say('В каждом столбце вычитаем план без правок этого месяца при том же спросе.','Each column subtracts the unchanged plan under the same demand conditions.')
+      : say('Один план при ожидаемом и фактическом спросе.','Same plan under forecast and realised demand.')}
+    ${say('Экономия со знаком плюс.','Savings are positive.')}</p>`;
+  return { lead, why: why.join(' '), detail, edits, keptNight, base: b.b };
+}
+
 export function deskView(s, prior, pred, key, view) {
   const fact = (view.fact || view.pane === 'investments') && s.month > 0;
   const month = fact ? Math.min(view.month || s.month, s.month) : pred.month;
@@ -463,7 +513,7 @@ export function deskView(s, prior, pred, key, view) {
     body =
       (changes.length
         ? message(say('К прежнему плану', 'Vs unchanged plan'), colored(r.equityValue - old.equityValue))
-        : '') + explainValue(r, s.history[month - 2]);
+        : '') + (fact ? marketStory(s,month,view.offset,true) : '') + explainValue(r, s.history[month - 2]);
   } else if (pane === 'flow') body = volumeTable(start, r, !fact);
   else {
     const comparisons = { plan: say('Если ничего не менять', 'Unchanged plan') };
@@ -501,6 +551,11 @@ export function deskView(s, prior, pred, key, view) {
               ),
       );
   }
+  if (pane === 'effect' && fact) {
+    const gap = gapExplanation(start,r);
+    body = `<details class="gap-archive"><summary>${say('Прогноз и факт','Forecast vs actual')} · M${month}</summary>
+      <p>${gap.lead}</p><p>${gap.why}</p>${gap.detail}</details>` + body;
+  }
   const compareLabel =
     changes.length || base !== old
       ? `<span>${cmp} · ${dollarsExact(base.profit)}</span><strong>Δ ${say('прибыли', 'profit')} ${colored(r.profit - base.profit)} ↗</strong>`
@@ -522,15 +577,15 @@ export function deskView(s, prior, pred, key, view) {
 }
 
 export const controlNames = () => ({
-  input: say('Цена входа', 'Input price'),
-  output: say('Цена ответа', 'Output price'),
+  input: t('input'),
+  output: t('output'),
   night: t('night'),
   batchDeal: say('Пакетная скидка', 'Batch discount'),
   billing: say('Оплата', 'Bill for'),
-  burst: say('Запас в облаке', 'Cloud limit'),
-  service: say('Сервис', 'Headroom'),
+  burst: say('Лимит облака', 'Cloud limit'),
+  service: t('service'),
   portfolio: say('Модели', 'Models'),
-  sales: say('Клиенты', 'Sales'),
+  sales: t('sales'),
   buy: say('Купить карты', 'Buy GPUs'),
   rent: say('Аренда на год', 'Lease for 1 year'),
   loan: say('Кредит', 'Credit'),
@@ -540,11 +595,8 @@ export const controlNames = () => ({
   project: say('Разработка', 'Engineering'),
 });
 const readSetting = (k, v) => {
-  if (k === 'service') return ['0%', '5.5%', '16%'][v];
   if (k === 'billing') return v ? say('Смешанная', 'Mixed') : say('Токены', 'Tokens');
   if (k === 'portfolio') return ['Lite', 'Lite → Pro', 'Pro', say('По клиенту', 'By client')][v];
-  if (k === 'sales')
-    return [say('Без отдела', 'No team'), say('Массовый', 'Volume'), say('Бизнес', 'Enterprise')][v];
   return valueName(k, v);
 };
 export function cueFor(s, r, key) {
@@ -603,9 +655,9 @@ export function cueFor(s, r, key) {
       `Облако с резервом ${usd(r.standby + r.cloudCost)}. Отказы на ${loss}.`,
       `Cloud with standby ${usd(r.standby + r.cloudCost)}. Lost sales ${loss}.`,
     ),
-    input: say(`Вход ${r.d.input}%. Индекс рынка ${market}.`, `Input ${r.d.input}%. Market index ${market}.`),
+    input: say(`Входящие токены ${r.d.input}%. Индекс рынка ${market}.`, `Input ${r.d.input}%. Market index ${market}.`),
     output: say(
-      `Ответ ${r.d.output}%. Индекс рынка ${market}.`,
+      `Исходящие токены ${r.d.output}%. Индекс рынка ${market}.`,
       `Output ${r.d.output}%. Market index ${market}.`,
     ),
     service: say(
@@ -1049,8 +1101,9 @@ function pairPanel(s, r, pair, horizon, bridge) {
     const cell = (k) => {
       if (f.stop) return '—';
       const delta = f[k] - base[k];
-      return !i || base.stop ? usd(f[k]) :
-        `<b class="${posClass(delta)}">${delta>0?'+':''}${usd(delta)}</b>`;
+      const amount = `<b>${usd(f[k])}</b>`;
+      return !i || base.stop ? amount :
+        amount + `<small class="pair-delta ${posClass(delta)}">${delta>0?'+':''}${usd(delta)}</small>`;
     };
     return `<button class="pair-row" data-apply-pair="${i}" aria-pressed="${selected}">
       <b>${selected ? '✓ ' : ''}${labels[i]}</b><span>${cell('profit')}</span><span class="equity-cell">${cell('value')}</span><span>${cell('fcf')}</span>
@@ -1083,13 +1136,14 @@ function pairPanel(s, r, pair, horizon, bridge) {
     <div class="value-date">${valueDate(r.month + months - 1)} · ${say('выбери план','choose a plan')}</div>
     <div class="pair-row pair-head"><span>${say('План','Plan')}</span><span>${say('Прибыль','Profit')}</span><span>${say('Стоимость','Value')}</span><span>FCF</span><span>${say('Мин. $','Cash low')}</span></div>
     ${table}
+    ${base.stop ? '' : `<p class="fine">${say('Крупно — сумма, ниже — изменение к базе. Минимум денег по трём сценариям.', 'Totals first, changes vs Base below. Cash low across three scenarios.')}</p>`}
     ${interaction != null && ((a.profit - base.profit) * (both.profit - b.profit) < 0 ||
         (b.profit - base.profit) * (both.profit - a.profit) < 0)
       ? `<div class="flip-note">${say('Вместе эффект меняет знак ↓','The combined plan reverses an effect ↓')}</div>` : ''}
     ${pairTradeoff(rows, labels, bridge)}
     <p class="fine">${say('Нажми строку, чтобы применить её. База отменяет A и B. Прочие решения сохраняются.', 'Pick a row to apply it. Base resets A and B. Other decisions stay fixed.')}</p>
     <div class="pair-insight">${insight}</div>
-    <p class="fine">${base.stop ? say('Суммы приведены у планов без продажи.', 'Amounts are shown for viable plans.') : say('В базе суммы. Для прибыли, стоимости и FCF в остальных строках показана разница с базой.', 'Profit, equity and FCF show totals for Base and changes for other plans.')} ${say('Минимум денег по трём сценариям спроса. Заказы не повторяем.', 'Cash low across three demand scenarios. Orders do not repeat.')}</p>
+    <p class="fine">${base.stop ? say('Суммы у планов без продажи. Минимум денег по трём сценариям.', 'Totals for viable plans. Cash low across three scenarios.') : ''} ${say('Заказы не повторяем.', 'Orders do not repeat.')}</p>
     </div>`;
 }
 

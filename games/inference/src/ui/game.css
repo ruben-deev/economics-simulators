@@ -957,3 +957,75 @@ button.route-line:hover,.fund-open:hover {border-color:#95fbe3}
   .funding .fine {font-size:11px;line-height:1.2}
   .funding .capacity-select select {min-height:32px}
 }
+
+/* Closed months and current projections use different surfaces. */
+.equity-path {display:grid;grid-template-columns: minmax(100px,1fr) minmax(224px,1fr);align-items:center;
+  gap:14px;border:1px solid #335379;color:#c7daf3;background:linear-gradient(112deg,#112f43,#132039);
+  border-radius:12px;padding:8px 13px;width:100%;margin-bottom:8px;text-align:left;font:inherit}
+button.equity-path {cursor:pointer}
+.path-figure,.path-key {min-width:0}
+.path-figure svg {height:49px;display:block;width:100%;overflow:visible}
+.path-key>span,.path-figure>span {display:flex;align-items:center;justify-content:space-between;gap:4px;line-height:1.45;font-size:13px}
+.path-key b,.path-gap span {white-space:nowrap;font-weight:700}
+.path-gap {border-top:1px solid #36516d;margin-top:3px;padding-top:3px;color:#e3ecff}
+.path-gap span {margin-left:auto}
+.path-figure small {color:#b4cbe7;font-size:10px}
+.own-path {color:#69ecc6}
+.idle-path {color:#a7c7ff}
+.path-key .own-path::before,.path-key .idle-path::before {content:'';border-top:3px solid currentColor;width:14px;flex-shrink:0}
+.path-key .idle-path::before {border-top:2px dashed currentColor}
+.path-key b {margin-left:auto}
+.path-figure polyline {stroke:currentColor;fill:none;stroke-width:2.5;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.path-figure .idle-path polyline {stroke-dasharray:4 4;stroke-width:1.7}
+.path-figure circle {fill:currentColor}
+.market-change,.retry-line {background:#162b48;color:#dae9ff;border-radius:8px;border-left:3px solid #78abfa;
+  padding:7px 10px;font-size:13px;line-height:1.45;margin-bottom:8px}
+.market-change {background:#302b29;border-color:#ffc775;color:#ffe4b2}
+.retry-line {display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.retry-line .btn:last-child {margin-left:auto}
+.run-story {font-size:clamp(18px,2.1vw,25px);letter-spacing:-.02em;color:#e5f2ff;line-height:1.25;margin:4px 0 14px}
+.final .equity-path {margin-bottom:16px}
+.final .path-figure svg {height:92px}
+.opportunity {padding-bottom:14px;border-bottom:1px solid #3c5374;margin-bottom:14px;line-height:1.4}
+.opportunity strong {color:#ffdc91;font-size:17px}
+.opportunity small {display:block;margin-top:7px;color:#c1d6f1}
+.final .restart-month {margin:9px 0 3px;padding:13px;width:100%;font-size:17px;white-space:normal}
+.guide .receipt .receipt-impact {display:block;white-space:normal;overflow:visible;line-height:1.3;margin:4px 0 0}
+.guide .receipt .gap-reason,.receipt .gap-reason {font-size:13px;margin:4px 0 0;color:#ddeafa}
+.gap-table {margin:9px 0;font-size:13px}
+.gap-table>div {display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:4px;text-align:right;padding:5px 0;border-bottom:1px solid #344d63}
+.gap-table span:first-child {text-align:left}
+.gap-table>div:first-child,.gap-table>div:last-child {font-weight:bold;color:#f0f8ff}
+.gap-archive {background:#142c42;padding:7px 10px;margin-bottom:10px;border-radius:7px}
+.gap-archive summary {cursor:pointer;color:#abdbff}
+.pair-row .pair-delta {display:block;font-size:.88em;font-weight:500;line-height:1.5}
+.pair-row>span {white-space:nowrap}
+.cloud-breakdown {display:grid;grid-template-columns:1fr 1fr;gap:4px 12px}
+.cloud-breakdown>span {display:flex;gap:5px;justify-content:space-between}
+.cloud-breakdown b {white-space:nowrap;color:#e1eeff}
+.cloud-breakdown>strong {grid-column:1/-1;color:#c3e2ff}
+.pick span,.pick b {min-width:0;overflow-wrap:anywhere}
+#game:not(.finished) #reports>.equity-path {order:-5}
+#game:not(.finished) #reports>.retry-line {order:-6}
+@media (max-width:540px) {
+  .equity-path {grid-template-columns:minmax(65px,1fr) minmax(193px,1.3fr);gap:8px;padding:6px 8px}
+  .path-key>span,.guide .receipt .gap-reason,.market-change {font-size:12px}
+  .final .equity-path {display:block}
+  .final .path-figure svg {height:76px}
+  .cloud-breakdown {grid-template-columns:1fr}
+  .gap-table {font-size:12px}
+}
+@media(max-width:725px){
+  #header.story-header .kpis {display:none}
+  .final .finish-total .panel-title {display:none}
+  .final .finish-total .big {font-size:23px}
+  .final .finish-total .btn {padding:6px 9px;min-height:34px;font-size:13px}
+  .final .run-story {margin:0 0 8px;font-size:17px}
+  .final .equity-path {margin-bottom:8px}
+  .final .revisit {padding:10px;margin-top:8px}
+  .final .opportunity strong {font-size:16px}
+  .final .opportunity {font-size:14px}
+}
+@media(max-width:410px) {
+  button.equity-path .path-figure small:nth-child(2) {display:none}
+}

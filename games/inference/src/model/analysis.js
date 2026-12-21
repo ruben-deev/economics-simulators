@@ -277,7 +277,7 @@ export function readRun(raw, seed) {
   if (
     !x ||
     x.game !== 'INFERENCE' ||
-    ![VERSION, '8.0.0', '7.0.0', '6.0.0', '5.0.0', '4.0.0', '3.0.0', '2.0.0', '1.1.0', '1.0.0'].includes(x.version) ||
+    ![VERSION, '9.0.0', '8.0.0', '7.0.0', '6.0.0', '5.0.0', '4.0.0', '3.0.0', '2.0.0', '1.1.0', '1.0.0'].includes(x.version) ||
     typeof x.seed !== 'string' ||
     x.seed !== safeGameCode(x.seed) ||
     !x.seed ||
@@ -287,7 +287,7 @@ export function readRun(raw, seed) {
     x.moves.some((d) => !d || typeof d !== 'object')
   )
     throw new Error('Invalid run');
-  if (![VERSION, '8.0.0', '7.0.0', '6.0.0', '5.0.0'].includes(x.version)) {
+  if (![VERSION, '9.0.0', '8.0.0', '7.0.0', '6.0.0', '5.0.0'].includes(x.version)) {
     x.moves = x.moves.map((d) => ({ caching: 1, compression: 1, ...d }));
   }
   const s = replay(x.seed, x.moves);
@@ -581,4 +581,61 @@ export function purchaseQuotes(state, plan, units) {
     options.push(quote(0, 0));
   }
   return { months, options };
+}
+
+// Compare like with like. Re-price BOTH plans on each demand draw. With no
+// edits after M1 we compare levels instead of manufacturing a decision.
+export function decisionGap(start, actual) {
+  const edits = differences(start, actual);
+  const keptNight = !start.month && !edits.length;
+  const compare = edits.length || keptNight;
+  const base = keptNight ? {night: 30} : {};
+  const pair = (r, forecast) => {
+    const b = compare ? step(start, base, forecast).report : null;
+    const diff = key => r[key] - (b?.[key] ?? 0);
+    const cloud = diff('standby') + diff('cloudCost');
+    return {
+      r, b, profit: diff('profit'), moved: diff('moved'), added: diff('added'),
+      filled: diff('filled'), cannibalized: diff('cannibalized'),
+      revenue: diff('revenue'), cloud: -cloud, tax: -diff('tax'),
+      other: -diff('variable') - diff('fixed') + cloud - diff('rentCost') -
+        diff('support') - diff('commercial') - diff('research') - diff('upkeep') -
+        diff('dep') - diff('interest'),
+    };
+  };
+  const expected = pair(step(start, actual.d, true).report, true);
+  const observed = pair(actual, false);
+  const drivers = ['revenue', 'cloud', 'other', 'tax'].map(key =>
+    ({key, delta: observed[key] - expected[key]})).sort((a,b) => Math.abs(b.delta)-Math.abs(a.delta));
+  return { edits, keptNight, expected, observed, drivers, gap: observed.profit - expected.profit };
+}
+
+// Only replay elapsed months. Practice starts with the supplied position.
+// A sold company has an exit value, but no reports beyond its exit.
+const pathCache = new WeakMap();
+export function equityPath(s, offset = 0) {
+  if (offset < 0 || offset > s.month || !Number.isInteger(offset)) throw new RangeError('Bad start month');
+  const cached = pathCache.get(s);
+  if (cached?.offset === offset) return cached;
+  const passive = replay(s.seed, s.history.map((r,i) => i < offset ? r.d : {}));
+  const path = game => [game.history[offset-1]?.equityValue ?? START,
+    ...game.history.slice(offset).map(r => r.equityValue)];
+  const player = path(s), idle = path(passive);
+  const high = Math.max(...player);
+  const result = {
+    offset, player, idle, passive, high, peak: offset + player.indexOf(high),
+    delta: player.at(-1) - idle.at(-1),
+    drawdown: high ? (high-player.at(-1))/high : 0,
+  };
+  pathCache.set(s, result);
+  return result;
+}
+
+// Prefill just the disputed month. Never auto-play the user's later turns.
+export function restartAt(state, choice) {
+  if (!state.done || !choice?.valid || choice.run.seed !== state.seed ||
+      choice.month < 1 || choice.month > state.month) throw new RangeError('Invalid replay');
+  const prefix = state.history.slice(0,choice.month-1).map(r => r.d);
+  const game = replay(state.seed, prefix);
+  return { game, plan: {...choice.run.history[game.month].d}, topic: choice.key };
 }

@@ -27,6 +27,7 @@ import {
   readRun,
   replay,
   debrief,
+  restartAt,
   reviewDecisions,
   reviewEvidence,
   valueBridge,
@@ -34,6 +35,7 @@ import {
   policyWindow,
 } from '../model/analysis.js';
 import {
+  equityPanel,
   forwardPanel,
   say,
   usd,
@@ -69,6 +71,7 @@ const score = (s) => finalScore(s).equityValue;
 let view = {};
 // Optional teaching file. It never writes to the player's save or records.
 let exercise = null;
+let retry = null;
 let game,
   plan,
   other,
@@ -88,7 +91,7 @@ let impacts = null,
   prior,
   stored = true;
 const gameLine = () =>
-  resultString({ tag: exercise ? TAG + '·M' + (exercise.moves.length + 1) : TAG, version: VERSION, seed: game.seed, score: score(game), turns: game.month });
+  resultString({ tag: retry ? TAG + '·R' : exercise ? TAG + '·M' + (exercise.moves.length + 1) : TAG, version: VERSION, seed: game.seed, score: score(game), turns: game.month });
 // Local files have no public URL. Use a portable seed instead of linking
 // players to a different release or sharing a local filesystem path.
 const webGame = /^https?:$/.test(location.protocol);
@@ -106,14 +109,47 @@ function saveRun() {
   try {
     localStorage.setItem(
       SAVE,
-      JSON.stringify({ log: exportRun(game), submitted, plan, guided, topic, intro }),
+      JSON.stringify({ log: exportRun(game), submitted, plan, guided, topic, intro,
+        retry: retry && { origin: exportRun(retry.origin), suggested: exportRun(retry.suggested),
+          month: retry.month, submitted: retry.submitted } }),
     );
     stored = true;
   } catch {
     stored = false;
   }
 }
+// Keep the completed run and its submission flag until explicitly restored.
+// An assisted retry cannot displace the player's original score.
+function retryBanner() {
+  if (!retry) return '';
+  const row = retry.origin.history[game.month-1];
+  const next = retry.suggested.history[game.month];
+  const same = next && Object.keys(next.d).every(k => next.d[k] === plan[k]);
+  return `<div class="retry-line"><span>${say('Переигровка без зачёта','Unranked replay')} · M${retry.month}
+    ${row && game.month >= retry.month ? ` · ${say('к оригиналу', 'vs original')} M${game.month} ${signed(score(game)-row.equityValue)}` : ''}</span>
+    ${!game.done && next ? same ? `<small>${say('План из разбора. Можно менять.', 'Review plan. Edit freely.')}</small>` :
+      button('suggested', say('Взять план из разбора', 'Use review plan')+' M'+next.month, 'small') : ''}
+    ${button('restoreRun', say('К исходному финалу','Restore original finish'), 'small')}</div>`;
+}
+function loadPosition(state, draft, focus) {
+  game = state;
+  prior = game.month ? replay(game.seed, game.history.slice(0,-1).map(r=>r.d)) : null;
+  plan = draft || decisionsFor(game);
+  impacts = null;
+  view = {};
+  tab = game.done ? 'result' : 'load';
+  actual = game.done;
+  guided = !game.done;
+  intro = false;
+  modal = '';
+  topic = focus || null;
+  decisionGroup = topicGroups[topic] || 'tariffs';
+  saveRun();
+  render();
+  window.scrollTo(0,0);
+}
 function begin(seed) {
+  retry = null;
   other = game.done && game.seed === seed ? game : null;
   game = createInitialState(seed || newSeed());
   if (urlGameCode()) {
@@ -468,10 +504,6 @@ function resultView() {
       .find((x) => x.delta < -1);
   const largest = h.reduce((a, b) => (a.loss > b.loss ? a : b));
   const selected = [best, worst].filter(Boolean);
-  const passive = replay(
-    game.seed,
-    [...(exercise?.moves || []), ...h.map(() => ({}))],
-  );
   const low = h.reduce((a, b) => (a.cash < b.cash ? a : b));
   const clean =
     selected.length || game.cash < 0 || exercise
@@ -480,11 +512,11 @@ function resultView() {
           game.seed,
           h.map((x) => ({ ...x.d, night: 15 })),
         );
-  return `<section class="panel final"><div class="between"><div>${title(game.cash < 0 ? say('Продажа за долги', 'Distressed sale') : t('equityValue'))}
+  return `<section class="panel final">${retryBanner()}${equityPanel(game,offset,true)}<div class="between finish-total"><div>${title(game.cash < 0 ? say('Продажа за долги', 'Distressed sale') : t('equityValue'))}
     <strong class="big">${usd(score(game))}</strong></div>${button('replay')}</div>
     ${exercise ? `<p>${say('Тренировка','Practice')} · M${offset+1}–M${game.month}</p>` : ''}
+    <section class="revisit" id="decision-review"></section>
     ${lineItem(say('Изменение к старту', 'Change since start'), signed(score(game) - (start ? score(start) : START)))}
-    ${lineItem(say('Без вмешательства', 'Passive run') + ' · M' + passive.month + (passive.cash < 0 ? say(' · продажа', ' · forced sale') : ''), usd(score(passive)))}
     ${lineItem(say('Минимум на счёте', 'Lowest cash') + ' · M' + low.month, usd(low.cash))}
     ${lineItem(say('Суммарный FCF', 'Total FCF'), signed(totalOf(h, (x) => x.fcf)))}
     ${lineItem(say('Месяцев с прибылью', 'Profitable months'), h.filter((x) => x.profit > 0).length + ' / ' + h.length)}
@@ -546,7 +578,6 @@ function resultView() {
     }
     ${h.some((x) => x.capex || x.research) ? `<button class="btn" data-payback>${say('Окупаемость вложений', 'Investment payback')} ↗</button>` : ''}
     ${exercise ? exerciseReport(start) : ''}
-    <section class="revisit" id="decision-review"></section>
     ${exercise ? '' : revisitPanel()}
     <div id="poster"></div><div class="row">${button('share', t('share'), 'primary')}${button('download')}${button('csv', 'CSV')}${button('records')}</div>
     <div class="row"><input id="result-url" readonly aria-label="${t('code')}" value="${gameUrl().replace(/&/g, '&amp;')}">${button('challengeLink', inviteText())}</div>
@@ -573,7 +604,7 @@ function cardAction(change) {
     deal: say('Договор', 'Contract'),
     night: say('Ночь', 'Night'),
     burst: say('Облако', 'Cloud'),
-    service: say('Запас', 'Headroom'),
+    service: say('Резерв SLA', 'SLA headroom'),
     input: t('input'),
     output: t('output'),
     loan: t('loan'),
@@ -582,7 +613,7 @@ function cardAction(change) {
   };
   if (key === 'billing')
     return after ? say('Смешанная оплата', 'Mixed billing') : say('За токены', 'Token billing');
-  if (key === 'service') return labels.service + ' ' + ['0%', '5.5%', '16%'][after];
+  if (key === 'service') return labels.service + ' ' + valueName('service', after);
   return (labels[key] ? labels[key] + ' ' : '') + valueName(key, after);
 }
 
@@ -600,7 +631,7 @@ function paintCard() {
   card = drawShareCard(
     {
       emoji: '',
-      name: exercise ? 'INFERENCE · M' + (exercise.moves.length + 1) : 'INFERENCE',
+      name: retry ? say('INFERENCE · повтор','INFERENCE · replay') : exercise ? 'INFERENCE · M' + (exercise.moves.length + 1) : 'INFERENCE',
       sub: 'AI Infrastructure Economics Simulator',
       verdict: game.cash < 0 ? say('Продажа', 'Exit') : h.length + say(' месяцев', ' months'),
       hook1:
@@ -666,7 +697,7 @@ function paintCard() {
   ctx.fillText(address, x, portrait ? 1332 : 582, w);
   ctx.restore();
   byId('poster').appendChild(card);
-  if (exercise) return;
+  if (exercise || retry) return;
   lbMount({
     root: byId('lb'),
     t,
@@ -695,9 +726,13 @@ function revealDecision() {
 }
 
 function render() {
+  view.offset = exercise?.moves.length || 0;
+  view.retryBanner = retryBanner();
+  view.retryStart = game.month+1 === retry?.month;
   const prediction = game.done ? lastOf(game) : step(game, plan, true).report;
   const simple = guided && !game.done;
   document.body.classList.toggle('sheet-open', simple && !!view.sheet);
+  byId('header').classList.toggle('story-header', game.done && tab === 'result');
   byId('header').hidden = byId('footer').hidden = simple;
   byId('game').classList.toggle('guided', simple);
   byId('game').classList.toggle('finished', game.done);
@@ -767,7 +802,7 @@ function render() {
           ? trends(game)
           : reportPanel(tab, r, game.history[r.month - 2], cf);
   byId('game').innerHTML =
-    `<div id="reports">${last && !actual ? receipt(game, prior) : ''}${['result', 'archive'].includes(tab) ? '' : summary(r, base)}
+    `<div id="reports">${!game.done ? retryBanner() + (last && game.month > view.offset ? equityPanel(game,view.offset) : '') : ''}${last && !actual && game.month > view.offset && !view.retryStart ? receipt(game, prior) : ''}${['result', 'archive'].includes(tab) ? '' : summary(r, base)}
     ${tabs(reportTabs, tab, 'tab')}${!actual && tab === 'load' ? twinHall(r, 'full') : ''}${detail}</div>${left}<div id="insights">${recap ? '<section class="panel">' + recap + '</section>' : ''}${directors(before, r)}
     ${!actual ? forwardPanel(budget(game, plan), budget(game, {})) : ''}
     <section class="panel">${title(say('Экономика GPU·ч', 'Per GPU-hour'))}
@@ -891,13 +926,13 @@ function advance() {
   if (game.done) return;
   prior = game;
   game = step(game, plan).state;
-  if (!exercise && game.month === 1) markWeeklyPlayed(TAG, game.seed);
+  if (!exercise && !retry && game.month === 1) markWeeklyPlayed(TAG, game.seed);
   plan = decisionsFor(game);
   topic = null;
   view = { unit: view.unit, segment: view.segment, pane: view.pane, metric: view.metric };
   actual = game.done;
   tab = game.done ? 'result' : 'load';
-  if (!exercise && game.done) addRecord(TOP, { seed: game.seed, score: score(game), turns: game.month, line: gameLine() });
+  if (!exercise && !retry && game.done) addRecord(TOP, { seed: game.seed, score: score(game), turns: game.month, line: gameLine() });
   saveRun();
   render();
   window.scrollTo(0, 0);
@@ -934,6 +969,36 @@ async function onClick(e) {
   }
   if (x.retain !== undefined) {
     inspectReturn(x.retain);
+    return;
+  }
+  if (x.restart) {
+    const pick = reviews.get(game)?.best.get(x.restart);
+    if (!pick?.valid || !game.done) return;
+    const pos = restartAt(game,pick);
+    retry = { origin: retry?.origin || game, month: pick.month, suggested: pick.run,
+      submitted: retry?.submitted ?? submitted };
+    other = retry.origin;
+    submitted = false;
+    loadPosition(pos.game, pos.plan, pos.topic);
+    return;
+  }
+  if (x.action === 'restoreRun' && retry) {
+    const { origin, submitted: sent } = retry;
+    other = game;
+    retry = null;
+    submitted = sent;
+    loadPosition(origin);
+    return;
+  }
+  if (x.action === 'suggested' && retry && !game.done) {
+    const next = retry.suggested.history[game.month];
+    if (next) {
+      plan = step(game, next.d, true).report.d;
+      view = {};
+      actual = false;
+      saveRun();
+      render();
+    }
     return;
   }
   if (x.experiment || x.revisit !== undefined || x.original !== undefined) {
@@ -1354,6 +1419,15 @@ export function init(lesson = null) {
     const data = exercise ? null : JSON.parse(localStorage.getItem(SAVE));
     if (data) {
       saved = readRun(data.log, seed);
+      if (data.retry) {
+        const {origin, suggested, month, submitted: sent} = data.retry;
+        const original = readRun(origin,saved.seed);
+        const recommendation = readRun(suggested,saved.seed);
+        if (!original.done || !Number.isInteger(month) || month < 1 ||
+            month > saved.month+1 || month > recommendation.month) throw Error('Invalid retry');
+        retry = { origin:original, suggested:recommendation, month, submitted:!!sent };
+        other = original;
+      }
       submitted = !!data.submitted;
       guided = data.guided !== false;
       topic = data.topic || null;
@@ -1362,6 +1436,7 @@ export function init(lesson = null) {
     }
   } catch {
     saved = null;
+    retry = other = null;
   }
   game = exercise ? replay(exercise.seed, exercise.moves) :
     saved || createInitialState(seed || weeklySeedToPlay(TAG) || newSeed());
@@ -1665,7 +1740,21 @@ function showReview(state) {
     .filter(([,v])=>Math.abs(v)>=0.5).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]));
   const range = `M${x.month}–M${info.through}`;
   const result = state.cash < 0 ? say('Оценка на момент продажи','Value at exit month') : say('Стоимость в финале','Final equity');
-  panel.innerHTML = `<b>${say('Если изменить одно решение','What if you changed one decision?')}</b>
+  const opportunity = ranked[0];
+  const playFrom = pick => `<button type="button" class="btn primary restart-month" data-restart="${pick.key}">
+    ${say(`Переиграть с ${pick.month}-го месяца`,`Replay from month ${pick.month}`)} →</button>`;
+  const bestMove = opportunity.delayed ? say('Отложить на месяц','Defer one month') :
+    valueName(opportunity.key,opportunity.before)+' → '+valueName(opportunity.key,opportunity.after);
+  const win = opportunity.delta >= .5;
+  panel.innerHTML = `<div class="opportunity">
+    <strong>${win ? say('Самая дорогая упущенная возможность','Biggest missed opportunity') :
+      say('Среди проверенных вариантов улучшений нет','None of these alternatives improved the result')}</strong>
+    ${win ? `<p>M${opportunity.month} · ${names[opportunity.key]} · ${bestMove}</p>
+      <p>${result} <b>${usd(score(state))} → ${usd(score(opportunity.run))}</b> · ${signed(opportunity.delta)}</p>
+      ${playFrom(opportunity)}
+      <small>${say('Остальные ходы в расчёте сохранены. Можно сыграть иначе.','This estimate keeps later moves fixed. You can play differently.')}</small>` : ''}
+    </div>
+    <b>${say('Если изменить одно решение','What if you changed one decision?')}</b>
     <p class="fine">${say(`Проверено вариантов — ${num(stats.count)}. Для каждого решения показан лучший по стоимости компании.`,`Tested ${num(stats.count)} alternatives. Each choice shows its best replay by company value.`)}</p>
     <select data-review-select aria-label="${say('Сравнить решения','Explore decisions')}">${picker}</select>
     <p>${timeline} · ${names[x.key]} · <strong>${decision}</strong></p>
@@ -1676,6 +1765,7 @@ function showReview(state) {
     ${lineItem(say('Δ FCF до М','Δ FCF through M')+state.month,signed(info.fcf))}
     ${lineItem(say('Минимум денег с М','Cash low from M')+x.month,usd(info.baseLow)+' → '+usd(info.cashLow))}
     ${x.delta>0 && info.forecast!=null && info.forecast<0 ? note(say('Прогноз показывал потерю прибыли. Итоговая стоимость при переигровке выросла.', 'The forecast showed lower profit. The replay produced higher final equity.')):''}
+    ${x === opportunity && win ? '' : playFrom(x)}
     <button class="btn small" data-experiment="${x.key}">${say('Сравнить траектории','Compare paths')} ↗</button>
     <details><summary>${say('Что именно пересчитано','How the replay works')}</summary>
     ${note(say('Прогноз сохраняет план на срок до шести месяцев. В повторе при фактическом спросе меняем одно решение до следующей его смены. Остальные ходы те же. Проверяем также пропущенные покупки, аренду, проекты, контракты и перенос заявки на месяц по новой цене. Исключаем несовместимые заказы и более раннюю продажу. При досрочном финале сравниваем до месяца продажи.', 'The forecast holds the plan for up to six months. Actual replay changes one choice until its next edit and keeps the remaining moves. We also try missed orders, leases, projects, contracts and a one-month delay at the new price. Conflicting orders and earlier exits are excluded. Early exits are compared through the recorded sale month.'))}</details>`;

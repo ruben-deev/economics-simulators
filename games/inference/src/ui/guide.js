@@ -5,10 +5,10 @@ import { num, pct } from '../../../../shared/format.js';
 import { START, OPTIONS, POLICY, PROJECTS, ratio, totalOf, SWITCHES, switchReady } from '../model/config.js';
 import { step, projectAvailable } from '../model/engine.js';
 import { contractOffer } from '../model/market.js';
-import { differences, budget, factors, investmentEffect } from '../model/analysis.js';
-import { say, usd, valueName } from './render.js';
+import { differences, budget, investmentEffect } from '../model/analysis.js';
+import { say, usd, valueName, equityPanel, marketStory } from './render.js';
 
-import { controlNames, cueFor, deskView, leversRail, linkExplanation, decisionScene } from './desk.js';
+import { gapExplanation, controlNames, cueFor, deskView, leversRail, linkExplanation, decisionScene } from './desk.js';
 import { hallScene, twinHall, loadSwitch, roomDetails } from './center.js';
 const whole = (x) => (Math.round(x) < 0 ? '−' : '') + '$' + num(Math.abs(Math.round(x)));
 const deltaText = (x) => (Math.round(x) > 0 ? '+' : '') + whole(x);
@@ -203,8 +203,8 @@ function question(k, s, r) {
   const end = totalOf(s.leases, (x) => (x.end === s.month ? x.units : 0));
   const price = whole(r.market.unit);
   const prices = [
-    say('Сколько брать за текст клиента?', 'What should customers pay for the prompt?'),
-    say('Сколько брать за ответ?', 'What should customers pay for the answer?'),
+    say('Сколько брать за входящие токены?', 'What should input tokens cost?'),
+    say('Сколько брать за исходящие токены?', 'What should output tokens cost?'),
   ];
   const newWork = r.market.rows.findIndex((row) => row.screened);
   const words = {
@@ -223,7 +223,7 @@ function question(k, s, r) {
           : t('welcomeHint'),
     ],
     burst: [
-      say('Сколько карт держать в запасе?', 'How many extra GPUs should you have on call?'),
+      say('Какой лимит GPU оставить в облаке?', 'How many GPUs should be on call?'),
       say(
         'Резерв облачных карт стоит денег даже в простое. Без него часть заказов может уйти.',
         'Rent extra GPUs by the hour for busy periods. You pay a standby fee even if you never use them.',
@@ -336,13 +336,13 @@ function labelFor(key, v) {
     night: [say('Без скидки', 'Full price'), '15%', '30%', '45%'],
     billing: [say('Токены', 'Tokens'), say('За результат*', 'Per success*')],
     sales: [
-      say('Без отдела продаж', 'Self-service'),
+      valueName('sales', 0),
       say('Разработчики и чаты', 'Developers & chat'),
       say('Бизнес и агенты', 'Business & agents'),
     ],
     caching: [say('Без кеша', 'Bypass'), say('С кешем', 'Use cache')],
     compression: [say('Без сжатия', 'Off'), say('Обе модели', 'Both'), say('Только Lite', 'Lite only')],
-    service: ['0%', '5.5%', '16%'],
+    service: OPTIONS.service.map(v => valueName('service', v)),
     deal: [
       say('Отказаться', 'Decline'),
       say('Малый объём', 'Small order'),
@@ -354,7 +354,7 @@ function labelFor(key, v) {
     project: [
       say('Отложить', 'Wait'),
       say('Запоминать повторяющийся текст', 'Reuse repeated text'),
-      say('Объединять запросы', 'Group requests'),
+      t('batch'),
       say('Сжать модели', 'Compress models'),
       say('Ускорить ответы', 'Speed up answers'),
       say('Обновить модели', 'Upgrade models'),
@@ -362,7 +362,8 @@ function labelFor(key, v) {
   };
   if (groups[key]) return groups[key][OPTIONS[key].indexOf(v)];
   if (key === 'loan') return v ? deltaText(v) : say('Без изменений', 'No change');
-  if (['buy', 'rent', 'burst'].includes(key)) return v ? '+' + v : say('Не брать', 'None');
+  if (key === 'burst') return v + ' GPU';
+  if (['buy', 'rent'].includes(key)) return v ? '+' + v : say('Не брать', 'None');
   return valueName(key, v);
 }
 
@@ -414,11 +415,16 @@ function condition(key, s, r) {
       pct(m.index, 0)
     );
   }
-  if (key === 'burst')
-    return say(
-      `Резерв стоит ${whole(r.standby)} в месяц. Прогноз за работу карт ещё ${whole(r.cloudCost)}.`,
-      `Standby costs ${whole(r.standby)} per month. Forecast usage adds ${whole(r.cloudCost)}.`,
-    );
+  if (key === 'burst') {
+    const bill = [
+      [say('Готовность', 'Standby'), r.standby],
+      [say('Вычисления', 'Compute'), r.cloudWorkCost],
+      [say('Защита от очередей', 'Queue buffer'), r.cloudBufferCost],
+      ...(r.cloudHeldCost ? [[say('Резерв по контракту', 'Reserved idle'), r.cloudHeldCost]] : []),
+    ];
+    return `<span class="cloud-breakdown">${bill.map(([k,v]) => `<span>${k} <b>${whole(v)}</b></span>`).join('')}
+      <strong>${say('Всего за облако', 'Total cloud bill')} ${whole(r.standby + r.cloudCost)}</strong></span>`;
+  }
   if (key === 'billing')
     return (
       say(
@@ -533,42 +539,13 @@ function nightBreakdown(r) {
 
 export function receipt(s, prior) {
   const r = s.history[s.month - 1];
-  const changes = differences(prior, r);
-  const night =
-    (!prior.month && !changes.length) ||
-    (changes.length === 1 && changes[0].key === 'night' && !prior.policy.night);
-  let impact = '',
-    detail = '';
-  if (night) {
-    const alt = step(prior, { ...r.d, night: r.d.night ? 0 : 30 }).report;
-    impact = nightResult(r, alt);
-    detail = nightBreakdown(r.d.night ? r : alt);
-  } else if (changes.length) {
-    const prev = step(prior, {}).report;
-    const move = changes.map(({ key, after }) => t(key) + ' · ' + labelFor(key, after)).join(', ');
-    impact = `${move}. ${say('Влияние на прибыль за месяц', 'Impact on monthly profit')} ${amountDelta(r.profit - prev.profit)}.`;
-    detail = say(
-      `Без этих изменений прибыль составила бы ${whole(prev.profit)}, на счёте осталось бы ${whole(prev.cash)}.`,
-      `With no changes, profit would have been ${whole(prev.profit)}, leaving ${whole(prev.cash)} in cash.`,
-    );
-  } else {
-    const prev = prior.history[prior.month - 1];
-    const causes = factors(prev, r).sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
-    impact =
-      say(
-        'Вы оставили план в силе. Изменение прибыли за месяц ',
-        'You kept the plan. Profit change this month ',
-      ) +
-      amountDelta(r.profit - prev.profit) +
-      '.';
-    detail =
-      say('Основные причины изменения прибыли — ', 'The biggest drivers of profit were ') +
-      causes
-        .slice(0, 2)
-        .map((x) => t(x.key).toLocaleLowerCase() + ' ' + amountDelta(x.delta))
-        .join(', ') +
-      '.';
-  }
+  const { lead, why, detail, edits, keptNight, base } = gapExplanation(prior,r);
+  const singleNight = keptNight || edits.length === 1 && edits[0].key === 'night' && !prior.policy.night;
+  const context = singleNight ? nightResult(r,base) + ' ' + nightBreakdown(keptNight ? base : r)
+    : base ? say(`Без правок прибыль составила бы ${whole(base.profit)}, на счёте осталось бы ${whole(base.cash)}.`,
+      `Without edits, profit would have been ${whole(base.profit)}, leaving ${whole(base.cash)} in cash.`)
+    : say('Изменение прибыли к прошлому месяцу ', 'Profit change since last month ') +
+        amountDelta(r.profit - prior.history.at(-1).profit) + '.';
   const launch = s.history.slice(Math.max(0, s.month - 4)).flatMap((x) => {
     const keys = [];
     if (x.d.project && x.month + PROJECTS[projects[x.d.project - 1]][1] === s.month) keys.push('project');
@@ -588,10 +565,9 @@ export function receipt(s, prior) {
   return `<section class="receipt" aria-label="${t('actual')}"><div class="between">
     <b>${t('month')} ${s.month} · ${t('actual')}</b>
     <strong class="${tone(r.profit)}">${t('profit')} ${whole(r.profit)}</strong></div>
-    <p class="receipt-impact">${impact}</p>${launched}
-
-    <button class="quiet fact-link" data-fact-ledger>${say('Разобрать прибыль', 'Explain profit')} ↗</button><details><summary>${say('Откуда эти цифры?', 'How did that happen?')}</summary>
-    <p class="compact-impact">${impact}</p><p>${changes.length || night ? detail : detail + ' ' + say(`Выручка ${whole(r.revenue)}, расходы ${whole(r.revenue - r.profit)}.`, `Revenue ${whole(r.revenue)}, expenses ${whole(r.revenue - r.profit)}.`)} ${changes.length || night ? say('Оба варианта рассчитаны при одинаковых условиях рынка.', 'Both plans faced the same market conditions.') : ''}</p>
+    <p class="receipt-impact">${lead}</p>${why ? `<p class="gap-reason">${why}</p>` : ''}${launched}
+    <button class="quiet fact-link" data-fact-ledger>${say('Разобрать прибыль', 'Explain profit')} ↗</button><details><summary>${say('Подробнее', 'Details')}</summary>
+    ${detail}<p>${context}</p>
     <button class="quiet" data-action="inspect">${say('Разобрать месяц подробнее', 'See the monthly breakdown')} →</button></details>
     </section>`;
 }
@@ -686,7 +662,9 @@ export function brief(s, prior, r, key, stored, view = {}) {
     <div class="decision-column">
     <div class="balance between"><span>${say('Деньги', 'Cash')} <b>${whole(s.cash)}</b></span>
     <button data-drill="value" class="equity-button">${say('Стоимость компании', 'Company value')} ↗ <b>${whole(first ? START : s.history[s.month - 1].equityValue)}</b></button></div>
-    ${first ? '' : receipt(s, prior)}
+    ${view.retryBanner || ''}
+    ${first || s.month === view.offset ? '' : equityPanel(s, view.offset) +
+      (view.retryStart ? '' : marketStory(s,s.month,view.offset) + receipt(s,prior))}
     <section class="choice" data-current="${key}">
       <div class="between agenda">${titleLine}
       ${nextTopic ? `<button type="button" class="also" title="${say('Ещё один вопрос этого месяца', 'Also worth reviewing this month')}" data-pick="${nextTopic}">◆ ${controlNames()[nextTopic]} ↗</button>` : ''}

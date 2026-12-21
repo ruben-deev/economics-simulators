@@ -14,7 +14,7 @@ import {
 } from '../model/config.js';
 import { contractOffer } from '../model/market.js';
 import { projectAvailable } from '../model/engine.js';
-import { factors, valueBridge } from '../model/analysis.js';
+import { equityPath, factors, valueBridge } from '../model/analysis.js';
 
 export const say = (ru, en) => tx({ ru, en });
 export const usd = (x, digits) => {
@@ -55,8 +55,8 @@ export function valueName(k, v) {
     caching: [say('Без кеша', 'Bypass'), say('С кешем', 'Use cache')],
     compression: [say('Без сжатия', 'Off'), say('Обе модели', 'Both'), say('Только Lite', 'Lite only')],
     billing: [say('Токены', 'Tokens'), say('Результат + токены', 'Success + tokens')],
-    service: [say('Плотно', 'Dense'), say('Баланс', 'Balanced'), say('Приоритет', 'Priority')],
-    sales: [say('Без отдела продаж', 'Self-serve'), say('Массовый', 'Volume'), say('Бизнес', 'Enterprise')],
+    service: ['0%', say('5,5%', '5.5%'), '16%'],
+    sales: [say('Органические', 'Organic'), say('Массовый', 'Volume'), say('Бизнес', 'Enterprise')],
     deal: [t('none'), 'S', 'XL', say('Резерв S', 'Reserved S'), say('Резерв XL', 'Reserved XL')],
     project: [t('none'), ...projectKeys.map((x) => t(x))],
   };
@@ -165,7 +165,7 @@ export function levers(group, s, r) {
         'service',
         say('Запас для пиков', 'Peak headroom') +
           ' ' +
-          ['0%', '5.5%', '16%'][d.service] +
+          valueName('service', d.service) +
           ' · ' +
           usd(r.support) +
           say(
@@ -323,6 +323,82 @@ export function valueLabels() {
     debt: t('debt'),
     sale: say('Продажа и ограничение убытка', 'Distress and equity floor'),
   };
+}
+
+// Both series share the same scale and time axis. Stop the
+// comparison line at the sale month instead of inventing later earnings.
+export function equityPanel(s, offset = 0, final = false) {
+  const { player, idle, high, passive, delta, peak, drawdown } = equityPath(s,offset);
+  const max = Math.max(1, high, ...idle);
+  const min = Math.min(...player,...idle, max * .92);
+  const floor = Math.max(0, min - (max-min)*.12);
+  const x = i => 5 + i * 230 / Math.max(1,player.length-1);
+  const y = v => 55 - 49*(v-floor)/(max-floor);
+  const line = (values, css) => {
+    const points = values.map((v,i)=>x(i).toFixed(2)+','+y(v).toFixed(2)).join(' ');
+    return `<g class="${css}"><polyline points="${points}"/>
+      <circle cx="${x(values.length-1)}" cy="${y(values.at(-1))}" r="2.7"/></g>`;
+  };
+  const sold = passive.cash < 0;
+  const caption = say('Без вмешательства','No changes') + (sold ? say(' · продажа М',' · exit M')+passive.month : '');
+  const hero = !final ? '' : drawdown >= .0005 ? say(
+    `${peak ? 'В М'+peak : 'На старте'} компания стоила ${usd(high)}. К М${s.month} она потеряла ${num(drawdown*100,1)}% от пика.`,
+    `The company peaked at ${usd(high)} in M${peak} and lost ${pct(drawdown,1)} by M${s.month}.`)
+    : say(`В М${s.month} вы завершили партию на пике стоимости.`,`You finished at peak value in M${s.month}.`);
+  const tag = final ? 'div' : 'button';
+  return `${hero ? `<h2 class="run-story">${hero}</h2>` : ''}
+    <${tag} class="equity-path" ${final ? '' : 'type="button" data-drill="value"'}>
+      <span class="path-figure"><svg viewBox="0 0 240 60" aria-hidden="true" preserveAspectRatio="none">
+      <path d="M5 6H235M5 31H235M5 55H235" stroke="#394e67" stroke-dasharray="2 4"/>
+      ${line(player,'own-path')}${line(idle,'idle-path')}</svg>
+      <span><small>M${offset}</small><small>${usd(player[0])} →</small><small>M${s.month}</small></span></span>
+      <span class="path-key">
+        <span class="own-path">${say('Моя компания','My company')} <b>${usd(player.at(-1))}</b></span>
+        <span class="idle-path">${caption} <b>${usd(idle.at(-1))}</b></span>
+        <span class="path-gap">${say('Вклад решений','Value added')} ${signed(delta)}${final ? '' : ' ↗'}</span>
+      </span>
+    </${tag}>`;
+}
+
+// This is an accounting bridge, not a claim that one price caused the
+// entire decline. Rival quotes and model releases are separate observations.
+export function marketStory(s, month, offset = 0, full = false) {
+  const r = s.history[month-1];
+  if (!r || month <= offset) return '';
+  const prior = s.history[month-2];
+  const start = s.history[Math.max(1,offset,month-6)-1];
+  const m = r.market, d = r.d;
+  const fall = start.equityValue > 0 && r.equityValue < start.equityValue*.85;
+  const lag = m.version > r.generation;
+  const shock = prior && (prior.market.gen !== m.gen || prior.market.version !== m.version);
+  const pricing = Math.max(d.input,d.output) > 125*m.index;
+  const widening = pricing && prior && Math.max(prior.d.input,prior.d.output) <= 125*prior.market.index;
+  if (!full && !shock && !fall && !widening) return '';
+  const result = [];
+  if (start !== r && (fall || full)) {
+    const bridge = Object.entries(valueBridge(start,r)).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]));
+    const move = r.equityValue-start.equityValue;
+    const [driver,v] = bridge.find(([,v])=>v*move>0) || bridge[0];
+    result.push(`M${start.month} → M${month} · ${say('стоимость','value')} ${signed(move)}. ${valueLabels()[driver]} ${signed(v)}.`);
+    if (driver === 'earnings' && full)
+      result.push(say('Средний EBIT в оценке','Blended EBIT')+' '+usd(start.margin)+' → '+usd(r.margin)+'.');
+  }
+  const both = d.input === d.output;
+  const rates = both ? d.input+'%' : d.input+'% / '+d.output+'%';
+  const base = start !== r ? pct(start.market.index,0)+' → ' : '';
+  result.push(say(`Рыночная цена ${base}${pct(m.index,0)} от старта. Ваши цены${both ? '' : ' (вход / выход)'} ${rates}.`,
+    `Market price ${base}${pct(m.index,0)} of launch. Your rates${both ? '' : ' (in / out)'} ${rates}.`));
+  if (lag) result.push(say(`На рынке модель V${m.version+1}, у вас V${r.generation+1}.`,`The market offers V${m.version+1}. You run V${r.generation+1}.`));
+  if (full && start !== r) {
+    result.push(say('Выполнено задач, млн','Tasks served, M')+' '+num(start.filled,1)+' → '+num(r.filled,1)+
+      ' · '+t('revenue')+' '+usd(start.revenue)+' → '+usd(r.revenue)+'.');
+  }
+  if (full && r.month < 36 && r.cash >= 0) {
+    const quotes = r.rivals.map(x=>pct(x.price,0)).join(' / ');
+    result.push(say(`Конкуренты выставили на следующий месяц ${quotes} от стартовой цены.`,
+      `Competitors quoted ${quotes} of launch prices for next month.`));
+  }
+  return `<div class="market-change">${result.join(' ')}</div>`;
 }
 
 export function explainValue(r, prev) {
@@ -615,8 +691,8 @@ export function directors(s, r) {
   if (r.market.version > r.generation)
     items.push(
       say(
-        'Новая модель уже у конкурентов. Проверь миграцию в технологиях.',
-        'Rivals have a new model. Check migration in Engineering.',
+        'Вышло новое поколение моделей. Проверьте стоимость обновления.',
+        'A new model generation is available. Check the migration cost.',
       ),
     );
   if (r.market.releases.includes(m + 1) || r.market.releases.includes(m + 2))
