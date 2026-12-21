@@ -1,6 +1,6 @@
 export default {
   name: 'inference',
-  version: '9.1.0',
+  version: '9.2.0',
   title: 'INFERENCE · AI Infrastructure Economics Simulator',
   html: 'index.html',
   output: 'dist/inference-ai-simulator-v{version}.html',
@@ -15,6 +15,7 @@ export default {
     '../../shared/valuation.js',
     '../../shared/controls.js',
     '../../shared/challenge.js',
+    '../../shared/metrics.js',
     '../../shared/records.js',
     '../../shared/leaderboard.js',
     '../../shared/tables.js',

@@ -95,7 +95,7 @@ test('A matched passive line stops at exit. A practice round shares its starting
   assert.equal(path.idle.at(-1),replay(seed,idle(36)).history.at(-1).equityValue);
   assert.equal(path.high,path.player[path.peak]);
   near(path.delta,path.player.at(-1)-path.idle.at(-1));
-  assert.deepEqual(readRun(exportRun(s).replace('9.1.0','9.0.0')),s);
+  assert.deepEqual(readRun(exportRun(s).replace('9.2.0','9.0.0')),s);
   const practice=equityPath(s,27);
   assert.equal(practice.player[0],practice.idle[0]);
   assert.equal(practice.player.length,10);

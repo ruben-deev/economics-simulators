@@ -1,11 +1,12 @@
 // The short view is a lens on the real plan, including changes made in the
 // detailed view. The only place that commits a month is advance() in app.js.
 import { t } from '../../../../shared/i18n.js';
+import { lbEndpoint } from '../../../../shared/leaderboard.js';
 import { num, pct } from '../../../../shared/format.js';
-import { START, OPTIONS, POLICY, PROJECTS, ratio, totalOf, SWITCHES, switchReady } from '../model/config.js';
+import { START, OPTIONS, PROJECTS, ratio, totalOf, SWITCHES, switchReady } from '../model/config.js';
 import { step, projectAvailable } from '../model/engine.js';
 import { contractOffer } from '../model/market.js';
-import { differences, budget, investmentEffect } from '../model/analysis.js';
+import { differences, budget, investmentEffect, materialChange } from '../model/analysis.js';
 import { say, usd, valueName, equityPanel, marketStory } from './render.js';
 
 import { gapExplanation, controlNames, cueFor, deskView, leversRail, linkExplanation, decisionScene } from './desk.js';
@@ -51,62 +52,58 @@ export function agendaFor(s) {
   const base = budget(s, {});
   const r = base.rows[0];
   const regular = scheduledTopic(s, r);
-  let primary = regular, secondary = null, conflict = null;
-  if (s.month >= 5) {
-    // All choices face the same forecast. Keep a recurring lever visible
-    // alongside the best capital or contract question, never pick a value.
-    const options = [...new Set([regular, ...Object.keys(POLICY), 'project', 'rent', 'buy', 'deal'])]
-      .filter((k) => possible(s, r, k));
+  let primary = regular, secondary = null, conflict = null, focus = null;
+  const urgent = r.cash < 150000 || base.stop;
+  // Preserve the short opening tutorial unless the business needs attention.
+  const event = materialChange(s.history.at(-2),s.history.at(-1));
+  if (s.month && (s.month >= 5 || urgent || (event && event.kind !== 'recovery'))) {
+    const options = Object.keys(OPTIONS).filter(k => possible(s,r,k));
+    const later = base.stop || base.rows.length < 2 ? null : step(s,{},true).state;
+    const trials = [];
     let worth = null, earnings = null;
-    const trials = options.map((key) => {
-      let gain = 0;
+    for (const key of options) {
+      let best = null;
       for (const value of OPTIONS[key]) {
         if (value === (s.policy[key] ?? 0)) continue;
-        if (key === 'project' && value && !projectAvailable(s, projects[value - 1], r.market)) continue;
-        const test = budget(s, { [key]: value });
-        if (test.stop) continue;
-        gain = Math.max(gain, test.profit - base.profit);
-        const probe = { key, value, profit: test.profit, equity: test.value };
-        if (test.value > (worth?.equity ?? base.value)) worth = probe;
-        if (test.profit > (earnings?.profit ?? base.profit)) earnings = probe;
+        if (key === 'project' && !projectAvailable(s, projects[value-1],r.market)) continue;
+        const test = budget(s,{[key]:value});
+        if (test.stop || test.rows[0].d[key] !== value) continue;
+        const probe = { key, value, profit:test.profit, equity:test.value };
+        if (!best || probe.profit > best.profit) best = probe;
+        if (probe.equity > (worth?.equity ?? base.value)) worth = probe;
+        if (probe.profit > (earnings?.profit ?? base.profit)) earnings = probe;
       }
-      return { key, gain };
-    });
-    // A material disagreement deserves its own comparison. Keep the two
-    // regular questions and never trade away a liquidity warning for it.
-    if (!base.stop && regular !== 'loan' && worth &&
+      if (!best) continue;
+      // No profit comparison to an incomplete plan that ended in a sale.
+      const gain = base.stop ? 0 : best.profit-base.profit;
+      if (!base.stop && gain < 7500) continue;
+      // Same end date. A postponed contract faces next month's quote.
+      let delay = 0;
+      if (later) {
+        const deferred = budget(later,{[key]:best.value},base.rows.length-1);
+        delay = deferred.stop || deferred.rows[0].d[key] !== best.value ? gain :
+          Math.max(0,best.profit - r.profit - deferred.profit);
+      }
+      const binding = ['project','buy','deal','rent'].includes(key);
+      // A time-sensitive or binding choice can only overtake a close peer.
+      const priority = base.stop ? best.profit :
+        gain + .08*Math.min(gain,delay) + (binding ? .04*gain : 0);
+      trials.push({key,gain,delay,binding,priority});
+    }
+    const ranked = trials.sort((a,b)=>b.priority-a.priority);
+    const loan = urgent && s.debt < 2400000 && (!base.stop || ranked.some(x=>x.key==='loan'));
+    primary = loan ? 'loan' : ranked[0]?.key ?? regular;
+    if (base.stop && !ranked.length && s.debt < 2400000) primary = 'loan';
+    secondary = ranked.find(x=>x.key!==primary)?.key ?? null;
+    if (!secondary && primary !== regular && possible(s,r,regular)) secondary = regular;
+    const lead = ranked.find(x=>x.key===primary);
+    if (lead && !base.stop) focus = {...lead,months:base.rows.length};
+    if (!base.stop && !loan && worth &&
         worth.equity - (earnings?.equity ?? base.value) >= 100000) {
       conflict = { worth, earnings, through: base.rows.at(-1).month };
     }
-    const planned = trials[0];
-    const ranked = trials.sort((a, b) => b.gain - a.gain);
-    const top = ranked[0];
-    const policy = ranked.find((x) => x.key in POLICY);
-    const order = ranked.find((x) => !(x.key in POLICY) && x.key !== 'loan');
-    const holding = [1, 2].every((i) =>
-      !differences({ policy: s.history.at(-i - 1).d }, s.history.at(-i)).length,
-    );
-    if (regular === 'loan' || base.stop) {
-      // A turn where the base plan fails needs a liquidity check first.
-      primary = s.debt < 2400000 ? 'loan' : regular;
-      secondary = ranked.find((x) => x.key !== primary && x.gain >= 7500)?.key || null;
-    } else {
-      if (!holding && policy.gain >= 7500 && planned.gain < policy.gain * 0.6)
-        primary = policy.key;
-      // When procurement beats another scheduled order, pair it with a
-      // genuine operating alternative rather than two one-off buttons.
-      if (!(primary in POLICY) && !(top.key in POLICY) && primary !== top.key && policy.gain >= 7500)
-        primary = policy.key;
-      if (top.gain >= 7500 && primary !== top.key) secondary = top.key;
-      else {
-        const other = primary in POLICY ? order : policy;
-        if (other?.gain >= 7500) secondary = other.key;
-        else if (primary !== regular) secondary = regular;
-        else secondary = ranked.find((x) => x.key !== primary && x.gain >= 7500)?.key || null;
-      }
-    }
   }
-  const agenda = { primary, secondary, regular, conflict };
+  const agenda = {primary,secondary,regular,conflict,focus};
   agendas.set(s, agenda);
   return agenda;
 }
@@ -537,9 +534,9 @@ function nightBreakdown(r) {
   );
 }
 
-export function receipt(s, prior) {
+export function receipt(s, prior, marketOffset = null) {
   const r = s.history[s.month - 1];
-  const { lead, why, detail, edits, keptNight, base } = gapExplanation(prior,r);
+  const { lead, why, detail, edits, keptNight, base, headline } = gapExplanation(prior,r);
   const singleNight = keptNight || edits.length === 1 && edits[0].key === 'night' && !prior.policy.night;
   const context = singleNight ? nightResult(r,base) + ' ' + nightBreakdown(keptNight ? base : r)
     : base ? say(`Без правок прибыль составила бы ${whole(base.profit)}, на счёте осталось бы ${whole(base.cash)}.`,
@@ -562,11 +559,14 @@ export function receipt(s, prior) {
       return `<button class="quiet launch-link" data-drill="investments" data-investment="${x.key}${x.month}">✓ ${label} · ${info} ↗</button>`;
     })
     .join('');
-  return `<section class="receipt" aria-label="${t('actual')}"><div class="between">
+  const overview = headline || {lead,why};
+  const market = !headline && marketOffset != null ? marketStory(s,s.month,marketOffset) : '';
+  return `${market}<section class="receipt" data-event="${headline?.kind || 'forecast'}" aria-label="${t('actual')}"><div class="between">
     <b>${t('month')} ${s.month} · ${t('actual')}</b>
     <strong class="${tone(r.profit)}">${t('profit')} ${whole(r.profit)}</strong></div>
-    <p class="receipt-impact">${lead}</p>${why ? `<p class="gap-reason">${why}</p>` : ''}${launched}
-    <button class="quiet fact-link" data-fact-ledger>${say('Разобрать прибыль', 'Explain profit')} ↗</button><details><summary>${say('Подробнее', 'Details')}</summary>
+    <p class="receipt-impact">${overview.lead}</p>${overview.why ? `<p class="gap-reason">${overview.why}</p>` : ''}${launched}
+    <button class="quiet fact-link" data-fact-ledger>${say('Разобрать прибыль', 'Explain profit')} ↗</button><details><summary>${headline ? say('Прогноз и факт','Forecast vs actual') : say('Подробнее', 'Details')}</summary>
+    ${headline ? `<p>${lead}</p><p>${why}</p>` : ''}
     ${detail}<p>${context}</p>
     <button class="quiet" data-action="inspect">${say('Разобрать месяц подробнее', 'See the monthly breakdown')} →</button></details>
     </section>`;
@@ -655,22 +655,28 @@ export function brief(s, prior, r, key, stored, view = {}) {
     }
   }
   const fixed = key === 'night' ? '' : terms;
+  const pick = agenda.focus;
+  const reason = key === pick?.key ? say(
+    `По прогнозу на начало месяца здесь можно заработать до ${usd(pick.gain)} дополнительной прибыли за ${pick.months} мес. относительно прежнего плана.`,
+    `At the start of the month, this choice could improve ${pick.months}-month profit by up to ${usd(pick.gain)} vs the unchanged plan.`)
+    + (pick.binding ? say(' Обязательство нельзя отменить.', ' A commitment cannot be undone.') : '')
+    + (pick.delay >= 7500 && pick.months > 1 ? say(' Отсрочка на месяц снижает ожидаемый эффект.', ' A one-month delay reduces the expected gain.') : '') : '';
   const titleLine = `<span class="stage">${t('month')} ${r.month} / 36</span>`;
-  return `${guideHead()}
+  return `${guideHead(!!view.offset)}
     <div class="workspace" data-sheet="${view.sheet || ''}">
     <div class="left-column">${leversRail(s, r, key, nextTopic)}</div>
     <div class="decision-column">
     <div class="balance between"><span>${say('Деньги', 'Cash')} <b>${whole(s.cash)}</b></span>
     <button data-drill="value" class="equity-button">${say('Стоимость компании', 'Company value')} ↗ <b>${whole(first ? START : s.history[s.month - 1].equityValue)}</b></button></div>
     ${view.retryBanner || ''}
-    ${first || s.month === view.offset ? '' : equityPanel(s, view.offset) +
-      (view.retryStart ? '' : marketStory(s,s.month,view.offset) + receipt(s,prior))}
+    ${first || s.month === view.offset ? '' : equityPanel(s, view.offset, false, view.origin) +
+      (view.retryStart ? '' : receipt(s,prior,view.offset || 0))}
     <section class="choice" data-current="${key}">
       <div class="between agenda">${titleLine}
       ${nextTopic ? `<button type="button" class="also" title="${say('Ещё один вопрос этого месяца', 'Also worth reviewing this month')}" data-pick="${nextTopic}">◆ ${controlNames()[nextTopic]} ↗</button>` : ''}
       <button class="quiet" data-action="topics" aria-label="${say('Другой вопрос', 'Change topic')}">${nextTopic ? say('Все', 'All') : say('Другой вопрос', 'Change topic')} ↗</button></div>
       <h2>${title}</h2>${key === 'night' && first ? `<p>${context}</p>` : `<details class="why-now"><summary>◆ ${cueFor(s, r, key)} <b>${say('Зачем?', 'Why?')}</b></summary>
-        <p>${context}</p></details>`}
+        <p>${context}</p>${reason ? `<p class="agenda-reason">${reason}</p>` : ''}</details>`}
       ${twinHall(r, 'guide')}
       ${fleet}
       ${key === 'night' ? `<div class="move-hint">${say('Тяните слева направо или выберите скидку', 'Drag from day to night or pick a discount')}</div>${loadSwitch(r)}` : choices(s, r, key)}
@@ -713,11 +719,13 @@ export function topicMenu(s, r) {
     .join('');
 }
 
-function guideHead() {
+function guideHead(practice = false) {
+  const label = lbEndpoint() && !practice ? t('lbTitle') : t('records');
   return `<div class="guide">
     <div class="guide-nav between">
       <div class="brand"><div class="chip" aria-hidden="true">${'<i></i>'.repeat(9)}</div><b>INFERENCE</b></div>
-      <div><button class="quiet" data-action="menu">${say('Партия', 'Game')}</button>
+      <div><button class="quiet trophy" data-action="records" aria-label="${label}" title="${label}">🏆</button>
+      <button class="quiet" data-action="menu">${say('Партия', 'Game')}</button>
       <button class="quiet" data-action="rules">${t('welcomeMore')}</button>
       <button class="quiet" data-action="lang">${say('EN', 'RU')}</button></div>
     </div>
@@ -726,7 +734,7 @@ function guideHead() {
 export function briefing(s, r) {
   if (s.month === 12 || s.month === 27) {
     const order = s.month === 12;
-    return `${guideHead()}<section class="briefing">
+    return `${guideHead(true)}<section class="briefing">
       <div class="panorama" aria-hidden="true">${hallScene(r, 2, 'case-day')}${hallScene(r, 0, 'case-night')}</div>
       <div class="brief-text"><span class="stage">${say('Практика · Месяц ','Practice · Month ')}${s.month + 1} / 36</span>
       <h1>${order ? say('Меньше GPU или кредит?', 'Fewer GPUs or a loan?') : say('За что платим облаку?', 'Why is the cloud billing us?')}</h1>
@@ -738,7 +746,7 @@ export function briefing(s, r) {
       <button class="btn primary" data-action="start">${order ? say('Сравнить планы','Compare plans') : say('Открыть дата-центр','Open data centre')} →</button>
       <div class="opening-note">${say('Тренировка не изменит твою партию и рекорды.', 'Your main save and scores are safe.')}</div></div></section></div>`;
   }
-  if (s.month === 30) return `${guideHead()}<section class="briefing">
+  if (s.month === 30) return `${guideHead(true)}<section class="briefing">
     <div class="panorama" aria-hidden="true">${hallScene(r, 2, 'case-day')}${hallScene(r, 0, 'case-night')}</div>
     <div class="brief-text"><span class="stage">${say('Практика · Месяц 31 / 36','Practice · Month 31 / 36')}</span>
     <h1>${say('Купить или арендовать?', 'Buy or lease?')}</h1>
@@ -747,7 +755,7 @@ export function briefing(s, r) {
     <p>${say('Сравни два способа добавить 64 GPU. Где больше прибыли? Какой план дороже оценит инвестор?', 'Compare two ways to add 64 GPUs. Which earns more profit? Which company would an investor value more?')}</p></div>
     <button class="btn primary" data-action="start">${say('Сравнить планы','Compare plans')} →</button>
     <div class="opening-note">${say('Тренировка не изменит твою партию и рекорды.', 'Your main save and scores are safe.')}</div></div></section></div>`;
-  if (s.month) return `${guideHead()}<section class="briefing">
+  if (s.month) return `${guideHead(true)}<section class="briefing">
     <div class="panorama" aria-hidden="true">${hallScene(r, 2, 'case-day')}${hallScene(r, 0, 'case-night')}</div>
     <div class="brief-text"><span class="stage">${say('Практика · Месяц 29 / 36','Practice · Month 29 / 36')}</span>
     <h1>${say('Цена или новые GPU?', 'Reprice or expand?')}</h1>

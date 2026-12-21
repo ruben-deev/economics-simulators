@@ -111,31 +111,22 @@ test('План, принятые решения и архив объяснимы
   }
 });
 
-test('Подсказки возвращаются к действующим рычагам и меняются вместе с рынком', () => {
+test('Приоритеты зависят от рынка, все постоянные решения доступны на поздних ходах', () => {
   const questions = (code) => {
     let s = createInitialState(code);
     const topics = [];
     while (!s.done) {
       const forecast = step(s, {}, true).report;
       topics.push(topicFor(s, forecast));
+      if (s.month>=5) for (const key of ['night','service','input','output','batchDeal','sales','billing','portfolio','burst'])
+        assert.equal(topicFor(s,forecast,key),key);
       s = step(s).state;
     }
     return topics;
   };
   const names = questions('NIGHT');
-  for (const key of [
-    'night',
-    'service',
-    'input',
-    'output',
-    'batchDeal',
-    'sales',
-    'billing',
-    'portfolio',
-    'burst',
-  ]) {
-    assert.ok(names.slice(5).includes(key), key);
-  }
+  assert.deepEqual(names.slice(0,2),['night','burst']);
+  assert.ok(new Set(names.slice(5)).size >= 3);
   assert.notDeepEqual(names, questions('замер-1'));
   assert.deepEqual(names, questions('NIGHT'));
 });

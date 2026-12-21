@@ -14,15 +14,15 @@ setStrings(STRINGS);
 const near = (x,y) => assert.ok(Math.abs(x-y)<1e-5, x+' vs '+y);
 const lesson = () => replay(lesson29.seed,lesson29.moves);
 
-test('The audit M29 keeps output pricing in focus and highlights the competing GPU order', () => {
+test('M29 ranks capacity first and preserves the pricing experiment when explicitly chosen', () => {
   const s = lesson(), logged = exportRun(s);
   assert.equal(s.month,28);
   assert.equal(s.policy.output,35);
   const a = agendaFor(s);
-  assert.equal(a.primary,'output');
-  assert.equal(a.secondary,'buy');
+  assert.deepEqual([a.primary,a.secondary],['buy','rent']);
+  assert.ok(a.focus.gain > 1e6);
   const r = step(s,{output:65,buy:64},true).report;
-  assert.deepEqual(trialPair(s,r,'output',a.secondary), lesson29.pair);
+  assert.deepEqual(trialPair(s,r,'output',a.primary), lesson29.pair);
   assert.deepEqual(agendaFor(readRun(logged)),a);
   assert.equal(exportRun(s),logged);
 });

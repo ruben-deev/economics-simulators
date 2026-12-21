@@ -277,7 +277,7 @@ export function readRun(raw, seed) {
   if (
     !x ||
     x.game !== 'INFERENCE' ||
-    ![VERSION, '9.0.0', '8.0.0', '7.0.0', '6.0.0', '5.0.0', '4.0.0', '3.0.0', '2.0.0', '1.1.0', '1.0.0'].includes(x.version) ||
+    ![VERSION, '9.1.0', '9.0.0', '8.0.0', '7.0.0', '6.0.0', '5.0.0', '4.0.0', '3.0.0', '2.0.0', '1.1.0', '1.0.0'].includes(x.version) ||
     typeof x.seed !== 'string' ||
     x.seed !== safeGameCode(x.seed) ||
     !x.seed ||
@@ -287,7 +287,7 @@ export function readRun(raw, seed) {
     x.moves.some((d) => !d || typeof d !== 'object')
   )
     throw new Error('Invalid run');
-  if (![VERSION, '9.0.0', '8.0.0', '7.0.0', '6.0.0', '5.0.0'].includes(x.version)) {
+  if (![VERSION, '9.1.0', '9.0.0', '8.0.0', '7.0.0', '6.0.0', '5.0.0'].includes(x.version)) {
     x.moves = x.moves.map((d) => ({ caching: 1, compression: 1, ...d }));
   }
   const s = replay(x.seed, x.moves);
@@ -610,6 +610,25 @@ export function decisionGap(start, actual) {
   return { edits, keptNight, expected, observed, drivers, gap: observed.profit - expected.profit };
 }
 
+// Compare two actual reports before looking at forecast error. Thresholds
+// choose the headline only. They never enter prices, demand or valuation.
+export function materialChange(prev, r) {
+  if (!prev) return null;
+  const change = k => prev[k] > 0 ? r[k] / prev[k] - 1 : null;
+  const revenue = change('revenue'), filled = change('filled');
+  const profit = r.profit - prev.profit;
+  const crossing = prev.profit >= 0 && r.profit < 0;
+  const major = Math.max(25000, Math.abs(prev.revenue)*.15);
+  const kind = crossing && (profit <= -5000 || r.profit < -5000) ? 'loss'
+    : revenue != null && revenue <= -.2 && prev.revenue-r.revenue >= 10000 ? 'revenue'
+    : filled != null && filled <= -.25 && prev.filled-r.filled >= 1 ? 'volume'
+    : profit <= -major ? 'profit'
+    : prev.profit < 0 && r.profit >= 0 && profit >= 10000 ? 'recovery' : null;
+  if (!kind) return null;
+  const driver = factors(prev,r).sort((a,b) => Math.sign(profit)*(b.delta-a.delta))[0];
+  return { kind, revenue, filled, profit, driver };
+}
+
 // Only replay elapsed months. Practice starts with the supplied position.
 // A sold company has an exit value, but no reports beyond its exit.
 const pathCache = new WeakMap();
@@ -629,6 +648,20 @@ export function equityPath(s, offset = 0) {
   };
   pathCache.set(s, result);
   return result;
+}
+
+// Only compare observed months. Neither a forced sale nor a longer source
+// run licenses extrapolating one path to the end of the other.
+export function replayPath(s, origin, offset = 0) {
+  if (!origin || s.seed !== origin.seed || offset > origin.month) return null;
+  const {player} = equityPath(s,offset);
+  const through = Math.min(s.month,origin.month);
+  const original = [origin.history[offset-1]?.equityValue ?? START,
+    ...origin.history.slice(offset,through).map(r=>r.equityValue)];
+  const gaps = original.map((v,i)=>player[i]-v);
+  const peak = Math.max(...gaps);
+  const low = Math.min(...gaps);
+  return {original, gaps, through, offset, peak, low, bestMonth:offset+gaps.indexOf(peak)};
 }
 
 // Prefill just the disputed month. Never auto-play the user's later turns.

@@ -11,7 +11,7 @@ const lines = [];
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN });
   const url = (process.env.AUDIT_ROOT || 'http://127.0.0.1:8080') + '/games/inference/';
-  const offline = pathToFileURL(path.resolve('games/inference/dist/inference-ai-simulator-v9.1.0.html')).href;
+  const offline = pathToFileURL(path.resolve('games/inference/dist/inference-ai-simulator-v9.2.0.html')).href;
   const errors = [];
   for (const [width, lang, target] of [
     [1440, 'ru', url],
@@ -217,7 +217,7 @@ const lines = [];
       await p.click('[data-tab=result]');
       await check('review');
       lines.push(await p.locator('#result-line').inputValue());
-      assert.match(lines[lines.length - 1], /^INFERENCE·9\|v9\.1\.0\|.+\|36\|#/);
+      assert.match(lines[lines.length - 1], /^INFERENCE·9\|v9\.2\.0\|.+\|36\|#/);
 
       const invite = await p.locator('#result-url').inputValue();
       assert.equal(invite, target === offline ? '2026-w52' : url + '?lang=' + lang + '&code=2026-w52');
@@ -281,6 +281,7 @@ const lines = [];
       assert.deepEqual(rev.plan,recommended[at-1]);
       await p.reload();
       await p.locator('.choice[data-current=rent]').waitFor();
+      assert.equal(await p.locator('.equity-path polyline').count(),3);
       await tap('play');
       assert.deepEqual(JSON.parse((await readSave()).log).moves,recommended.slice(0,at));
       for(let j=at; j<recommended.length; j++){
@@ -289,8 +290,16 @@ const lines = [];
       }
       await p.waitForSelector('.run-story');
       assert.deepEqual(JSON.parse((await readSave()).log).moves,recommended);
+      assert.equal(await p.locator('.equity-path polyline').count(),3);
+      assert.equal(await p.locator('#lb-send').count(),0);
+      await p.locator('[data-gap-probe]').press('Home');
+      assert.match(await p.innerText('[data-gap-readout]'),/M0.*\$0/s);
+      await p.locator('[data-gap-probe]').press('End');
+      assert.match(await p.innerText('[data-gap-readout]'),/M36/);
+      await check('replay graph');
       assert.equal(await rank(),originalRank);
       await tap('restoreRun');
+      assert.equal(await p.locator('.equity-path polyline').count(),2);
       assert.equal((await readSave()).log,savedRun.log);
       assert.equal((await readSave()).retry,null);
       await p.click('[data-action=replay]');

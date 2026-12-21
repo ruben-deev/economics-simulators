@@ -46,7 +46,7 @@ To hand games out offline, download the single-file build:
 [streaming](https://ruben-deev.github.io/economics-simulators/games/cinema/dist/kinoreka-streaming-simulator-v1.47.0.html) ·
 [ticketing](https://ruben-deev.github.io/economics-simulators/games/tickets/dist/biletville-ticketing-simulator-v1.40.0.html) ·
 [ecosystem](https://ruben-deev.github.io/economics-simulators/games/ecosystem/dist/novograd-ecosystem-simulator-v1.36.0.html) ·
-[INFERENCE](https://ruben-deev.github.io/economics-simulators/games/inference/dist/inference-ai-simulator-v9.1.0.html).
+[INFERENCE](https://ruben-deev.github.io/economics-simulators/games/inference/dist/inference-ai-simulator-v9.2.0.html).
 These are self-contained HTML files: double-click and they run with no network.
 
 **For teachers** there is a ready pack in one archive — the game, the guide in both
@@ -113,7 +113,7 @@ A standalone 36-month strategy. Combine owned GPUs, leases and on-demand capacit
 Charge by token or successful task. Inspect a same-market replay of each change.
 Compare runs with a shared seed and a JSON decision log. Independent save and score.
 
-Manage the GPU fleet from the day and night rooms on every turn. Analytics shows demand scenarios, unit economics, profit drivers, P&L, cash flow and valuation. Select a month in History to inspect your decisions. Revisit a missed opportunity from the final report and compare the replay to your original run. Versions 9.0 and 9.1 share a leaderboard. Assisted replays are unranked. Try the market code `NIGHT`. Export monthly results as CSV or moves as JSON.
+Manage the GPU fleet from the day and night rooms on every turn. Analytics shows demand scenarios, unit economics, profit drivers, P&L, cash flow and valuation. Select a month in History to inspect your decisions. Revisit a missed opportunity from the final report and compare the replay to your original run. Versions 9.0–9.2 share a leaderboard. Assisted replays are unranked. Try the market code `NIGHT`. Export monthly results as CSV or moves as JSON.
 
 [Economics and sources](docs/inference/en/economics.md) · [Class notes](docs/inference/en/teacher-guide.md) · [Balance audit (RU)](games/inference/BALANCE.md)
 

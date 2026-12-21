@@ -1029,3 +1029,45 @@ button.equity-path {cursor:pointer}
 @media(max-width:410px) {
   button.equity-path .path-figure small:nth-child(2) {display:none}
 }
+
+/* Changes to the business take precedence over a small forecasting error. */
+.receipt[data-event]:not([data-event=forecast]):not([data-event=recovery]),.month-alert {
+  background:linear-gradient(115deg,#392533,#1b263e);border-color:#a96766}
+.receipt[data-event]:not([data-event=forecast]):not([data-event=recovery]) .receipt-impact b {color:#ffd2af}
+.month-alert {padding:10px 12px;border-radius:8px;margin-bottom:8px}
+.month-alert p {margin:5px 0 0}
+.guide .agenda-reason {color:#a7d6fd}
+.gap-table>div {grid-template-columns:1.28fr 1fr 1fr}
+.original-path {color:#ffd080}
+.path-key .original-path::before {content:'';border-top:2px solid currentColor;width:14px;flex-shrink:0}
+.path-figure .original-path polyline {stroke-width:2;stroke-dasharray:8 3}
+.retry-diff {padding:10px 14px;background:#102039;border:1px solid #335379;border-radius:12px;margin:-8px 0 14px;font-size:13px}
+.retry-diff .between {flex-wrap:wrap}
+.retry-diff small {font-size:12px;color:#c5d8f6}
+.gap-bars {position:relative;display:flex;gap:2px;height:58px;margin:6px 0;background:linear-gradient(transparent 49%,#587698 49% 51%,transparent 51%)}
+.gap-bars i {position:relative;flex:1;background:var(--mint);border-radius:2px}
+.gap-bars .negative {background:#ff8688}
+.gap-bars .selected {outline:1px solid #fff}
+#game .retry-diff input {width:100%;margin:0;cursor:ew-resize;--range-accent:#a3bcff}
+.retry-diff output {display:flex;justify-content:space-between;font-weight:bold;gap:6px;flex-wrap:wrap}
+.retry-diff output span:first-of-type {color:#cad9ef}
+#lb,#top {min-width:0;overflow-wrap:anywhere;scroll-margin-top:100px}
+#lb:empty {display:none}
+#lb table,#top table {font-size:13px}
+.guide-nav .trophy {font-size:17px}
+#header .trophy {padding:5px 8px;min-width:32px}
+@media(max-width:725px){
+  .guide-nav .brand {gap:5px;font-size:12px}
+  .guide-nav>div:last-child {gap:8px}
+  .finish-total {flex-wrap:wrap}
+  #header .topbar-actions {gap:4px}
+  #header .topbar-actions .btn {padding:5px 7px;font-size:12px}
+  #lb table,#top table {font-size:12px}
+  .retry-diff {margin-top:0;padding:9px}
+  .gap-table>div {font-size:11px}
+}
+@media(max-width:370px){
+  .guide-nav .brand .chip {display:none}
+  .guide-nav>div:last-child {gap:6px}
+  #header .topbar-actions .btn {font-size:11px;padding:4px 5px}
+}

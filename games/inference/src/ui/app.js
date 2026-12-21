@@ -10,6 +10,7 @@ import {
   markWeeklyPlayed,
 } from '../../../../shared/challenge.js';
 import { lbMount, lbEndpoint } from '../../../../shared/leaderboard.js';
+import { markMilestone } from '../../../../shared/metrics.js';
 import { watchTables } from '../../../../shared/tables.js';
 import { drawLineChart, legendHtml } from '../../../../shared/charts.js';
 import { drawShareCard, shareCardImage } from '../../../../shared/sharecard.js';
@@ -36,6 +37,7 @@ import {
 } from '../model/analysis.js';
 import {
   equityPanel,
+  replayReadout,
   forwardPanel,
   say,
   usd,
@@ -122,11 +124,10 @@ function saveRun() {
 // An assisted retry cannot displace the player's original score.
 function retryBanner() {
   if (!retry) return '';
-  const row = retry.origin.history[game.month-1];
   const next = retry.suggested.history[game.month];
   const same = next && Object.keys(next.d).every(k => next.d[k] === plan[k]);
   return `<div class="retry-line"><span>${say('Переигровка без зачёта','Unranked replay')} · M${retry.month}
-    ${row && game.month >= retry.month ? ` · ${say('к оригиналу', 'vs original')} M${game.month} ${signed(score(game)-row.equityValue)}` : ''}</span>
+    </span>
     ${!game.done && next ? same ? `<small>${say('План из разбора. Можно менять.', 'Review plan. Edit freely.')}</small>` :
       button('suggested', say('Взять план из разбора', 'Use review plan')+' M'+next.month, 'small') : ''}
     ${button('restoreRun', say('К исходному финалу','Restore original finish'), 'small')}</div>`;
@@ -191,7 +192,7 @@ function headerHtml(r) {
   return `<div class="brand"><div class="chip"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
     <div><div class="brand-title">INFERENCE</div><div class="brand-sub">AI Infrastructure Economics</div></div></div>
     <div id="kpis" class="kpis">${values.map(([k, v]) => `<div class="kpi"><div class="k-label">${k}</div><div class="k-value">${v}</div></div>`).join('')}</div>
-    <div class="topbar-actions">${game.done ? `<button type="button" class="btn back-head" data-top aria-label="${say('Наверх', 'Back to top')}">↑</button>` : button('guide', say('По одному решению', 'One question at a time'))}${button('menu', say('Партия', 'Game'))}${button('lang', getLang() === 'ru' ? 'EN' : 'RU')}
+    <div class="topbar-actions">${lbEndpoint() && !exercise ? `<button type="button" class="btn trophy" data-action="records" aria-label="${t('lbTitle')}" title="${t('lbTitle')}">🏆</button>` : ''}${game.done ? `<button type="button" class="btn back-head" data-top aria-label="${say('Наверх', 'Back to top')}">↑</button>` : button('guide', say('По одному решению', 'One question at a time'))}${button('menu', say('Партия', 'Game'))}${button('lang', getLang() === 'ru' ? 'EN' : 'RU')}
     ${game.done ? button('newGame', t('newGame'), 'primary') : button('play', t('play') + ' →', 'primary')}</div>`;
 }
 function summary(r, baseline) {
@@ -512,8 +513,10 @@ function resultView() {
           game.seed,
           h.map((x) => ({ ...x.d, night: 15 })),
         );
-  return `<section class="panel final">${retryBanner()}${equityPanel(game,offset,true)}<div class="between finish-total"><div>${title(game.cash < 0 ? say('Продажа за долги', 'Distressed sale') : t('equityValue'))}
-    <strong class="big">${usd(score(game))}</strong></div>${button('replay')}</div>
+  return `<section class="panel final">${retryBanner()}${equityPanel(game,offset,true,retry?.origin)}<div class="between finish-total"><div>${title(game.cash < 0 ? say('Продажа за долги', 'Distressed sale') : t('equityValue'))}
+    <strong class="big">${usd(score(game))}</strong></div>
+    ${lbEndpoint() && !exercise && !retry ? button('world', '🏆 ' + say('Рейтинг','Leaderboard'), 'small') : ''}
+    ${button('replay')}</div>
     ${exercise ? `<p>${say('Тренировка','Practice')} · M${offset+1}–M${game.month}</p>` : ''}
     <section class="revisit" id="decision-review"></section>
     ${lineItem(say('Изменение к старту', 'Change since start'), signed(score(game) - (start ? score(start) : START)))}
@@ -698,16 +701,24 @@ function paintCard() {
   ctx.restore();
   byId('poster').appendChild(card);
   if (exercise || retry) return;
+  const finishedRun = game;
   lbMount({
     root: byId('lb'),
     t,
-    money: (n) => usd(n),
+    money: (n) => usd(n,0),
     game: TAG,
     line: gameLine(),
     myScore: score(game),
     submitted,
     seed: game.seed,
     onSubmitted: () => {
+      if (game !== finishedRun) {
+        if (retry?.origin === finishedRun) {
+          retry.submitted = true;
+          saveRun();
+        }
+        return;
+      }
       submitted = true;
       saveRun();
     },
@@ -727,6 +738,7 @@ function revealDecision() {
 
 function render() {
   view.offset = exercise?.moves.length || 0;
+  view.origin = retry?.origin;
   view.retryBanner = retryBanner();
   view.retryStart = game.month+1 === retry?.month;
   const prediction = game.done ? lastOf(game) : step(game, plan, true).report;
@@ -802,7 +814,7 @@ function render() {
           ? trends(game)
           : reportPanel(tab, r, game.history[r.month - 2], cf);
   byId('game').innerHTML =
-    `<div id="reports">${!game.done ? retryBanner() + (last && game.month > view.offset ? equityPanel(game,view.offset) : '') : ''}${last && !actual && game.month > view.offset && !view.retryStart ? receipt(game, prior) : ''}${['result', 'archive'].includes(tab) ? '' : summary(r, base)}
+    `<div id="reports">${!game.done ? retryBanner() + (last && game.month > view.offset ? equityPanel(game,view.offset,false,retry?.origin) : '') : ''}${last && !actual && game.month > view.offset && !view.retryStart ? receipt(game, prior) : ''}${['result', 'archive'].includes(tab) ? '' : summary(r, base)}
     ${tabs(reportTabs, tab, 'tab')}${!actual && tab === 'load' ? twinHall(r, 'full') : ''}${detail}</div>${left}<div id="insights">${recap ? '<section class="panel">' + recap + '</section>' : ''}${directors(before, r)}
     ${!actual ? forwardPanel(budget(game, plan), budget(game, {})) : ''}
     <section class="panel">${title(say('Экономика GPU·ч', 'Per GPU-hour'))}
@@ -871,14 +883,14 @@ function renderModal() {
   } else if (modal === 'records') {
     const rows = loadRecords(TOP);
     body =
-      title(t('records')) +
+      (lbEndpoint() && !exercise ? title(t('lbTitle')) + '<div id="top"></div>' : '') +
+      title(say('Рекорды на устройстве','On this device')) +
       (rows.length
         ? gridTable(
             [t('code'), t('month'), t('equityValue')],
             rows.map((x) => [safeGameCode(x.seed), num(Number(x.turns)), usd(Number(x.score))]),
           )
-        : note(say('Заверши первую партию.', 'Finish a run to set a record.'))) +
-      '<div id="top"></div>';
+        : note(say('Заверши первую партию.', 'Finish a run to set a record.')));
   } else {
     body =
       title(t('welcomeMore')) +
@@ -918,8 +930,16 @@ function renderModal() {
   }
   box.innerHTML = `<section class="panel dialog${modal === 'funding' ? ' funding-dialog' : ''}" role="dialog" aria-modal="true" aria-label="INFERENCE"><div class="between"><b>INFERENCE</b>${button('close', t('close') + ' ×', 'small')}</div>${body}</section>`;
   if (!exercise && modal === 'records' && lbEndpoint())
-    lbMount({ root: byId('top'), game: TAG, t, money: (n) => usd(n), viewOnly: true, seed: game.seed });
+    lbMount({ root: byId('top'), game: TAG, t, money: (n) => usd(n,0), viewOnly: true, seed: game.seed });
   box.querySelector('button').focus();
+}
+
+// Same anonymous funnel as the other four games. The seed only deduplicates
+// locally. A restored save, practice round or assisted run adds no new start.
+function markRun(milestone) {
+  if (retry || exercise || !lbEndpoint() || !webGame ||
+      ['localhost','127.0.0.1','[::1]'].includes(location.hostname)) return;
+  markMilestone('INFERENCE', milestone, game.seed);
 }
 
 function advance() {
@@ -927,6 +947,8 @@ function advance() {
   prior = game;
   game = step(game, plan).state;
   if (!exercise && !retry && game.month === 1) markWeeklyPlayed(TAG, game.seed);
+  if (game.month === 5) markRun('turn5');
+  if (game.done) markRun('finale');
   plan = decisionsFor(game);
   topic = null;
   view = { unit: view.unit, segment: view.segment, pane: view.pane, metric: view.metric };
@@ -1285,12 +1307,18 @@ async function onClick(e) {
   }
   const action = x.action;
   if (!action) return;
+  if (action === 'world') {
+    jumpTo('lb');
+    byId('lb-name')?.focus({preventScroll:true});
+    return;
+  }
   if (['rules', 'records', 'menu', 'topics', 'close'].includes(action)) {
     modal = action === 'close' ? '' : action;
     renderModal();
     return;
   }
   if (action === 'start') {
+    if (intro && !game.month) markRun('start');
     intro = false;
     if (exercise && game.month === exercise.moves.length && game.seed === exercise.seed) {
       if (exercise.pair) {
@@ -1618,6 +1646,16 @@ function enableLoadDrag() {
     });
   root.addEventListener('input', (e) => {
     const slider = e.target;
+    if (retry && slider.matches('[data-gap-probe]')) {
+      const month = Number(slider.value);
+      const panel = slider.closest('.retry-diff');
+      const readout = panel.querySelector('[data-gap-readout]');
+      readout.innerHTML = replayReadout(game,retry.origin,month);
+      slider.setAttribute('aria-valuetext',readout.textContent);
+      for (const bar of panel.querySelectorAll('[data-gap-month]'))
+        bar.classList.toggle('selected',Number(bar.dataset.gapMonth) === month);
+      return;
+    }
     const dial = slider.dataset.dial;
     if (!dial && slider.id !== 'shift-work') return;
     const k = dial || 'night';

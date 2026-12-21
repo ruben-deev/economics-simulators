@@ -14,7 +14,7 @@ import {
 } from '../model/config.js';
 import { contractOffer } from '../model/market.js';
 import { projectAvailable } from '../model/engine.js';
-import { equityPath, factors, valueBridge } from '../model/analysis.js';
+import { equityPath, replayPath, factors, valueBridge } from '../model/analysis.js';
 
 export const say = (ru, en) => tx({ ru, en });
 export const usd = (x, digits) => {
@@ -325,12 +325,37 @@ export function valueLabels() {
   };
 }
 
-// Both series share the same scale and time axis. Stop the
+export function replayReadout(s,origin,month) {
+  const before = origin.history[month-1]?.equityValue ?? START;
+  const now = s.history[month-1]?.equityValue ?? START;
+  return `<b>M${month}</b> <span>${usd(before)} → ${usd(now)}</span> ${signed(now-before)}`;
+}
+
+function replayBars(s,origin,path) {
+  const {gaps,through,offset,peak,low,bestMonth} = path;
+  if (through <= offset) return '';
+  const scale = Math.max(1,peak,-low);
+  const bars = gaps.map((v,i) => {
+    const height = Math.abs(v)/scale*46;
+    return `<i class="${v<0?'negative':'positive'}" style="top:${v>=0 ? 50-height : 50}%;height:${height}%" data-gap-month="${offset+i}"></i>`;
+  });
+  const title = say('Разница с исходной партией', 'Difference from original');
+  return `<div class="retry-diff">
+    <div class="between"><b>${title}</b>${peak>.5 ? `<small>${say('Пик','Peak')} M${bestMonth} ${signed(peak)}</small>` : ''}</div>
+    <div class="gap-bars" aria-hidden="true">${bars.join('')}</div>
+    <input type="range" min="${offset}" max="${through}" value="${through}" step="1" data-gap-probe aria-label="${title}">
+    <output data-gap-readout>${replayReadout(s,origin,through)}</output>
+  </div>`;
+}
+
+// All series share the same scale and time axis. Stop the
 // comparison line at the sale month instead of inventing later earnings.
-export function equityPanel(s, offset = 0, final = false) {
+export function equityPanel(s, offset = 0, final = false, origin = null) {
   const { player, idle, high, passive, delta, peak, drawdown } = equityPath(s,offset);
-  const max = Math.max(1, high, ...idle);
-  const min = Math.min(...player,...idle, max * .92);
+  const path = replayPath(s,origin,offset);
+  const original = path?.original || [];
+  const max = Math.max(1, high, ...idle, ...original);
+  const min = Math.min(...player,...idle,...original, max * .92);
   const floor = Math.max(0, min - (max-min)*.12);
   const x = i => 5 + i * 230 / Math.max(1,player.length-1);
   const y = v => 55 - 49*(v-floor)/(max-floor);
@@ -350,14 +375,27 @@ export function equityPanel(s, offset = 0, final = false) {
     <${tag} class="equity-path" ${final ? '' : 'type="button" data-drill="value"'}>
       <span class="path-figure"><svg viewBox="0 0 240 60" aria-hidden="true" preserveAspectRatio="none">
       <path d="M5 6H235M5 31H235M5 55H235" stroke="#394e67" stroke-dasharray="2 4"/>
-      ${line(player,'own-path')}${line(idle,'idle-path')}</svg>
+      ${line(player,'own-path')}${path ? line(original,'original-path') : ''}${line(idle,'idle-path')}</svg>
       <span><small>M${offset}</small><small>${usd(player[0])} →</small><small>M${s.month}</small></span></span>
       <span class="path-key">
-        <span class="own-path">${say('Моя компания','My company')} <b>${usd(player.at(-1))}</b></span>
+        <span class="own-path">${path ? say('Переигровка','Replay') : say('Моя компания','My company')} <b>${usd(player.at(-1))}</b></span>
+        ${path ? `<span class="original-path">${say('Исходная партия','Original run')}${origin.cash < 0 && origin.month<=s.month ? say(' · продажа М',' · exit M')+origin.month : ''} <b>${usd(original.at(-1))}</b></span>` : ''}
         <span class="idle-path">${caption} <b>${usd(idle.at(-1))}</b></span>
-        <span class="path-gap">${say('Вклад решений','Value added')} ${signed(delta)}${final ? '' : ' ↗'}</span>
+        <span class="path-gap">${path ? say('К оригиналу','Vs original')+' M'+path.through : say('Вклад решений','Value added')} ${signed(path ? path.gaps.at(-1) : delta)}${final ? '' : ' ↗'}</span>
       </span>
-    </${tag}>`;
+    </${tag}>${path && final ? replayBars(s,origin,path) : ''}`;
+}
+
+export function marketPosition(r, start = r) {
+  const {market:m,d} = r;
+  const both = d.input === d.output;
+  const rates = both ? d.input+'%' : d.input+'% / '+d.output+'%';
+  const base = start !== r ? pct(start.market.index,0)+' → ' : '';
+  const position = say(`Рыночная цена ${base}${pct(m.index,0)} от старта. Ваши цены${both ? '' : ' (вход / выход)'} ${rates}.`,
+    `Market price ${base}${pct(m.index,0)} of launch. Your rates${both ? '' : ' (in / out)'} ${rates}.`);
+  return position + (m.version > r.generation ? say(
+    ` На рынке модель V${m.version+1}, у вас V${r.generation+1}.`,
+    ` The market offers V${m.version+1}. You run V${r.generation+1}.`) : '');
 }
 
 // This is an accounting bridge, not a claim that one price caused the
@@ -369,7 +407,6 @@ export function marketStory(s, month, offset = 0, full = false) {
   const start = s.history[Math.max(1,offset,month-6)-1];
   const m = r.market, d = r.d;
   const fall = start.equityValue > 0 && r.equityValue < start.equityValue*.85;
-  const lag = m.version > r.generation;
   const shock = prior && (prior.market.gen !== m.gen || prior.market.version !== m.version);
   const pricing = Math.max(d.input,d.output) > 125*m.index;
   const widening = pricing && prior && Math.max(prior.d.input,prior.d.output) <= 125*prior.market.index;
@@ -383,12 +420,7 @@ export function marketStory(s, month, offset = 0, full = false) {
     if (driver === 'earnings' && full)
       result.push(say('Средний EBIT в оценке','Blended EBIT')+' '+usd(start.margin)+' → '+usd(r.margin)+'.');
   }
-  const both = d.input === d.output;
-  const rates = both ? d.input+'%' : d.input+'% / '+d.output+'%';
-  const base = start !== r ? pct(start.market.index,0)+' → ' : '';
-  result.push(say(`Рыночная цена ${base}${pct(m.index,0)} от старта. Ваши цены${both ? '' : ' (вход / выход)'} ${rates}.`,
-    `Market price ${base}${pct(m.index,0)} of launch. Your rates${both ? '' : ' (in / out)'} ${rates}.`));
-  if (lag) result.push(say(`На рынке модель V${m.version+1}, у вас V${r.generation+1}.`,`The market offers V${m.version+1}. You run V${r.generation+1}.`));
+  result.push(marketPosition(r,start));
   if (full && start !== r) {
     result.push(say('Выполнено задач, млн','Tasks served, M')+' '+num(start.filled,1)+' → '+num(r.filled,1)+
       ' · '+t('revenue')+' '+usd(start.revenue)+' → '+usd(r.revenue)+'.');

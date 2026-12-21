@@ -20,7 +20,7 @@ test('M31. Profit favours buying, equity favours leasing. The forecast never loo
   const s = opening(), log = exportRun(s);
   assert.equal(s.month,30);
   const a = agendaFor(s);
-  assert.deepEqual([a.primary,a.secondary],['output','buy']);
+  assert.deepEqual([a.primary,a.secondary],['buy','rent']);
   assert.deepEqual([a.conflict.earnings.key,a.conflict.worth.key],['buy','rent']);
   assert.equal(a.conflict.through,36);
   const { rows } = pairedBudget(s, {}, lesson31.pair);
@@ -41,7 +41,7 @@ test('M31. Profit favours buying, equity favours leasing. The forecast never loo
     }
   }
   assert.equal(exportRun(s),log);
-  assert.deepEqual(readRun(log.replace('9.1.0','8.0.0')),s);
+  assert.deepEqual(readRun(log.replace('9.2.0','8.0.0')),s);
 });
 
 test('Both languages distinguish interim and final equity, with a direct route to the trade-off', () => {

@@ -26,6 +26,10 @@ The solid line tracks your equity. The dashed line holds the starting plan on th
 
 In the final report, pick Replay from month to revisit the biggest missed opportunity. The estimate changes one choice and preserves subsequent moves. The interactive replay preloads only the first revised month. You can apply the reviewed plan each turn or make your own decisions. Restore original finish returns to the original result. Assisted runs are unranked.
 
+Compare the three equity paths during the replay. At the finish, move the slider under the gap chart to find when the replay overtook the original run. Check whether the lead lasted through M36.
+
+In the online game, open 🏆 to compare the global board, the weekly challenge or a single market code. Players can opt in to posting their score under a nickname after a regular game. The online version counts starts, fifth turns and finishes separately without a name, market code or score. Use the standalone file for offline play.
+
 Collect final JSON decision logs. Use Compare with a matching code and version. The app replays the submitted decisions. Find the first divergence in equity, profit and utilisation. The short result string supports record keeping and detects typos. Retain the logs for verification.
 
 Discuss three limitations. External markets match but rivals respond to the player. A replay keeps subsequent player decisions fixed. The windows average away short spikes.
