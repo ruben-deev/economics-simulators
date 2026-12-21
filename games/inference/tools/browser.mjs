@@ -167,7 +167,7 @@ const lines = [];
       lines.push(await p.locator('#result-line').inputValue());
       assert.match(lines[lines.length - 1], /\|36\|#/);
 
-      assert.match(await p.locator('#result-url').inputValue(), /raw.githack.com.*code=2026-w52/);
+      assert.match(await p.locator('#result-url').inputValue(), /raw\.githack\.com\/ruben-deev\/economics-simulators\/[0-9a-f]{12,40}\/games\/inference\/index\.html\?lang=(en|ru)&code=2026-w52$/);
       await p.click('[data-tab=archive]');
       await p.selectOption('[data-history]', '1');
       await pane('effect');
