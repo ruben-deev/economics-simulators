@@ -1,7 +1,7 @@
 {
   "name": "Новоград: бизнес-симуляторы",
   "short_name": "Новоград",
-  "description": "Четыре браузерные игры про управление бизнесом: доставка еды, онлайн-кинотеатр, билетный сервис и экосистема. Free browser business simulators, RU/EN.",
+  "description": "Пять бизнес-игр о доставке, кино, билетах, экосистеме и инфраструктуре ИИ. Free browser business simulators, RU/EN.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

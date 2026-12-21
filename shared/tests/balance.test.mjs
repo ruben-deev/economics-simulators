@@ -1,6 +1,6 @@
 // Страж баланса.
 //
-// Модель у всех четырёх игр детерминированная, поэтому якорная стратегия на
+// Модель у всех пяти игр детерминированная, поэтому якорная стратегия на
 // фиксированных кодах партии даёт один и тот же итог. Здесь записан коридор
 // вокруг измеренных медиан: правка модели, которая двигает опору больше чем
 // на четверть, роняет этот тест.
@@ -13,6 +13,7 @@
 //   node games/cinema/tools/anchors.mjs
 //   node games/tickets/tools/anchors.mjs
 //   node games/ecosystem/tools/anchors.mjs
+//   node games/inference/tools/anchors.mjs
 //
 // Смысл теста в том, чтобы такая перезапись была ОСОЗНАННОЙ. Тихо уехавший
 // баланс — самая дорогая поломка в наборе: тесты зелёные, партия сломана, а
@@ -25,6 +26,7 @@ import { measure as measureFood } from '../../games/foodtech/tools/anchors.mjs';
 import { measure as measureCinema } from '../../games/cinema/tools/anchors.mjs';
 import { measure as measureTickets } from '../../games/tickets/tools/anchors.mjs';
 import { measure as measureEco } from '../../games/ecosystem/tools/anchors.mjs';
+import { measure as measureInference } from '../../games/inference/tools/anchors.mjs';
 import { SEEDS } from '../tools/measure.js';
 
 // КИНОРЕКА меряется на утроенной выборке. У её лицензионной опоры разброс
@@ -43,6 +45,8 @@ const BANKRUPT_SLACK = 2;
 
 // Измерено на SEEDS (24 кода), уровень «обычный», формат: [медиана, банкротств]
 const BASE = {
+  // INFERENCE 9.0, USD. Типовые задачи, 24 рынка, лидерство 11 / 11 / 2. См. games/inference/BALANCE.md.
+  INFERENCE: { cloud: [53.642e6, 0], fleet: [51.269e6, 0], pro: [47.285e6, 0] },
   // Переснято после второй волны аудита 2026-08: сглаживание окна роста
   // (windowGrowthStable) слегка опустило все оценки, продажа за долги
   // убрала часть нулей (банкротством считается только настоящий ноль).
@@ -108,6 +112,7 @@ const BASE = {
 };
 
 const MEASURE = {
+  INFERENCE: () => measureInference(),
   НОВОЕДА: () => measureFood('normal', SEEDS),
   КИНОРЕКА: () => measureCinema('normal', SEEDS_CINEMA),
   БИЛЕТВИЛЬ: () => measureTickets('normal', SEEDS),

@@ -1,6 +1,6 @@
 # Лицензия · License
 
-**«Новоград: бизнес-симуляторы»** (НОВОЕДА, КИНОРЕКА, БИЛЕТВИЛЬ, НОВОГРАД): код,
+**«Новоград: бизнес-симуляторы»** (НОВОЕДА, КИНОРЕКА, БИЛЕТВИЛЬ, НОВОГРАД, INFERENCE): код,
 экономические модели, тексты и документация.
 
 © Ruben Deev — https://www.linkedin.com/in/ruben-deev
@@ -30,7 +30,7 @@ https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode.ru
 
 ---
 
-**Educational economics simulators** (NOVOEDA, KINOREKA, TICKETGRAD): code, economic
+**Educational economics simulators** (NOVOEDA, KINOREKA, TICKETGRAD, NOVOGRAD, INFERENCE): code, economic
 models, copy and documentation.
 
 © Ruben Deev — https://www.linkedin.com/in/ruben-deev

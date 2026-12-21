@@ -14,8 +14,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, statSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
-const ROOT = new URL('../../', import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 
 function walk(dir, out = []) {
   for (const name of readdirSync(dir)) {
@@ -33,7 +34,7 @@ test('все исходники разбираются без синтаксич
   const broken = [];
   for (const f of files) {
     try {
-      execFileSync(process.execPath, ['--check', f], { stdio: 'pipe' });
+      execFileSync(process.execPath, ['--check', f], { stdio: ['ignore', 'ignore', 'pipe'] });
     } catch (e) {
       broken.push(`${f.replace(ROOT, '')}: ${String(e.stderr).split('\n').find((l) => l.includes('Error')) ?? 'ошибка разбора'}`);
     }

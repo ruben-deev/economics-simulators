@@ -22,6 +22,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const SITE = 'https://ruben-deev.github.io/economics-simulators/';
 
 const GAMES = [
+  { dir: 'inference', slug: 'inference', ru: 'INFERENCE — экономика ИИ', en: 'INFERENCE — AI infrastructure' },
   { dir: 'foodtech', slug: 'novoeda', ru: 'НОВОЕДА — доставка еды', en: 'NOVOEDA — food delivery' },
   { dir: 'cinema', slug: 'kinoreka', ru: 'КИНОРЕКА — онлайн-кинотеатр', en: 'KINOREKA — streaming' },
   { dir: 'tickets', slug: 'biletville', ru: 'БИЛЕТВИЛЬ — билетный сервис', en: 'TICKETGRAD — ticketing' },
@@ -116,7 +117,19 @@ function readmeText(g, distName) {
   ${distName}
       — сама игра одним файлом: двойной щелчок, интернет не нужен.
         The game as a single file: double-click it, no internet needed.
-  docs/teacher-guide.html (RU) · docs/en/teacher-guide.html (EN)
+${g.dir === 'inference' ? `  INFERENCE-M13.html
+      — покупка за свои деньги или в кредит.
+        Compare a smaller order and a loan.
+  INFERENCE-M28.html
+      — сколько стоит запас мощности в облаке.
+        Investigate the price of spare cloud capacity.
+  INFERENCE-M29.html
+      — практика на восемь ходов, без записи в зачёт.
+        Eight-turn practice session, outside the competition.
+  INFERENCE-M31.html
+      — шесть ходов для сравнения покупки и аренды.
+        Six turns to compare buying vs leasing.
+` : ''}  docs/teacher-guide.html (RU) · docs/en/teacher-guide.html (EN)
       — заметки к занятию: где модель ведёт себя неожиданно.
         Class notes: where the model behaves unexpectedly.
   docs/economics.html (RU) · docs/en/economics.html (EN)
@@ -129,13 +142,16 @@ function readmeText(g, distName) {
 Первые пять минут занятия / The first five minutes:
   1. Придумайте код партии (например, "урок-7б") и продиктуйте группе.
      Invent a game code (say, "class-7b") and dictate it to the group.
-  2. Каждый вводит код на экране приветствия — у всех один город.
+${g.dir === 'inference' ? `  2. Откройте «Партия», введите общий код и начните партию.
+     Open Game and start a run with the shared code.
+  3. Соберите JSON ходов. Счёт проверяется повтором на вкладке «Сравнить».
+     Collect JSON decision logs. Use Compare to replay each score.` : `  2. Каждый вводит код на экране приветствия — у всех один город.
      Everyone enters it on the welcome screen — same city for all.
   3. В конце соберите строки результата: контрольная сумма не даст
      подделать счёт. Кнопка «Скопировать» — на финальном экране.
      Collect the result strings at the end: the checksum makes score
      doctoring harder than honest play. The Copy button is on the
-     final screen.
+     final screen.` }
 
 Онлайн-версия и язык в ссылке / Online version and language links:
   ${SITE}games/${g.dir}/?lang=ru
@@ -162,6 +178,14 @@ for (const g of GAMES) {
     { name: 'docs/economics.html', data: standaloneDoc(join(docs, 'economics.html')) },
     { name: 'docs/en/economics.html', data: standaloneDoc(join(docs, 'en', 'economics.html')) },
   ];
+  if (g.dir === 'inference') {
+    const { teachingPage, lessons } = await import('../../games/inference/tools/lesson.mjs');
+    const page = readFileSync(join(distDir, distName), 'utf8');
+    for (const lesson of lessons) {
+      const name = 'INFERENCE-M' + (lesson.moves.length + 1) + '.html';
+      entries.push({ name, data: Buffer.from(teachingPage(page, lesson), 'utf8') });
+    }
+  }
   const zip = makeZip(entries);
   const out = join(ROOT, 'downloads', `${g.slug}-teacher-pack.zip`);
   writeFileSync(out, zip);

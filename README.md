@@ -4,16 +4,16 @@
 
 **▶ [Открыть витрину со списком игр](https://ruben-deev.github.io/economics-simulators/)**
 
-Четыре браузерные игры про управление бизнесом. Каждая — один ход в единицу времени, десяток
+Пять браузерных игр про управление бизнесом. Каждая — один ход в единицу времени, десяток
 рычагов и понятная причина, по которой можно разориться. Сделаны в первую очередь как
 **учебные тренажёры**: важнее не выиграть, а увидеть, почему решения ведут именно к таким
 последствиям. Поэтому в интерфейсе есть разбор каждого хода по факторам, таблица
 юнит-экономики, отчёт P&L и объяснение формул.
 
 Интерфейс двуязычный — кнопка **RU / EN** в шапке. Выбор запоминается между сессиями
-и общий для всех четырёх игр.
+и общий для всех пяти игр.
 
-**Деньги.** Модели считают в рублях — и все числа баланса в документации рублёвые.
+**Деньги.** INFERENCE ведёт расчёты и рекорды в долларах США на обоих языках. Остальные игры считают в рублях.
 Английская версия показывает доллары по зафиксированному курсу **100 ₽ = $1**: курс
 намеренно круглый, чтобы пересчёт делался в уме. Меняется только показ — счёт, который
 уходит в мировую таблицу, остаётся рублёвым, поэтому в одной таблице одна шкала независимо
@@ -25,6 +25,7 @@
 | [🎬 **КИНОРЕКА**](https://ruben-deev.github.io/economics-simulators/games/cinema/) | онлайн-кинотеатр | месяц | 36 месяцев | война за рынок с живым конкурентом |
 | [🎟️ **БИЛЕТВИЛЬ**](https://ruben-deev.github.io/economics-simulators/games/tickets/) | билетный сервис | месяц | 36 месяцев | двусторонний рынок и конфликт каналов |
 | [🏙️ **НОВОГРАД**](https://ruben-deev.github.io/economics-simulators/games/ecosystem/) | экосистема сервисов | месяц | 36 месяцев | фокус против экспансии на общей базе клиентов |
+| [◈ **INFERENCE**](https://ruben-deev.github.io/economics-simulators/games/inference/) | AI API | месяц | 36 месяцев | дефицит днём, простой ночью |
 
 Игры устроены одинаково, но намеренно моделируют **разные** типы экономики:
 в доставке выручка с клиента растёт вместе с его активностью, в подписке она
@@ -46,7 +47,8 @@
 [доставка](https://ruben-deev.github.io/economics-simulators/games/foodtech/dist/novoeda-delivery-simulator-v1.31.0.html) ·
 [кинотеатр](https://ruben-deev.github.io/economics-simulators/games/cinema/dist/kinoreka-streaming-simulator-v1.47.0.html) ·
 [билетный сервис](https://ruben-deev.github.io/economics-simulators/games/tickets/dist/biletville-ticketing-simulator-v1.40.0.html) ·
-[экосистема](https://ruben-deev.github.io/economics-simulators/games/ecosystem/dist/novograd-ecosystem-simulator-v1.36.0.html).
+[экосистема](https://ruben-deev.github.io/economics-simulators/games/ecosystem/dist/novograd-ecosystem-simulator-v1.36.0.html) ·
+[INFERENCE](https://ruben-deev.github.io/economics-simulators/games/inference/dist/inference-ai-simulator-v9.0.0.html).
 Это самодостаточные HTML: открываются двойным кликом и работают без сети.
 
 **Преподавателю** удобнее готовый пакет одним архивом — игра, заметки к занятию
@@ -54,7 +56,8 @@
 [доставка](https://ruben-deev.github.io/economics-simulators/downloads/novoeda-teacher-pack.zip) ·
 [кинотеатр](https://ruben-deev.github.io/economics-simulators/downloads/kinoreka-teacher-pack.zip) ·
 [билеты](https://ruben-deev.github.io/economics-simulators/downloads/biletville-teacher-pack.zip) ·
-[экосистема](https://ruben-deev.github.io/economics-simulators/downloads/novograd-teacher-pack.zip).
+[экосистема](https://ruben-deev.github.io/economics-simulators/downloads/novograd-teacher-pack.zip) ·
+[INFERENCE](https://ruben-deev.github.io/economics-simulators/downloads/inference-teacher-pack.zip).
 Пакеты пересобираются командой `npm run build` (шаг `shared/tools/teacher-pack.js`).
 
 **Мировая таблица результатов.** На финальном экране каждой игры есть локальная
@@ -68,7 +71,7 @@
 
 ```
 npm start          # http://localhost:8080 — витрина со списком игр
-npm test           # тесты моделей и переводов всех четырёх игр
+npm test           # тесты моделей и переводов всех пяти игр
 npm run build      # пересобрать одиночные файлы игр в games/*/dist/
 ```
 
@@ -104,6 +107,17 @@ JavaScript**. Встроенный браузер того же Телеграм
 функция превращает игру в пустую страницу на чужой машине, без единой подсказки.
 
 ---
+
+# ◈ INFERENCE — AI Infrastructure Economics Simulator
+
+Самостоятельная стратегия на 36 месяцев. Распределите нагрузку между своими GPU,
+арендой и облаком. Выберите тариф за токены или за результат. В отчёте виден
+эффект каждого изменения при том же спросе. Сравнить партии по одному коду
+можно через JSON ходов. Сохранение и счёт отдельные, связь с НОВОГРАДОМ отсутствует.
+
+На каждом ходу можно управлять парком GPU из дневного и ночного залов. «Аналитика» показывает сценарии спроса, себестоимость, факторы прибыли, P&L, движение денег и расчёт стоимости компании. В «Истории» выберите месяц, чтобы проверить эффект решения. Рекорды ведутся отдельно для версии 9.0. Пример для первой партии — код `NIGHT`. Итоги и траекторию можно выгрузить в CSV, журнал ходов в JSON.
+
+[Экономика и источники](docs/inference/economics.md) · [Для занятия](docs/inference/teacher-guide.md) · [Баланс и аудит](games/inference/BALANCE.md)
 
 # 🛵 НОВОЕДА — доставка еды
 
@@ -413,7 +427,7 @@ docs/<игра>/                    разбор формул и заметки 
 Все числа вынесены в `games/<игра>/src/model/config.js`: стартовый капитал, эластичности,
 отток, стоимость контента, пороги открытия алгоритмов. Менять их можно, не трогая логику.
 
-После правки полезно прогнать `npm test` — свыше 440 проверок для четырёх игр и общих модулей. Тесты проверяют
+После правки полезно прогнать `npm test` — свыше 440 проверок для пяти игр и общих модулей. Тесты проверяют
 не конкретные числа, а качественные свойства модели (монотонность реакций, внутренние
 оптимумы, сходимость P&L, отсутствие NaN, полноту перевода), поэтому переживают
 перебалансировку.

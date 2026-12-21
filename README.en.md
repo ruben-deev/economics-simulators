@@ -4,17 +4,16 @@
 
 **▶ [Open the games index](https://ruben-deev.github.io/economics-simulators/)**
 
-Four browser games about running a business. Each is one turn per period, a dozen levers and
+Five browser games about running a business. Each is one turn per period, a dozen levers and
 a clear reason you can go bust. They exist first of all as **teaching tools**: the point is
 not to win but to see why decisions lead to exactly these consequences. That is why the
 interface carries a per-turn breakdown by factor, a unit economics table, a P&L report and
 an explanation of the formulas.
 
 The interface is bilingual — the **RU / EN** button in the header. The choice is remembered
-between sessions and shared by all four games.
+between sessions and shared by all five games.
 
-**Money.** The models are denominated in roubles, and every balance figure in the docs is a
-rouble figure. The English interface shows dollars at a fixed rate of **₽100 = $1** — a round
+**Money.** INFERENCE uses USD for the model, interface and records in both languages. The four earlier games use roubles. The English interface shows dollars at a fixed rate of **₽100 = $1** — a round
 rate on purpose, so the conversion can be done in your head. Only the display changes: the
 score written into the world leaderboard stays in roubles, so one table holds one scale
 regardless of the language a game was played in.
@@ -25,6 +24,7 @@ regardless of the language a game was played in.
 | [🎬 **KINOREKA**](https://ruben-deev.github.io/economics-simulators/games/cinema/) | streaming service | month | 36 months | a market war against a living rival |
 | [🎟️ **TICKETGRAD**](https://ruben-deev.github.io/economics-simulators/games/tickets/) | ticketing marketplace | month | 36 months | a two-sided market and channel conflict |
 | [🏙️ **NOVOGRAD**](https://ruben-deev.github.io/economics-simulators/games/ecosystem/) | service ecosystem | month | 36 months | focus against expansion over a shared customer base |
+| [◈ **INFERENCE**](https://ruben-deev.github.io/economics-simulators/games/inference/?lang=en) | AI API | month | 36 months | peak queues and overnight idle time |
 
 The games are built the same way but deliberately model **different** kinds of economics:
 in delivery, revenue per customer grows with their activity; in subscription it is fixed
@@ -45,7 +45,8 @@ To hand games out offline, download the single-file build:
 [delivery](https://ruben-deev.github.io/economics-simulators/games/foodtech/dist/novoeda-delivery-simulator-v1.31.0.html) ·
 [streaming](https://ruben-deev.github.io/economics-simulators/games/cinema/dist/kinoreka-streaming-simulator-v1.47.0.html) ·
 [ticketing](https://ruben-deev.github.io/economics-simulators/games/tickets/dist/biletville-ticketing-simulator-v1.40.0.html) ·
-[ecosystem](https://ruben-deev.github.io/economics-simulators/games/ecosystem/dist/novograd-ecosystem-simulator-v1.36.0.html).
+[ecosystem](https://ruben-deev.github.io/economics-simulators/games/ecosystem/dist/novograd-ecosystem-simulator-v1.36.0.html) ·
+[INFERENCE](https://ruben-deev.github.io/economics-simulators/games/inference/dist/inference-ai-simulator-v9.0.0.html).
 These are self-contained HTML files: double-click and they run with no network.
 
 **For teachers** there is a ready pack in one archive — the game, the guide in both
@@ -53,7 +54,8 @@ languages, the formula write-up and a results-collection template:
 [delivery](https://ruben-deev.github.io/economics-simulators/downloads/novoeda-teacher-pack.zip) ·
 [streaming](https://ruben-deev.github.io/economics-simulators/downloads/kinoreka-teacher-pack.zip) ·
 [ticketing](https://ruben-deev.github.io/economics-simulators/downloads/biletville-teacher-pack.zip) ·
-[ecosystem](https://ruben-deev.github.io/economics-simulators/downloads/novograd-teacher-pack.zip).
+[ecosystem](https://ruben-deev.github.io/economics-simulators/downloads/novograd-teacher-pack.zip) ·
+[INFERENCE](https://ruben-deev.github.io/economics-simulators/downloads/inference-teacher-pack.zip).
 Packs are rebuilt by `npm run build` (the `shared/tools/teacher-pack.js` step).
 
 **World leaderboard.** Each game's final screen keeps a local per-device record
@@ -67,7 +69,7 @@ Locally:
 
 ```
 npm start          # http://localhost:8080 — the games index
-npm test           # model and translation tests for all four games
+npm test           # model and translation tests for all five games
 npm run build      # rebuild the single-file builds in games/*/dist/
 ```
 
@@ -104,6 +106,16 @@ and checked against the built files: one such function turns the game into a bla
 page on someone else's machine, with no hint as to why.
 
 ---
+
+# ◈ INFERENCE — AI Infrastructure Economics Simulator
+
+A standalone 36-month strategy. Combine owned GPUs, leases and on-demand capacity.
+Charge by token or successful task. Inspect a same-market replay of each change.
+Compare runs with a shared seed and a JSON decision log. Independent save and score.
+
+Manage the GPU fleet from the day and night rooms on every turn. Analytics shows demand scenarios, unit economics, profit drivers, P&L, cash flow and valuation. Select a month in History to inspect your decisions. Version 9.0 has its own leaderboard. Try the market code `NIGHT`. Export monthly results as CSV or moves as JSON.
+
+[Economics and sources](docs/inference/en/economics.md) · [Class notes](docs/inference/en/teacher-guide.md) · [Balance audit (RU)](games/inference/BALANCE.md)
 
 # 🛵 NOVOEDA — food delivery
 
@@ -417,7 +429,7 @@ Every number lives in `games/<game>/src/model/config.js`: starting capital, elas
 churn, content costs, algorithm unlock thresholds. You can change them without touching the
 logic.
 
-After editing it is worth running `npm test` — over 440 checks across the four games and the shared modules. The tests
+After editing it is worth running `npm test` — over 440 checks across the five games and the shared modules. The tests
 verify qualitative properties (monotonic responses, interior optima, P&L consistency, no
 NaNs, translation completeness) rather than specific numbers, so they survive rebalancing.
 

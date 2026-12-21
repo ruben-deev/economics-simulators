@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 
 const GAMES = [
+  ['INFERENCE', '../../games/inference/src/strings.js'],
   ['НОВОЕДА', '../../games/foodtech/src/strings.js'],
   ['КИНОРЕКА', '../../games/cinema/src/strings.js'],
   ['БИЛЕТВИЛЬ', '../../games/tickets/src/strings.js'],
