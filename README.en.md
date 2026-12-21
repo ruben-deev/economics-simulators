@@ -24,7 +24,7 @@ regardless of the language a game was played in.
 | [🎬 **KINOREKA**](https://ruben-deev.github.io/economics-simulators/games/cinema/) | streaming service | month | 36 months | a market war against a living rival |
 | [🎟️ **TICKETGRAD**](https://ruben-deev.github.io/economics-simulators/games/tickets/) | ticketing marketplace | month | 36 months | a two-sided market and channel conflict |
 | [🏙️ **NOVOGRAD**](https://ruben-deev.github.io/economics-simulators/games/ecosystem/) | service ecosystem | month | 36 months | focus against expansion over a shared customer base |
-| [◈ **INFERENCE**](https://raw.githack.com/ruben-deev/economics-simulators/2178963c363e/games/inference/index.html) | AI API | month | 36 months | peak queues and overnight idle time |
+| [◈ **INFERENCE**](https://raw.githack.com/ruben-deev/economics-simulators/cdff7dce229b/games/inference/index.html) | AI API | month | 36 months | peak queues and overnight idle time |
 
 The games are built the same way but deliberately model **different** kinds of economics:
 in delivery, revenue per customer grows with their activity; in subscription it is fixed

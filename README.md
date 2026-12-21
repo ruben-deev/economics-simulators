@@ -25,7 +25,7 @@
 | [🎬 **КИНОРЕКА**](https://ruben-deev.github.io/economics-simulators/games/cinema/) | онлайн-кинотеатр | месяц | 36 месяцев | война за рынок с живым конкурентом |
 | [🎟️ **БИЛЕТВИЛЬ**](https://ruben-deev.github.io/economics-simulators/games/tickets/) | билетный сервис | месяц | 36 месяцев | двусторонний рынок и конфликт каналов |
 | [🏙️ **НОВОГРАД**](https://ruben-deev.github.io/economics-simulators/games/ecosystem/) | экосистема сервисов | месяц | 36 месяцев | фокус против экспансии на общей базе клиентов |
-| [◈ **INFERENCE**](https://raw.githack.com/ruben-deev/economics-simulators/2178963c363e/games/inference/index.html) | AI API | месяц | 36 месяцев | дефицит днём, простой ночью |
+| [◈ **INFERENCE**](https://raw.githack.com/ruben-deev/economics-simulators/cdff7dce229b/games/inference/index.html) | AI API | месяц | 36 месяцев | дефицит днём, простой ночью |
 
 Игры устроены одинаково, но намеренно моделируют **разные** типы экономики:
 в доставке выручка с клиента растёт вместе с его активностью, в подписке она

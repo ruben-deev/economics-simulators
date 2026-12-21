@@ -72,7 +72,7 @@ const gameLine = () =>
   resultString({ tag: TAG, version: VERSION, seed: game.seed, score: score(game), turns: game.month });
 // Pin the tested 3.0 market and rules. Cached branch assets may belong to a prior version.
 const previewBase =
-  'https://raw.githack.com/ruben-deev/economics-simulators/2178963c363e/games/inference/index.html';
+  'https://raw.githack.com/ruben-deev/economics-simulators/cdff7dce229b/games/inference/index.html';
 const isSite = () => location.hostname === 'ruben-deev.github.io';
 const gameUrl = () =>
   (isSite() || location.hostname === 'raw.githack.com' ? location.origin + location.pathname : previewBase) +
