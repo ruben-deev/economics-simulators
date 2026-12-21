@@ -79,6 +79,7 @@ const lines = [];
     assert.ok((await p.locator('.moneyline').count()) > 14);
     await pane('flow');
     await pane('cash');
+    await pane('value');
     await p.locator('.value-bridge summary').click();
     assert.equal(await p.locator('.value-bridge details[open]').count(), 1);
     await pane('unit');

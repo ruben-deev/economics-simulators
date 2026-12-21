@@ -1971,6 +1971,10 @@ button.scenario:disabled {cursor:default}
 #game .trend {cursor:crosshair}
 #game .panel select[data-metric] {font:inherit;background:#13243d;color:#dcf4ff;border:1px solid #476484;border-radius:8px;max-width:100%;padding:7px 10px}
 .chart-probe .journal-row {min-height:44px;background:#1a2c44;align-items:center;margin-bottom:12px}
+.equity-button {cursor:pointer;background:none;font:inherit;color:#b9dafc;border:0;text-align:right;padding:0}
+.equity-button:hover {color:var(--mint)}
+.equity-button b {color:#f3f7ff;font-size:18px;white-space:nowrap}
+@media(max-width:600px){.equity-button b {font-size:16px}}
 
 </style>
   <script id="js-flag">
@@ -5926,7 +5930,7 @@ function ledgerTable(r, unit) {
     <p class="fine">${say('¹ Доля выручки. Вклад покрывает аренду, команду и прочие постоянные расходы.', '¹ Share of net revenue. Contribution pays for leases, staff and other fixed expenses.')}</p>`;
 }
 
-function moneyFlow(r, prev) {
+function moneyFlow(r) {
   const flows = [
     ['startCash', r.cash - r.fcf - r.loan],
     ['profit', r.profit],
@@ -5951,7 +5955,7 @@ function moneyFlow(r, prev) {
     message(say('Клиенты должны', 'Receivables'), dollarsExact(r.ar)) +
     message(t('debt'), dollarsExact(r.debt)) +
     message('ROIC', pct(r.roic, 1)) +
-    explainValue(r, prev)
+    `<button class="impact-strip" data-pane="value">${t('equityValue')} <strong>${dollarsExact(r.equityValue)} ↗</strong></button>`
   );
 }
 
@@ -6064,6 +6068,7 @@ const deskKeys = () => ({
   flow: say('Спрос', 'Demand'),
   pnl: 'P&L',
   cash: say('Деньги', 'Cash'),
+  value: say('Стоимость', 'Value'),
   history: say('История', 'History'),
 });
 // The player can set any available policy directly from this comparison.
@@ -6159,8 +6164,13 @@ function deskView(s, prior, pred, key, view) {
     body = scenarioTable(start, r, view.optionKey || (fact && changes[0]?.key) || key || 'night', fact);
   else if (pane === 'history') body = timeline(s, view.metric);
   else if (pane === 'pnl') body = ledgerTable(r, 'total');
-  else if (pane === 'cash') body = moneyFlow(r, s.history[month - 2]);
-  else if (pane === 'flow') body = volumeTable(start, r, !fact);
+  else if (pane === 'cash') body = moneyFlow(r);
+  else if (pane === 'value') {
+    body =
+      (changes.length
+        ? message(say('К прежнему плану', 'Vs unchanged plan'), colored(r.equityValue - old.equityValue))
+        : '') + explainValue(r, s.history[month - 2]);
+  } else if (pane === 'flow') body = volumeTable(start, r, !fact);
   else {
     const comparisons = { plan: say('Если ничего не менять', 'Unchanged plan') };
     if (start.month) comparisons.prev = say('Прошлый месяц', 'Previous month');
@@ -6203,7 +6213,7 @@ function deskView(s, prior, pred, key, view) {
       : `<span>${say('Прибыль', 'Profit')} · ${dollarsExact(r.profit)}</span><strong>${say('Сравнить варианты', 'Compare plans')} ↗</strong>`;
   const history = fact
     ? `<div class="history-nav"><button data-month="${month - 1}" ${month <= 1 ? 'disabled' : ''}>‹</button>
-    <select aria-label="${say('Месяц отчёта', 'Report month')}" data-history>${s.history.map((x) => `<option value="${x.month}" ${x.month === month ? 'selected' : ''}>M${x.month} · ${say('Прибыль', 'Profit')} ${dollarsExact(x.profit)}</option>`).join('')}</select>
+    <select aria-label="${say('Месяц отчёта', 'Report month')}" data-history>${s.history.map((x) => `<option value="${x.month}" ${x.month === month ? 'selected' : ''}>M${x.month} · ${pane === 'value' ? say('Стоимость', 'Value') : say('Прибыль', 'Profit')} ${dollarsExact(pane === 'value' ? x.equityValue : x.profit)}</option>`).join('')}</select>
     <button data-month="${month + 1}" ${month >= s.month ? 'disabled' : ''}>›</button></div>`
     : '';
   return `<aside class="ledger"><div class="desk-heading"><b>${say('Аналитика', 'Analytics')}</b>
@@ -6211,7 +6221,7 @@ function deskView(s, prior, pred, key, view) {
     ${history}<div class="desk-nav">${Object.entries(deskKeys())
       .map(([k, v]) => `<button data-pane="${k}" aria-pressed="${pane === k}">${v}</button>`)
       .join('')}</div>
-    ${!['effect', 'scenarios', 'history'].includes(pane) ? `<button class="impact-strip" data-pane="${changes.length || base !== old ? 'effect' : 'scenarios'}">${compareLabel}</button>` : ''}
+    ${!['effect', 'scenarios', 'history', 'value'].includes(pane) ? `<button class="impact-strip" data-pane="${changes.length || base !== old ? 'effect' : 'scenarios'}">${compareLabel}</button>` : ''}
     ${body}
     ${s.done ? '' : `<button class="quiet" data-action="full">${say('Все отчёты и графики', 'All reports and charts')} · M${month} →</button>`}</aside>`;
 }
@@ -6998,7 +7008,7 @@ function brief(s, prior, r, key, stored, view = {}) {
     <div class="left-column">${leversRail(s, r, key)}</div>
     <div class="decision-column">
     <div class="balance between"><span>${say('Деньги', 'Cash')} <b>${whole(s.cash)}</b></span>
-    <span>${say('Стоимость компании', 'Company value')} <b>${whole(first ? START : s.history[s.month - 1].equityValue)}</b></span></div>
+    <button data-drill="value" class="equity-button">${say('Стоимость компании', 'Company value')} ↗ <b>${whole(first ? START : s.history[s.month - 1].equityValue)}</b></button></div>
     ${first ? '' : receipt(s, prior)}
     <section class="choice" data-current="${key}">
       <div class="between">${titleLine}
@@ -7121,7 +7131,7 @@ const gameLine = () =>
   resultString({ tag: TAG, version: VERSION, seed: game.seed, score: score(game), turns: game.month });
 // Pin the tested 3.0 market and rules. Cached branch assets may belong to a prior version.
 const previewBase =
-  'https://raw.githack.com/ruben-deev/economics-simulators/codex/inference/games/inference/dist/inference-ai-simulator-v3.0.0.html';
+  'https://raw.githack.com/ruben-deev/economics-simulators/2178963c363e/games/inference/index.html';
 const isSite = () => location.hostname === 'ruben-deev.github.io';
 const gameUrl = () =>
   (isSite() || location.hostname === 'raw.githack.com' ? location.origin + location.pathname : previewBase) +
@@ -7709,7 +7719,10 @@ async function onClick(e) {
       ...view,
       fact: true,
       month: Number(x.journal),
-      pane: view.metric === 'equityValue' || view.metric === 'cash' || !view.metric ? 'cash' : 'effect',
+      pane:
+        { equityValue: 'value', cash: 'cash', tasks: 'flow', loss: 'flow', cmHour: 'unit', cloudCost: 'pnl' }[
+          view.metric || 'equityValue'
+        ] || 'effect',
       comparison: 'prev',
       sheet: 'right',
     };
@@ -7749,7 +7762,8 @@ async function onClick(e) {
       view.optionKey = null;
       view.pane = x.drill;
       view.sheet = 'right';
-      view.fact = false;
+      view.month = null;
+      view.fact = x.drill === 'value' && !!game.month;
       view.comparison = null;
     }
     if (x.period) {
@@ -7840,6 +7854,7 @@ async function onClick(e) {
     tab = x.tab;
     if (tab === 'result') view.month = null;
     render();
+    if (tab === 'compare') jumpTo('reports');
     return;
   }
   if (x.group) {
@@ -7896,6 +7911,7 @@ async function onClick(e) {
             pnl: 'pnl',
             effect: 'bridge',
             cash: 'pnl',
+            value: 'pnl',
             flow: 'load',
             history: game.month ? 'compare' : 'load',
           }[view.pane] || 'load';

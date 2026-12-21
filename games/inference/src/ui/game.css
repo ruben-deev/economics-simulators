@@ -589,3 +589,7 @@ button.scenario:disabled {cursor:default}
 #game .trend {cursor:crosshair}
 #game .panel select[data-metric] {font:inherit;background:#13243d;color:#dcf4ff;border:1px solid #476484;border-radius:8px;max-width:100%;padding:7px 10px}
 .chart-probe .journal-row {min-height:44px;background:#1a2c44;align-items:center;margin-bottom:12px}
+.equity-button {cursor:pointer;background:none;font:inherit;color:#b9dafc;border:0;text-align:right;padding:0}
+.equity-button:hover {color:var(--mint)}
+.equity-button b {color:#f3f7ff;font-size:18px;white-space:nowrap}
+@media(max-width:600px){.equity-button b {font-size:16px}}

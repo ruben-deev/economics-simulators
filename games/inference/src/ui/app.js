@@ -72,7 +72,7 @@ const gameLine = () =>
   resultString({ tag: TAG, version: VERSION, seed: game.seed, score: score(game), turns: game.month });
 // Pin the tested 3.0 market and rules. Cached branch assets may belong to a prior version.
 const previewBase =
-  'https://raw.githack.com/ruben-deev/economics-simulators/codex/inference/games/inference/dist/inference-ai-simulator-v3.0.0.html';
+  'https://raw.githack.com/ruben-deev/economics-simulators/2178963c363e/games/inference/index.html';
 const isSite = () => location.hostname === 'ruben-deev.github.io';
 const gameUrl = () =>
   (isSite() || location.hostname === 'raw.githack.com' ? location.origin + location.pathname : previewBase) +
@@ -660,7 +660,10 @@ async function onClick(e) {
       ...view,
       fact: true,
       month: Number(x.journal),
-      pane: view.metric === 'equityValue' || view.metric === 'cash' || !view.metric ? 'cash' : 'effect',
+      pane:
+        { equityValue: 'value', cash: 'cash', tasks: 'flow', loss: 'flow', cmHour: 'unit', cloudCost: 'pnl' }[
+          view.metric || 'equityValue'
+        ] || 'effect',
       comparison: 'prev',
       sheet: 'right',
     };
@@ -700,7 +703,8 @@ async function onClick(e) {
       view.optionKey = null;
       view.pane = x.drill;
       view.sheet = 'right';
-      view.fact = false;
+      view.month = null;
+      view.fact = x.drill === 'value' && !!game.month;
       view.comparison = null;
     }
     if (x.period) {
@@ -791,6 +795,7 @@ async function onClick(e) {
     tab = x.tab;
     if (tab === 'result') view.month = null;
     render();
+    if (tab === 'compare') jumpTo('reports');
     return;
   }
   if (x.group) {
@@ -847,6 +852,7 @@ async function onClick(e) {
             pnl: 'pnl',
             effect: 'bridge',
             cash: 'pnl',
+            value: 'pnl',
             flow: 'load',
             history: game.month ? 'compare' : 'load',
           }[view.pane] || 'load';

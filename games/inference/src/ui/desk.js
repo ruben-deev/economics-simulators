@@ -105,7 +105,7 @@ function ledgerTable(r, unit) {
     <p class="fine">${say('¹ Доля выручки. Вклад покрывает аренду, команду и прочие постоянные расходы.', '¹ Share of net revenue. Contribution pays for leases, staff and other fixed expenses.')}</p>`;
 }
 
-function moneyFlow(r, prev) {
+function moneyFlow(r) {
   const flows = [
     ['startCash', r.cash - r.fcf - r.loan],
     ['profit', r.profit],
@@ -130,7 +130,7 @@ function moneyFlow(r, prev) {
     message(say('Клиенты должны', 'Receivables'), dollarsExact(r.ar)) +
     message(t('debt'), dollarsExact(r.debt)) +
     message('ROIC', pct(r.roic, 1)) +
-    explainValue(r, prev)
+    `<button class="impact-strip" data-pane="value">${t('equityValue')} <strong>${dollarsExact(r.equityValue)} ↗</strong></button>`
   );
 }
 
@@ -243,6 +243,7 @@ const deskKeys = () => ({
   flow: say('Спрос', 'Demand'),
   pnl: 'P&L',
   cash: say('Деньги', 'Cash'),
+  value: say('Стоимость', 'Value'),
   history: say('История', 'History'),
 });
 // The player can set any available policy directly from this comparison.
@@ -338,8 +339,13 @@ export function deskView(s, prior, pred, key, view) {
     body = scenarioTable(start, r, view.optionKey || (fact && changes[0]?.key) || key || 'night', fact);
   else if (pane === 'history') body = timeline(s, view.metric);
   else if (pane === 'pnl') body = ledgerTable(r, 'total');
-  else if (pane === 'cash') body = moneyFlow(r, s.history[month - 2]);
-  else if (pane === 'flow') body = volumeTable(start, r, !fact);
+  else if (pane === 'cash') body = moneyFlow(r);
+  else if (pane === 'value') {
+    body =
+      (changes.length
+        ? message(say('К прежнему плану', 'Vs unchanged plan'), colored(r.equityValue - old.equityValue))
+        : '') + explainValue(r, s.history[month - 2]);
+  } else if (pane === 'flow') body = volumeTable(start, r, !fact);
   else {
     const comparisons = { plan: say('Если ничего не менять', 'Unchanged plan') };
     if (start.month) comparisons.prev = say('Прошлый месяц', 'Previous month');
@@ -382,7 +388,7 @@ export function deskView(s, prior, pred, key, view) {
       : `<span>${say('Прибыль', 'Profit')} · ${dollarsExact(r.profit)}</span><strong>${say('Сравнить варианты', 'Compare plans')} ↗</strong>`;
   const history = fact
     ? `<div class="history-nav"><button data-month="${month - 1}" ${month <= 1 ? 'disabled' : ''}>‹</button>
-    <select aria-label="${say('Месяц отчёта', 'Report month')}" data-history>${s.history.map((x) => `<option value="${x.month}" ${x.month === month ? 'selected' : ''}>M${x.month} · ${say('Прибыль', 'Profit')} ${dollarsExact(x.profit)}</option>`).join('')}</select>
+    <select aria-label="${say('Месяц отчёта', 'Report month')}" data-history>${s.history.map((x) => `<option value="${x.month}" ${x.month === month ? 'selected' : ''}>M${x.month} · ${pane === 'value' ? say('Стоимость', 'Value') : say('Прибыль', 'Profit')} ${dollarsExact(pane === 'value' ? x.equityValue : x.profit)}</option>`).join('')}</select>
     <button data-month="${month + 1}" ${month >= s.month ? 'disabled' : ''}>›</button></div>`
     : '';
   return `<aside class="ledger"><div class="desk-heading"><b>${say('Аналитика', 'Analytics')}</b>
@@ -390,7 +396,7 @@ export function deskView(s, prior, pred, key, view) {
     ${history}<div class="desk-nav">${Object.entries(deskKeys())
       .map(([k, v]) => `<button data-pane="${k}" aria-pressed="${pane === k}">${v}</button>`)
       .join('')}</div>
-    ${!['effect', 'scenarios', 'history'].includes(pane) ? `<button class="impact-strip" data-pane="${changes.length || base !== old ? 'effect' : 'scenarios'}">${compareLabel}</button>` : ''}
+    ${!['effect', 'scenarios', 'history', 'value'].includes(pane) ? `<button class="impact-strip" data-pane="${changes.length || base !== old ? 'effect' : 'scenarios'}">${compareLabel}</button>` : ''}
     ${body}
     ${s.done ? '' : `<button class="quiet" data-action="full">${say('Все отчёты и графики', 'All reports and charts')} · M${month} →</button>`}</aside>`;
 }

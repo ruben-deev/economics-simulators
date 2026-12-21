@@ -96,7 +96,7 @@ test('План, принятые решения и архив объяснимы
     assert.match(after, /aria-valuetext="110%" data-dial="input"/);
     assert.doesNotMatch(after, /data-undo="input"/);
     assert.match(after, /data-pick="deal" disabled/);
-    for (const pane of ['unit', 'scenarios', 'flow', 'pnl', 'cash', 'effect', 'history']) {
+    for (const pane of ['unit', 'scenarios', 'flow', 'pnl', 'cash', 'effect', 'history', 'value']) {
       for (const month of [0, 1, 2]) {
         const view = { pane, month, fact: !!month };
         const desk = deskView(two, one, next, 'input', view);

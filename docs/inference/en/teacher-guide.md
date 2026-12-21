@@ -28,4 +28,4 @@ Discuss three limitations. External markets match but rivals respond to the play
 
 On `замер-76` buy 32 GPUs and set 30% off at night. Adding a fixed XL contract raises first-month profit from $9,457 to $14,407 and reduces cash from $5,160 to −$13,667. Test a $200,000 credit draw.
 
-History marks decisions with dashed lines and events with diamonds. Pick a month, open Cash and trace the change in equity through earnings, growth, pending orders and cash. In Drivers switch between unchanged policies and the previous month. Explain why the two comparisons can have opposite signs. Use `INFERENCE·3` for scoring.
+History marks decisions with dashed lines and events with diamonds. Pick a month, open Value and trace the change in equity through earnings, growth, pending orders and cash. In Drivers switch between unchanged policies and the previous month. Explain why the two comparisons can have opposite signs. Use `INFERENCE·3` for scoring.

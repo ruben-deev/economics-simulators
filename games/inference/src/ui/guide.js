@@ -491,7 +491,7 @@ export function brief(s, prior, r, key, stored, view = {}) {
     <div class="left-column">${leversRail(s, r, key)}</div>
     <div class="decision-column">
     <div class="balance between"><span>${say('Деньги', 'Cash')} <b>${whole(s.cash)}</b></span>
-    <span>${say('Стоимость компании', 'Company value')} <b>${whole(first ? START : s.history[s.month - 1].equityValue)}</b></span></div>
+    <button data-drill="value" class="equity-button">${say('Стоимость компании', 'Company value')} ↗ <b>${whole(first ? START : s.history[s.month - 1].equityValue)}</b></button></div>
     ${first ? '' : receipt(s, prior)}
     <section class="choice" data-current="${key}">
       <div class="between">${titleLine}
