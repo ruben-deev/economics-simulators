@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 // Внутренние рабочие планы (docs/*.md в корне) не публикуются
-const DOC_DIRS = ['foodtech', 'cinema', 'tickets', 'ecosystem'];
+const DOC_DIRS = ['foodtech', 'cinema', 'tickets', 'ecosystem', 'inference'];
 
 // Символы псевдографики: по ним схема отличается от формулы словами.
 const DIAGRAM = /[\u2500-\u257F\u25B2\u25BA\u25BC\u25C4]/;

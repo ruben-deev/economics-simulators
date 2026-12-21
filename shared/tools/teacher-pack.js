@@ -22,6 +22,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const SITE = 'https://ruben-deev.github.io/economics-simulators/';
 
 const GAMES = [
+  { dir: 'inference', slug: 'inference', ru: 'INFERENCE — экономика ИИ', en: 'INFERENCE — AI infrastructure' },
   { dir: 'foodtech', slug: 'novoeda', ru: 'НОВОЕДА — доставка еды', en: 'NOVOEDA — food delivery' },
   { dir: 'cinema', slug: 'kinoreka', ru: 'КИНОРЕКА — онлайн-кинотеатр', en: 'KINOREKA — streaming' },
   { dir: 'tickets', slug: 'biletville', ru: 'БИЛЕТВИЛЬ — билетный сервис', en: 'TICKETGRAD — ticketing' },
@@ -129,13 +130,16 @@ function readmeText(g, distName) {
 Первые пять минут занятия / The first five minutes:
   1. Придумайте код партии (например, "урок-7б") и продиктуйте группе.
      Invent a game code (say, "class-7b") and dictate it to the group.
-  2. Каждый вводит код на экране приветствия — у всех один город.
+${g.dir === 'inference' ? `  2. Выберите «Код партии», введите общий код и начните партию.
+     Pick Game code and start a run with the shared code.
+  3. Соберите JSON ходов. Счёт проверяется повтором на вкладке «Сравнить».
+     Collect JSON decision logs. Use Compare to replay each score.` : `  2. Каждый вводит код на экране приветствия — у всех один город.
      Everyone enters it on the welcome screen — same city for all.
   3. В конце соберите строки результата: контрольная сумма не даст
      подделать счёт. Кнопка «Скопировать» — на финальном экране.
      Collect the result strings at the end: the checksum makes score
      doctoring harder than honest play. The Copy button is on the
-     final screen.
+     final screen.` }
 
 Онлайн-версия и язык в ссылке / Online version and language links:
   ${SITE}games/${g.dir}/?lang=ru

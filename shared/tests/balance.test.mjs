@@ -25,6 +25,7 @@ import { measure as measureFood } from '../../games/foodtech/tools/anchors.mjs';
 import { measure as measureCinema } from '../../games/cinema/tools/anchors.mjs';
 import { measure as measureTickets } from '../../games/tickets/tools/anchors.mjs';
 import { measure as measureEco } from '../../games/ecosystem/tools/anchors.mjs';
+import { measure as measureInference } from '../../games/inference/tools/anchors.mjs';
 import { SEEDS } from '../tools/measure.js';
 
 // КИНОРЕКА меряется на утроенной выборке. У её лицензионной опоры разброс
@@ -43,6 +44,8 @@ const BANKRUPT_SLACK = 2;
 
 // Измерено на SEEDS (24 кода), уровень «обычный», формат: [медиана, банкротств]
 const BASE = {
+  // INFERENCE 1.0, USD. По 24 рынка, победы 12 / 9 / 3.
+  INFERENCE: { cloud: [54.746e6, 0], fleet: [55.296e6, 0], pro: [42.662e6, 0] },
   // Переснято после второй волны аудита 2026-08: сглаживание окна роста
   // (windowGrowthStable) слегка опустило все оценки, продажа за долги
   // убрала часть нулей (банкротством считается только настоящий ноль).
@@ -108,6 +111,7 @@ const BASE = {
 };
 
 const MEASURE = {
+  INFERENCE: () => measureInference(),
   НОВОЕДА: () => measureFood('normal', SEEDS),
   КИНОРЕКА: () => measureCinema('normal', SEEDS_CINEMA),
   БИЛЕТВИЛЬ: () => measureTickets('normal', SEEDS),

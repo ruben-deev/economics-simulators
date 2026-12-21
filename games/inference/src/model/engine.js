@@ -1,0 +1,352 @@
+import { windowAvg, windowGrowthStable, distressedSale } from '../../../../shared/valuation.js';
+import { financeMiscRate } from '../../../../shared/finance.js';
+import { infraCost, platformUpkeep } from '../../../../shared/upkeep.js';
+import { SEGMENTS, HOURS, START, POLICY, PROJECTS, decisionsFor, ratio, cap, totalOf } from './config.js';
+import { marketAt, marketRows, contractOffer, react } from './market.js';
+import { dispatch } from './work.js';
+
+export function createInitialState(seed = 'inference') {
+  return {
+    seed,
+    month: 0,
+    cash: START - 32 * 31000,
+    debt: 0,
+    receivable: [0, 0],
+    policy: { ...POLICY },
+    fleet: [{ units: 32, speed: 1, cost: 31000, gen: 0, start: 1 }],
+    leases: [{ units: 32, speed: 1, rate: 1.98, end: 6 }],
+    projects: [],
+    deal: null,
+    reputation: SEGMENTS.map(() => 1),
+    base: SEGMENTS.map((s) => s.market * 0.21),
+    prices: SEGMENTS.map(() => 1),
+    rivals: [0.94, 1.14].map((price) => ({
+      capacity: 62000,
+      cash: 650000,
+      profit: 0,
+      invest: 0,
+      price,
+      efficiency: 1,
+      util: 0,
+      reputation: 1,
+    })),
+    history: [],
+    done: false,
+  };
+}
+
+export function projectAvailable(state, name, market) {
+  return name === 'upgrade'
+    ? market.version > totalOf(state.projects, (x) => Number(x.name === name))
+    : !state.projects.some((x) => x.name === name);
+}
+
+function machines(state, d, m) {
+  const t = m.month;
+  const fleet = state.fleet.slice();
+  if (d.buy) fleet.push({ units: d.buy, speed: m.speed, gen: m.gen, cost: m.unit, start: t + 2 });
+  const leases = state.leases.filter((x) => x.end >= t);
+  if (d.rent) leases.push({ units: d.rent, speed: m.speed, rate: m.rent, end: t + 11 });
+  const active = fleet.filter((x) => x.start <= t);
+  const own = totalOf(active, (x) => x.units),
+    rented = totalOf(leases, (x) => x.units);
+  const ownEq = totalOf(active, (x) => x.units * x.speed);
+  const capacity = (ownEq + totalOf(leases, (x) => x.units * x.speed)) * HOURS;
+  const rentCost = totalOf(leases, (x) => x.rate * x.units * 4 * HOURS);
+  const dep = totalOf(active, (x) => (t - x.start < 36 ? (x.units * x.cost) / 36 : 0));
+  const book = totalOf(fleet, (x) => x.units * x.cost * cap(1 - (t - x.start + 1) / 36, 0, 1));
+  const salvage = totalOf(
+    fleet,
+    (x) =>
+      x.units *
+      Math.min(x.cost, (m.unit * x.speed) / m.speed) *
+      cap(0.84 - (t - x.start + 1) * 0.021, 0.06, 0.86),
+  );
+  const overhang = totalOf(
+    leases,
+    (x) => Math.max(0, x.rate - (m.rent * x.speed) / m.speed) * 720 * x.units * (x.end - t),
+  );
+  return { fleet, leases, own, rented, ownEq, capacity, rentCost, dep, book, salvage, overhang };
+}
+
+function produce(state, d, m, plant, deal, tech, generation) {
+  const { rows, offers } = marketRows(state, m, d, tech, generation, deal);
+  const windows = [0, 1, 2, 3].map((w) => {
+    const group = rows.filter((x) => x.w === w);
+    const a = dispatch(group, plant.capacity, d.burst * HOURS * m.speed, d.service);
+    const fraction = ratio(a.base, a.capacity);
+    a.baseHours = (plant.own + plant.rented) * HOURS * fraction;
+    a.ownHours = plant.own * HOURS * fraction;
+    a.cloudHours = a.burst / m.speed;
+    a.paidHours = (a.provisioned - a.capacity) / m.speed;
+    a.loss = 0;
+    for (const x of group) {
+      x.filled = x.tasks * ratio(x.used, x.want);
+      x.delay = x.u.latency + a.wait + (tech.batch ? 90 : 0);
+      x.breach = x.batch ? 0 : cap((x.delay / SEGMENTS[x.i].sla - 0.78) * 0.42, 0, 0.85);
+      x.successes = x.filled * x.u.success;
+      x.credits =
+        x.filled * x.bill * x.breach * (x.reserved ? 0.78 : 0.18) +
+        (x.reserved ? (x.tasks - x.filled) * x.bill * 0.5 : 0);
+      x.revenue = x.filled * x.bill - x.credits;
+      x.loss = (x.tasks - x.filled) * x.bill;
+      a.loss += x.loss;
+      x.hours = (a.baseHours + a.cloudHours) * ratio(x.used, a.used);
+      x.variable =
+        ratio(x.used, a.used) * (a.paidHours * m.spot + a.ownHours * 0.78 * m.power) +
+        infraCost(x.filled * x.u.requests, 63) +
+        Math.max(x.revenue, 0) * financeMiscRate({ miscRateBase: 0.048, miscRateCut: 0.016 });
+    }
+    return a;
+  });
+  const segments = SEGMENTS.map((s, i) => {
+    const part = rows.filter((x) => x.i === i);
+    const sum = (fn) => totalOf(part, fn);
+    const tasks = sum((x) => x.tasks),
+      filled = sum((x) => x.filled),
+      requests = sum((x) => x.filled * x.u.requests);
+    const success = sum((x) => x.successes),
+      hours = sum((x) => x.hours);
+    const revenue = sum((x) => x.revenue),
+      variable = sum((x) => x.variable);
+    const bad = ratio(
+      sum((x) => x.breach * x.filled),
+      filled,
+    );
+    const quality = ratio(success, tasks) * (1 - bad * 0.64);
+    const rep = cap(state.reputation[i] * 0.69 + (0.31 * quality) / 0.92, 0.18, 1.12);
+    const conversion = ratio(filled, tasks);
+    const next = offers[i].demand * conversion * (1 - 0.34 * bad);
+    return {
+      id: s.id,
+      tasks,
+      filled,
+      requests,
+      success,
+      hours,
+      revenue,
+      variable,
+      cm: revenue - variable,
+      rep,
+      next,
+      bad,
+      attempts: ratio(requests, filled),
+      ttft: ratio(
+        sum((x) => x.filled * x.delay),
+        filled,
+      ),
+      loss: sum((x) => x.loss),
+      price: offers[i].price,
+      build: offers[i].build,
+      credits: sum((x) => x.credits),
+      input: sum((x) => x.filled * x.u.input),
+      output: sum((x) => x.filled * x.u.output),
+      retries: requests - filled,
+      fallback: sum((x) => x.filled * x.u.fallback),
+      prefill: sum((x) => x.filled * x.u.prefill * x.factor),
+      decode: sum((x) => x.filled * x.u.decode * x.factor),
+      organic: offers[i].base,
+      moved: offers[i].moved,
+      added: offers[i].added,
+    };
+  });
+  const sum = (k) => totalOf(segments, (x) => x[k]);
+  const all = {};
+  for (const k of [
+    'tasks',
+    'filled',
+    'requests',
+    'success',
+    'revenue',
+    'variable',
+    'cm',
+    'loss',
+    'input',
+    'output',
+    'hours',
+    'credits',
+    'organic',
+    'moved',
+    'added',
+    'prefill',
+    'decode',
+    'retries',
+    'fallback',
+  ])
+    all[k] = sum(k);
+  const utilization = ratio(
+    totalOf(windows, (x) => x.base),
+    plant.capacity * 4,
+  );
+  const cloud = totalOf(windows, (x) => x.paidHours);
+  const kWh = plant.own * 720 * 0.34 + totalOf(windows, (x) => x.ownHours) * 0.78;
+  return {
+    ...all,
+    utilization,
+    cloud,
+    kWh,
+    windows,
+    segments,
+    contractRevenue: totalOf(rows, (x) => (x.reserved ? x.revenue : 0)),
+    cannibalized: totalOf(rows, (x) => {
+      if (x.w !== 0 || x.reserved) return 0;
+      const o = offers[x.i];
+      const rebate = x.u.bill * (x.batch ? 1 - d.batchDeal / 100 : 1) - x.bill;
+      return rebate * x.filled * ratio(o.base + o.moved, x.tasks);
+    }),
+    nightRebate: totalOf(rows, (x) =>
+      x.w === 0 && !x.reserved ? x.filled * (x.u.bill * (x.batch ? 1 - d.batchDeal / 100 : 1) - x.bill) : 0,
+    ),
+    nightSold: totalOf(rows, (x) => (x.w === 0 && !x.reserved ? x.filled : 0)),
+    dayRejected: totalOf(rows, (x) => (x.w !== 0 && !x.reserved ? x.tasks - x.filled : 0)),
+    daySold: totalOf(rows, (x) => (x.w !== 0 && !x.reserved ? x.filled : 0)),
+    rivals: react(state.rivals, offers, m),
+  };
+}
+
+// Value existing operations on a six-month earnings window. Depreciation is
+// the maintenance-capex proxy. An idle fleet only earns resale, never both.
+export function valuation(history, r) {
+  const margin = windowAvg(history, 6, (x) => x.ebit);
+  const growth = cap(
+    windowGrowthStable(history, 3, (x) => x.revenue, 0),
+    -0.35,
+    0.35,
+  );
+  const multiple = (1 + growth * 0.88) / 0.16;
+  const operating = Math.max(0, margin) * 0.79 * 12 * multiple;
+  const ev = Math.max(r.salvage, operating) - r.overhang;
+  const net = r.cash + r.ar - r.debt;
+  const equityValue = r.cash < 0 ? distressedSale(Math.max(0, ev), 0) + net : Math.max(0, ev + net);
+  return { ev, equityValue: Math.max(0, equityValue), multiple, operating };
+}
+
+export function step(state, input = {}, forecast = false) {
+  if (state.done) throw new RangeError('Closed run');
+  const d = decisionsFor(state, input);
+  const month = state.month + 1;
+  const m = marketAt(state.seed, month, forecast);
+  const p = machines(state, d, m);
+  const projects = state.projects.slice();
+  const project = Object.keys(PROJECTS)[d.project - 1];
+  let research = 0;
+  if (project && projectAvailable(state, project, m)) {
+    const [cost, time] = PROJECTS[project];
+    projects.push({ name: project, start: month + time });
+    research = cost;
+  } else d.project = 0;
+  const ready = projects.filter((x) => x.start <= month);
+  const tech = Object.fromEntries(ready.map((x) => [x.name, true]));
+  const generation = ready.filter((x) => x.name === 'upgrade').length;
+  const upkeep = totalOf(ready, (x) =>
+    platformUpkeep(PROJECTS[x.name][0], PROJECTS[x.name][2] / PROJECTS[x.name][0]),
+  );
+  let deal = state.deal && state.deal.end >= month ? state.deal : null;
+  if (deal) d.deal = 0;
+  if (d.deal) deal = contractOffer(m, d.deal);
+  const business = produce(state, d, m, p, deal, tech, generation);
+  const { revenue, cm, segments, variable, contractRevenue } = business;
+  const standby = d.burst * m.spot * m.speed * 720 * 0.047;
+  const fixed =
+    69000 +
+    standby +
+    [0, 11000, 0, 23500][d.portfolio] +
+    (p.own + p.rented) * 136 +
+    p.own * 720 * 0.34 * m.power;
+  const commercial = [0, 26000, 39000][d.sales];
+  const support = [0, 11500, 28500][d.service];
+  const ebitda = cm - fixed - commercial - support - upkeep - research - p.rentCost;
+  const ebit = ebitda - p.dep;
+  const loan = cap(d.loan, -state.debt, 2400000 - state.debt);
+  const debt = state.debt + loan;
+  const interest = debt * 0.01;
+  const tax = Math.max(0, ebit - interest) * 0.21;
+  const profit = ebit - interest - tax;
+  // Enterprise pays in two months, agents in one, retail immediately.
+  const delayed = Math.max(0, segments[1].revenue);
+  const receivable = [state.receivable[1] + Math.max(0, segments[3].revenue), delayed];
+  const ar = receivable[0] + receivable[1];
+  const deltaAR = ar - state.receivable[0] - state.receivable[1];
+  const cfo = profit + p.dep - deltaAR;
+  const capex = d.buy * m.unit;
+  const fcf = cfo - capex;
+  const cash = state.cash + fcf + loan;
+  const roic = ratio(12 * (ebit - Math.max(0, ebit) * 0.21), p.book + ar);
+  const report = {
+    standby,
+    month,
+    d,
+    market: m,
+    ...business,
+    fixed,
+    commercial,
+    support,
+    upkeep,
+    research,
+    ebitda,
+    ebit,
+    tax,
+    loan,
+    debt,
+    interest,
+    profit,
+    cfo,
+    capex,
+    fcf,
+    cash,
+    roic,
+    ar,
+    deltaAR,
+    owned: p.own,
+    rented: p.rented,
+    capacity: p.capacity,
+    rentCost: p.rentCost,
+    dep: p.dep,
+    book: p.book,
+    salvage: p.salvage,
+    overhang: p.overhang,
+    generation,
+    deal,
+    contractRevenue,
+    costPerMillion: ratio(
+      variable + p.rentCost + p.dep + p.own * 720 * 0.34 * m.power,
+      business.input + business.output,
+    ),
+    costPerSuccess: ratio(revenue - ebit, business.success * 1e6),
+    revenueHour: ratio(revenue, business.hours),
+    cmHour: ratio(cm, business.hours),
+  };
+  const history = state.history.concat(report);
+  Object.assign(report, valuation(history, report));
+  const policy = Object.fromEntries(Object.keys(POLICY).map((k) => [k, d[k]]));
+  return {
+    report,
+    state: {
+      seed: state.seed,
+      month,
+      cash,
+      debt,
+      receivable,
+      policy,
+      fleet: p.fleet,
+      leases: p.leases,
+      projects,
+      deal,
+      rivals: business.rivals,
+      base: segments.map((x) => x.next),
+      prices: segments.map((x) => x.price),
+      reputation: segments.map((x) => x.rep),
+      history,
+      done: cash < 0 || month >= 36,
+    },
+  };
+}
+
+export function finalScore(state) {
+  const r = state.history[state.month - 1];
+  return {
+    equityValue: r ? r.equityValue : START,
+    bankrupt: state.cash < 0 && !r.equityValue,
+    sold: state.cash < 0 && r.equityValue > 0,
+  };
+}

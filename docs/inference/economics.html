@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="author" content="Ruben Deev" />
+  <title>INFERENCE · экономика API</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ctext y='.9em' font-size='56'%3E📚%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="../../shared/styles.css" />
+  <style>
+    .doc { max-width: 860px; margin: 0 auto; padding: 28px 20px 80px; line-height: 1.65; }
+    .doc-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+      padding-bottom: 14px; border-bottom: 1px solid var(--line); margin-bottom: 8px; font-size: 14px; }
+    .doc-top a { color: var(--accent-2); text-decoration: none; }
+    .doc h1 { font-size: 26px; line-height: 1.25; margin: 18px 0 6px; }
+    .doc h2 { font-size: 20px; margin: 34px 0 10px; padding-top: 14px; border-top: 1px solid var(--line); }
+    .doc h3 { font-size: 16px; margin: 24px 0 8px; }
+    .doc h4 { font-size: 14px; margin: 18px 0 6px; }
+    .doc p { margin: 10px 0; color: var(--text); }
+    .doc li { margin: 5px 0; }
+    .doc blockquote { margin: 14px 0; padding: 10px 16px; border-left: 3px solid var(--accent);
+      background: var(--panel); border-radius: 0 8px 8px 0; color: var(--muted); }
+    .doc-pre { background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+      padding: 14px 16px; overflow-x: auto; font-size: 13px; line-height: 1.5; margin: 14px 0; }
+    /* Формула словами переносится с висячим отступом: продолжение строки
+       видно, что оно продолжение, а не следующая строка формулы. */
+    .doc-pre .pl { display: block; white-space: pre-wrap;
+      padding-left: 2.2em; text-indent: -2.2em; overflow-wrap: break-word; }
+    .doc-pre.is-diagram { white-space: pre; }
+    .doc code { background: var(--panel); border: 1px solid var(--line); border-radius: 5px;
+      padding: 1px 5px; font-size: 0.92em; }
+    .doc-pre code { background: none; border: none; padding: 0; }
+    .doc-tablewrap { overflow-x: auto; margin: 14px 0; }
+    .doc table.data { width: 100%; }
+    .doc-toc { margin: 18px 0 6px; padding: 10px 18px 14px; background: var(--panel);
+      border: 1px solid var(--line); border-radius: 10px; font-size: 14px; }
+    .doc-toc > summary { list-style: none; cursor: pointer; padding: 4px 0;
+      font-weight: 700; color: var(--muted); text-transform: uppercase;
+      font-size: 11px; letter-spacing: 0.08em; }
+    .doc-toc > summary::-webkit-details-marker { display: none; }
+    .doc-toc > summary::after { content: " ▾"; }
+    .doc-toc[open] > summary::after { content: " ▴"; }
+    .doc-toc a { display: block; padding: 3px 0; color: var(--accent-2); text-decoration: none;
+      border-left: 2px solid transparent; padding-left: 8px; margin-left: -8px; }
+    .doc-toc a.on { border-left-color: var(--accent); color: var(--text); }
+    @media (min-width: 700px) { .doc-toc[open] { columns: 2; column-gap: 26px; }
+      .doc-toc > summary { column-span: all; } }
+    .doc h2, .doc h3 { scroll-margin-top: 14px; }
+    /* Широкий экран: оглавление уходит на поле слева и остаётся на виду.
+       Порог 1340 — раньше рейка налезала бы на текст. */
+    @media (min-width: 1340px) {
+      .doc-toc[open] { columns: 1; }
+      .doc-toc { position: fixed; top: 18px; left: calc(50% - 656px); width: 210px;
+        max-height: calc(100vh - 36px); overflow-y: auto; margin: 0; z-index: 5; }
+      .doc-toc > summary { cursor: default; }
+      .doc-toc > summary::after, .doc-toc[open] > summary::after { content: ""; }
+    }
+    .doc-up { position: fixed; right: 16px; bottom: 16px; z-index: 6;
+      width: 42px; height: 42px; border-radius: 50%; cursor: pointer;
+      background: var(--panel); color: var(--accent-2); font-size: 18px;
+      border: 1px solid var(--line); box-shadow: 0 4px 14px rgba(0,0,0,0.35); }
+    .doc-up:hover { color: var(--text); border-color: var(--accent); }
+    @media (max-width: 640px) {
+      .doc { padding: 20px 14px 80px; }
+      .doc-pre { font-size: 12px; padding: 12px 13px; }
+    }
+    .doc hr { border: none; border-top: 1px solid var(--line); margin: 26px 0; }
+  </style>
+</head>
+<body>
+  <div class="doc">
+    <div class="doc-top">
+      <a href="../../index.html">⬅ К играм</a>
+      <a href="en/economics.html">English version</a>
+    </div>
+    
+  <details class="doc-toc" id="doc-toc">
+    <summary>Содержание · 7</summary>
+    <a href="#s-1">Что известно о рынке</a>
+    <a href="#s-2">Игровые допущения</a>
+    <a href="#s-3">От задания до счёта</a>
+    <a href="#s-4">Физика и очереди</a>
+    <a href="#s-5">Ночная скидка и новая работа</a>
+    <a href="#s-6">Рынок, продукт и обязательства</a>
+    <a href="#s-7">Капитал и счёт</a>
+  </details>
+    <h1>INFERENCE · экономика API</h1>
+<p>У тебя 36 месяцев, 32 собственных GPU и ещё 32 в аренде до конца шестого месяца. Начальный капитал $2,10 млн, из него $992 тыс. уже вложены в оборудование. Оставшиеся $1,108 млн доступны сейчас. Итоговый счёт равен стоимости собственного капитала в долларах США. Один код задаёт те же внешние условия на обоих языках.</p>
+<h2 id="s-1">Что известно о рынке</h2>
+<p>Срез открытых материалов от 21 декабря 2026 года. Публичные цены меняются в зависимости от региона, договора, модели и длины контекста. Ни один тариф не подгружается во время партии.</p>
+<div class="doc-tablewrap"><table class="data">
+<thead><tr><th>Наблюдение</th><th>Как это использовано</th></tr></thead>
+<tbody><tr><td><a href="https://www.nvidia.com/en-us/data-center/h100/" target="_blank" rel="noopener">NVIDIA H100 SXM</a> имеет 80 ГБ памяти, пропускную способность 3,35 ТБ/с и TDP до 700 Вт. В <a href="https://www.nvidia.com/en-us/data-center/dgx-b200/" target="_blank" rel="noopener">DGX B200</a> на восемь GPU приходится 1440 ГБ.</td><td>Длинный контекст занимает память. Экономия энергии зависит от нагрузки. TDP платы не описывает всю стойку.</td></tr><tr><td><a href="https://mlcommons.org/benchmarks/inference-datacenter/" target="_blank" rel="noopener">MLCommons Datacenter</a> разделяет тесты по нагрузке. В <a href="https://developer.nvidia.com/blog/nvidia-blackwell-platform-sets-new-llm-inference-records-in-mlperf-inference-v4-1/" target="_blank" rel="noopener">разборе MLPerf 4.1 от NVIDIA</a> выигрыш Blackwell на Llama 2 70B доходил до 4 раз на GPU.</td><td>В игре не переносим рекорд между моделями. Множители трёх условных поколений равны 1, 1,76 и 2,95.</td></tr><tr><td><a href="https://docs.vllm.ai/en/latest/features/automatic_prefix_caching/" target="_blank" rel="noopener">vLLM об использовании префиксов</a> и <a href="https://docs.vllm.ai/en/latest/configuration/optimization/" target="_blank" rel="noopener">планировщике</a></td><td>Кеш экономит обработку входа. Более плотные пакеты повышают пропускную способность, но меняют задержку.</td></tr><tr><td><a href="https://nebius.com/prices" target="_blank" rel="noopener">Nebius</a> указывает $4,50 за час HGX H100 по требованию. У <a href="https://www.coreweave.com/pricing" target="_blank" rel="noopener">CoreWeave</a> есть цены и на целые узлы. <a href="https://www.cs.columbia.edu/~hgs/papers/2025/2025%20Edge%20AI.pdf#page=41" target="_blank" rel="noopener">Материалы Columbia, слайд 41</a> дают ориентир $25–31 тыс. за H100.</td><td>База облака $4,50 за GPU·ч. В игре покупка с распределёнными расходами на узел стоит от $31 тыс. на старте, аренда начинается с базы $1,98 до рыночной поправки.</td></tr><tr><td><a href="https://www.together.ai/pricing" target="_blank" rel="noopener">Together AI</a> публикует отдельные ставки за ввод, вывод и чтение кеша. <a href="https://developers.openai.com/api/docs/guides/batch" target="_blank" rel="noopener">OpenAI Batch</a> даёт скидку 50% при окне до 24 часов. <a href="https://platform.claude.com/docs/en/build-with-claude/batch-processing" target="_blank" rel="noopener">Anthropic Batch</a> также берёт половину обычной цены.</td><td>Игровые Lite и Pro имеют собственный прайс. Вход и выход меняются отдельно. Пакетный контракт в игре даёт обработку после срочной нагрузки в том же шестичасовом окне.</td></tr></tbody>
+</table></div>
+<h2 id="s-2">Игровые допущения</h2>
+<p>Далее все коэффициенты, успехи, конкуренты и масштабы клиентов заданы для игры. Величины в модели можно проверить в <code>games/inference/src/model</code>. Проценты по кредитам, налог и оценка условны. Два класса моделей не имитируют конкретный API.</p>
+<h2 id="s-3">От задания до счёта</h2>
+<p>Миллион задач с входом 1350 токенов даёт 1350 миллионов входных токенов до повторов. В Lite базовые ставки $0,30 и $1,10 за миллион входных и выходных токенов. В Pro ставки $0,96 и $3,50. В режиме «По сегменту» Pro обслуживает корпорации и агентов.</p>
+<p>После ошибки есть ещё одна попытка. Если первая модель успешна с вероятностью p, вторая с q, а доля общих причин ошибок равна ρ, то</p>
+<pre class="doc-pre"><code><span class="pl">запросов на задачу = 1 + (1 − p)</span><span class="pl">вероятность успеха = p + (1 − p) × q × (1 − ρ)</span></code></pre>
+<p>При переходе с Lite на Pro общая доля ошибок умножается на 0,55. Для агента базовая вероятность успеха с повторами на Lite составляет 34,97%, на Pro — 87,90%. При исходном контексте 1000 запросов стоят $1,83 и $5,84 соответственно. За 1000 успешных задач выходит $8,94 и $7,70. Первая цена способна привести к неверному выбору.</p>
+<p>За токены оплачиваются обе попытки. Попадание в кеш даёт 85% скидки на повторяющийся вход. При оплате за успех счёт равен 132% номинальной цены первой попытки за каждую решённую задачу. Риск повторов остаётся у провайдера. Новая версия сокращает длину ответа и число повторов, поэтому может уменьшить выручку на задачу. Проверку успеха считаем доступной и безошибочной.</p>
+<h2 id="s-4">Физика и очереди</h2>
+<p>На одно окно приходится 180 часов каждого устройства. Производственная единица — час G1. Для Lite расчётные скорости prefill и decode равны 13 200 и 2550 токенов/с на G1, для Pro — 3500 и 710. Это агрегированная скорость нескольких последовательностей. Объём вычислений равен сумме времён обработки входа без попаданий и генерации ответа, включая повторы. Выход замедляется после 4800 токенов у Lite или 3000 у Pro из-за объёма KV-кеша. Это приближение, точный расклад памяти по картам не моделируется.</p>
+<p>Сначала распределяются часы корпоративного резерва, затем синхронные запросы и оставшаяся мощность достаётся пакетам. Внутри класса очередь делится пропорционально требуемым часам. Сервис оставляет 0%, 5,5% или 16% запаса для пиков. Незанятая мощность не переходит между окнами. Дополнительные облачные часы оплачиваются вместе с фактически включённым запасом. Гарантия доступности стоит 4,7% полной ставки за лимит.</p>
+<p>Время в очереди пропорционально <code>32 × u² / max(0,028, 1 − u)</code> мс с поправкой на сервис. Здесь u — доля включённой мощности под срочной работой. TTFT также включает обработку входа и накладные расходы технологии. Задержка сверх допуска вызывает компенсации и ослабляет удержание. Упущенная выручка показывает цену отклонённых заданий до переменных затрат. Утилизация парка исключает облако. Для выручки и маржинальной прибыли за GPU·ч берутся физические часы фактически выполненной работы, включая облако.</p>
+<h2 id="s-5">Ночная скидка и новая работа</h2>
+<p>Спрос каждого сегмента изначально распределён по четырём окнам. Ночью отдельно учитываются старые клиенты, переход части дневных заказов и прирост за счёт чувствительных к цене пользователей. Скидка на старый спрос охватывает исходные и перенесённые заказы. Для пакетных клиентов действует большая скидка. Контрактные цены фиксированы.</p>
+<p>Без скидки решается та же задача распределения. Допродажа днём оценивается по восстановлению дневного объёма сверх остатка после переноса с ограничением по прежним отказам. Это агрегатная оценка. Денежная разница вычисляется повторным полным расчётом с тем же внешним спросом.</p>
+<p>В учебном примере при 10 дневных и 4 ночных продажах прибыль равна <code>14 × 80 − 1050 = 70</code>. Скидка 30% переносит три заказа и добавляет два. Получаем <code>7 × 80 + 9 × 50 − 1050 = −40</code>. Две допродажи дают ещё 160 и итог 120.</p>
+<h2 id="s-6">Рынок, продукт и обязательства</h2>
+<p>Пять сегментов имеют разные требования к качеству, контексту, скидкам и задержке. У каждого есть собственный темп роста. Открытие нового применения расширяет один сегмент и удлиняет вход. В прогнозе известен календарь, объём каждого сегмента отклоняется от него до 17% по коду партии. Потенциал делится между вами, двумя конкурентами и прочими предложениями с учётом цены успешной задачи, качества, коммерческой политики и репутации. Доля корпоративного спроса уходит на собственные серверы. В заявках учитываем 54% текущего выбора и 46% сохранённой базы.</p>
+<p>Flux и Meridian оплачивают свои мощности и команду. При загрузке расширяются и повышают цены, при убытке останавливают инвестиции. Каждый направляет до 26% положительного результата на эффективность. Один рынок не гарантирует одинаковые ответы конкурентов на разные ходы.</p>
+<p>Клиент S или XL резервирует фиксированное число задач Pro на шесть месяцев. Доход признаётся по исполнению, деньги приходят через два месяца. За пропуск теряется оплата и взимается ещё половина её суммы. Резерв отнимает часть розничного спроса и получает приоритет в пике. У агентов отсрочка месяц, остальной рынок платит сразу.</p>
+<p>В месяц можно начать один новый инженерный проект. Внедрение занимает два или три месяца. Затраты списываются в момент старта, сопровождение идёт с запуска. Квантизация уменьшает нагрузку ценой точности, пакетирование добавляет 90 мс, спекулятивная генерация добавляет 45 мс и особенно помогает предсказуемым ответам. Накопленные версии требуют сопровождения.</p>
+<h2 id="s-7">Капитал и счёт</h2>
+<p>Покупка оплачивается сразу, поставка через два месяца. Амортизация линейная за 36 месяцев с ввода. Цена перепродажи ограничена заменой на новое поколение той же производительности и падает с возрастом. Аренда действует 12 месяцев по ставке на дату подписания. Энергия своих GPU с инфраструктурой равна 0,34 кВт на устройство плюс 0,78 кВт при полной нагрузке. Энергия чужих входит в тариф.</p>
+<pre class="doc-pre"><code><span class="pl">CM = выручка после компенсаций − переменные расходы</span><span class="pl">EBITDA = CM − аренда − команда и стойки − продажи − SLA − разработка и поддержка</span><span class="pl">EBIT = EBITDA − амортизация</span><span class="pl">Прибыль = EBIT − 1% от долга − 21% положительной прибыли до налога</span><span class="pl">FCF = прибыль + амортизация − прирост дебиторки − CAPEX</span><span class="pl">Деньги на конец = деньги на начало + FCF + изменение долга</span></code></pre>
+<p>Лимит долга $2,4 млн. ROIC годовой по текущему EBIT после условного налога к балансовой стоимости парка и дебиторке. Стоимость капитала 16%. Капитализируем положительный средний EBIT последних шести месяцев после налога и корректируем по сглаженному росту выручки. Множитель равен <code>(1 + 0,88 × рост) / 0,16</code> при ограничении роста от −35% до 35%. Берём максимум из такой оценки и цены перепродажи, вычитаем переплату по аренде относительно рынка. Это EV. Прибавляем деньги и дебиторку, вычитаем долг. При отрицательных деньгах бизнес продаётся за 28% положительного EV. Итог ограничен снизу нулём.</p>
+<p>План на шесть месяцев оставляет текущую политику неизменной. Факторный мост сводится к изменению прибыли. Отдельные решения оцениваются повтором с отменой одного действия. В финале отмена политики действует до следующего её изменения. Последующие действия, включая кредиты, остаются в журнале. Пересекающиеся эффекты нельзя складывать. Это проверка альтернативы при фиксированном поведении игрока, не поиск оптимальной стратегии.</p>
+  </div>
+  <button class="doc-up" id="doc-up" type="button" hidden
+    aria-label="Наверх, к содержанию">↑</button>
+  <script>
+    // Оглавление: на узком экране свёрнуто, на широком раскрыто (а от 1340
+    // ещё и прижато к левому полю средствами CSS). Активная ссылка
+    // подсвечивается по мере прокрутки.
+    (function () {
+      var toc = document.getElementById('doc-toc');
+      var wide = function () { return matchMedia('(min-width: 700px)').matches; };
+      if (toc) {
+        var sync = function () { toc.open = wide(); };
+        sync();
+        addEventListener('resize', sync);
+        var links = {};
+        Array.prototype.forEach.call(toc.querySelectorAll('a'), function (a) {
+          links[a.getAttribute('href').slice(1)] = a;
+          a.addEventListener('click', function () { if (!wide()) toc.open = false; });
+        });
+        // Активен последний заголовок, который уже проехал верх экрана, —
+        // наблюдатель пересечений оставлял бы список без подсветки везде,
+        // где между заголовками больше одного экрана текста. Здесь это норма.
+        var ids = Object.keys(links);
+        var marked = null;
+        var mark = function () {
+          var active = ids[0];
+          for (var k = 0; k < ids.length; k++) {
+            var h = document.getElementById(ids[k]);
+            if (h && h.getBoundingClientRect().top <= 90) active = ids[k];
+          }
+          if (active === marked) return;
+          if (marked) links[marked].classList.remove('on');
+          links[active].classList.add('on');
+          marked = active;
+          var rail = getComputedStyle(toc).position === 'fixed';
+          if (rail) links[active].scrollIntoView({ block: 'nearest' });
+        };
+        var queued = false;
+        addEventListener('scroll', function () {
+          if (queued) return;
+          queued = true;
+          requestAnimationFrame(function () { queued = false; mark(); });
+        }, { passive: true });
+        mark();
+      }
+      // Кнопка «наверх»: страница разбора — полсотни экранов, и без неё
+      // к оглавлению возвращаются только листанием.
+      var up = document.getElementById('doc-up');
+      if (!up) return;
+      var toggle = function () { up.hidden = scrollY < 600; };
+      toggle();
+      addEventListener('scroll', toggle, { passive: true });
+      up.addEventListener('click', function () {
+        scrollTo({ top: 0, behavior: 'smooth' });
+        if (toc && !wide()) toc.open = true;
+      });
+    })();
+  </script>
+</body>
+</html>

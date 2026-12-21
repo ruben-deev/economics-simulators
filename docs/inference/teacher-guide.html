@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="author" content="Ruben Deev" />
+  <title>INFERENCE · занятие на 50 минут</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ctext y='.9em' font-size='56'%3E📚%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="../../shared/styles.css" />
+  <style>
+    .doc { max-width: 860px; margin: 0 auto; padding: 28px 20px 80px; line-height: 1.65; }
+    .doc-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+      padding-bottom: 14px; border-bottom: 1px solid var(--line); margin-bottom: 8px; font-size: 14px; }
+    .doc-top a { color: var(--accent-2); text-decoration: none; }
+    .doc h1 { font-size: 26px; line-height: 1.25; margin: 18px 0 6px; }
+    .doc h2 { font-size: 20px; margin: 34px 0 10px; padding-top: 14px; border-top: 1px solid var(--line); }
+    .doc h3 { font-size: 16px; margin: 24px 0 8px; }
+    .doc h4 { font-size: 14px; margin: 18px 0 6px; }
+    .doc p { margin: 10px 0; color: var(--text); }
+    .doc li { margin: 5px 0; }
+    .doc blockquote { margin: 14px 0; padding: 10px 16px; border-left: 3px solid var(--accent);
+      background: var(--panel); border-radius: 0 8px 8px 0; color: var(--muted); }
+    .doc-pre { background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+      padding: 14px 16px; overflow-x: auto; font-size: 13px; line-height: 1.5; margin: 14px 0; }
+    /* Формула словами переносится с висячим отступом: продолжение строки
+       видно, что оно продолжение, а не следующая строка формулы. */
+    .doc-pre .pl { display: block; white-space: pre-wrap;
+      padding-left: 2.2em; text-indent: -2.2em; overflow-wrap: break-word; }
+    .doc-pre.is-diagram { white-space: pre; }
+    .doc code { background: var(--panel); border: 1px solid var(--line); border-radius: 5px;
+      padding: 1px 5px; font-size: 0.92em; }
+    .doc-pre code { background: none; border: none; padding: 0; }
+    .doc-tablewrap { overflow-x: auto; margin: 14px 0; }
+    .doc table.data { width: 100%; }
+    .doc-toc { margin: 18px 0 6px; padding: 10px 18px 14px; background: var(--panel);
+      border: 1px solid var(--line); border-radius: 10px; font-size: 14px; }
+    .doc-toc > summary { list-style: none; cursor: pointer; padding: 4px 0;
+      font-weight: 700; color: var(--muted); text-transform: uppercase;
+      font-size: 11px; letter-spacing: 0.08em; }
+    .doc-toc > summary::-webkit-details-marker { display: none; }
+    .doc-toc > summary::after { content: " ▾"; }
+    .doc-toc[open] > summary::after { content: " ▴"; }
+    .doc-toc a { display: block; padding: 3px 0; color: var(--accent-2); text-decoration: none;
+      border-left: 2px solid transparent; padding-left: 8px; margin-left: -8px; }
+    .doc-toc a.on { border-left-color: var(--accent); color: var(--text); }
+    @media (min-width: 700px) { .doc-toc[open] { columns: 2; column-gap: 26px; }
+      .doc-toc > summary { column-span: all; } }
+    .doc h2, .doc h3 { scroll-margin-top: 14px; }
+    /* Широкий экран: оглавление уходит на поле слева и остаётся на виду.
+       Порог 1340 — раньше рейка налезала бы на текст. */
+    @media (min-width: 1340px) {
+      .doc-toc[open] { columns: 1; }
+      .doc-toc { position: fixed; top: 18px; left: calc(50% - 656px); width: 210px;
+        max-height: calc(100vh - 36px); overflow-y: auto; margin: 0; z-index: 5; }
+      .doc-toc > summary { cursor: default; }
+      .doc-toc > summary::after, .doc-toc[open] > summary::after { content: ""; }
+    }
+    .doc-up { position: fixed; right: 16px; bottom: 16px; z-index: 6;
+      width: 42px; height: 42px; border-radius: 50%; cursor: pointer;
+      background: var(--panel); color: var(--accent-2); font-size: 18px;
+      border: 1px solid var(--line); box-shadow: 0 4px 14px rgba(0,0,0,0.35); }
+    .doc-up:hover { color: var(--text); border-color: var(--accent); }
+    @media (max-width: 640px) {
+      .doc { padding: 20px 14px 80px; }
+      .doc-pre { font-size: 12px; padding: 12px 13px; }
+    }
+    .doc hr { border: none; border-top: 1px solid var(--line); margin: 26px 0; }
+  </style>
+</head>
+<body>
+  <div class="doc">
+    <div class="doc-top">
+      <a href="../../index.html">⬅ К играм</a>
+      <a href="en/teacher-guide.html">English version</a>
+    </div>
+    
+  <details class="doc-toc" id="doc-toc">
+    <summary>Содержание · 4</summary>
+    <a href="#s-1">Разминка, 5 минут</a>
+    <a href="#s-2">Один ход, 10 минут</a>
+    <a href="#s-3">Соревнование, 25 минут</a>
+    <a href="#s-4">Разбор, 10 минут</a>
+  </details>
+    <h1>INFERENCE · занятие на 50 минут</h1>
+<h2 id="s-1">Разминка, 5 минут</h2>
+<p>Спросите, выгодно ли поднять загрузку с 70 до 80%. У двух окон по 10 мест. Продано 10 и 4, цена 100, переменные расходы 20, фиксированные 1050. Отложите ответ, пока группа не назовёт покупателей, которым придётся дать скидку.</p>
+<h2 id="s-2">Один ход, 10 минут</h2>
+<p>Введите код <code>замер-1</code> в разделе «Партия». Сравните прогноз с ночной скидкой 30% и без неё. Закройте месяц и откройте «Факт», затем «Факторы». Полный расчёт первого месяца даёт рост загрузки с 72,9% до 80,2% при снижении прибыли с $103 080 до $97 579. Повторите на <code>замер-5</code>. В этом случае прибыль вырастает с $101 239 до $102 476.</p>
+<p>Попросите объяснить, чем отличаются входящий спрос, принятые задачи и успешные результаты. Сравните цену запроса и цену решения в сегменте агентов. Для контроля упростите расчёт до двух окон. Три переноса и две новые продажи дают −40 вместо 70. Две продажи на освободившиеся дневные места приносят 120 итоговой прибыли.</p>
+<h2 id="s-3">Соревнование, 25 минут</h2>
+<p>Задайте единый код. Первая команда исследует аренду, вторая покупку, третья корпоративные задачи на Pro. Каждая может менять стратегию. На шестом месяце попросите назвать минимальный остаток денег в плане, на двенадцатом — неокупившуюся инвестицию, на двадцать четвёртом — угрозу от нового поколения GPU.</p>
+<p>Для отдельного опыта на <code>замер-1</code> сравните XL с отказом на старом парке. Повторите обе ветви с дополнительной арендой 64 GPU. Знак вклада контракта меняется. Проверьте отдельно, окупается ли расширение вместе с контрактом.</p>
+<h2 id="s-4">Разбор, 10 минут</h2>
+<p>Соберите JSON ходов из финала. На вкладке «Сравнить» откройте файл участника с тем же кодом и версией. Приложение заново проигрывает решения. По графикам найдите первый месяц расхождения и сверьте прибыль, загрузку и динамику капитала. Строка результата полезна для записи в таблицу, контрольная сумма ловит случайные опечатки. Для соревнования храните сами ходы.</p>
+<p>Обсудите три ограничения. Рыночные условия общие, но действия конкурентов зависят от игрока. При отмене решения не меняется последующая тактика игрока. Окна усредняют нагрузку и скрывают короткие всплески.</p>
+  </div>
+  <button class="doc-up" id="doc-up" type="button" hidden
+    aria-label="Наверх, к содержанию">↑</button>
+  <script>
+    // Оглавление: на узком экране свёрнуто, на широком раскрыто (а от 1340
+    // ещё и прижато к левому полю средствами CSS). Активная ссылка
+    // подсвечивается по мере прокрутки.
+    (function () {
+      var toc = document.getElementById('doc-toc');
+      var wide = function () { return matchMedia('(min-width: 700px)').matches; };
+      if (toc) {
+        var sync = function () { toc.open = wide(); };
+        sync();
+        addEventListener('resize', sync);
+        var links = {};
+        Array.prototype.forEach.call(toc.querySelectorAll('a'), function (a) {
+          links[a.getAttribute('href').slice(1)] = a;
+          a.addEventListener('click', function () { if (!wide()) toc.open = false; });
+        });
+        // Активен последний заголовок, который уже проехал верх экрана, —
+        // наблюдатель пересечений оставлял бы список без подсветки везде,
+        // где между заголовками больше одного экрана текста. Здесь это норма.
+        var ids = Object.keys(links);
+        var marked = null;
+        var mark = function () {
+          var active = ids[0];
+          for (var k = 0; k < ids.length; k++) {
+            var h = document.getElementById(ids[k]);
+            if (h && h.getBoundingClientRect().top <= 90) active = ids[k];
+          }
+          if (active === marked) return;
+          if (marked) links[marked].classList.remove('on');
+          links[active].classList.add('on');
+          marked = active;
+          var rail = getComputedStyle(toc).position === 'fixed';
+          if (rail) links[active].scrollIntoView({ block: 'nearest' });
+        };
+        var queued = false;
+        addEventListener('scroll', function () {
+          if (queued) return;
+          queued = true;
+          requestAnimationFrame(function () { queued = false; mark(); });
+        }, { passive: true });
+        mark();
+      }
+      // Кнопка «наверх»: страница разбора — полсотни экранов, и без неё
+      // к оглавлению возвращаются только листанием.
+      var up = document.getElementById('doc-up');
+      if (!up) return;
+      var toggle = function () { up.hidden = scrollY < 600; };
+      toggle();
+      addEventListener('scroll', toggle, { passive: true });
+      up.addEventListener('click', function () {
+        scrollTo({ top: 0, behavior: 'smooth' });
+        if (toc && !wide()) toc.open = true;
+      });
+    })();
+  </script>
+</body>
+</html>

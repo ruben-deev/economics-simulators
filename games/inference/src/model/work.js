@@ -1,0 +1,114 @@
+import { cap, ratio, totalOf } from './config.js';
+
+// One logical task, at most two attempts. With probability rho the failed
+// case is the same blind spot. Otherwise a second model gets a fresh draw.
+export function taskUnit(seg, d, tech = {}, generation = 0, context = 1) {
+  const premium = d.portfolio === 2 || (d.portfolio === 3 && seg.quality >= 5);
+  const fallback = d.portfolio === 1;
+  const prompt = seg.input * context;
+  const hit = tech.cache ? seg.reuse : 0;
+  const attempt = (large) => {
+    const success = cap(
+      (large ? seg.pro : seg.lite) +
+        generation * (large ? 0.032 : 0.055) -
+        (tech.quant ? 0.032 + seg.quality * 0.007 : 0),
+      0.1,
+      0.985,
+    );
+    const output = seg.output * (1 - generation * 0.075);
+    const tokens = prompt + output;
+    const rate = ((large ? 0.96 : 0.3) * d.input) / 100;
+    const outRate = ((large ? 3.5 : 1.1) * d.output) / 100;
+    // KV occupancy throttles concurrent sequences at long context. Prepaid
+    // input hits still consume memory during decode. Hours per million tasks.
+    const kv = 1 + Math.max(0, tokens / (large ? 3000 : 4800) - 1) * (tech.quant ? 0.32 : 0.68);
+    const overhead = (1 + generation * 0.12) / (tech.quant ? 1.34 : 1);
+    const prefill = (((prompt * (1 - hit)) / (large ? 3500 : 13200)) * overhead * 1e6) / 3600;
+    const decode =
+      ((output / (large ? 710 : 2550)) * kv * overhead * 1e6) /
+      3600 /
+      (tech.draft ? 1.07 + seg.reuse * 0.63 : 1);
+    return {
+      success,
+      prefill,
+      decode,
+      output,
+      list: prompt * rate + output * outRate,
+      bill: prompt * (1 - 0.85 * hit) * rate + output * outRate,
+    };
+  };
+  const first = attempt(premium);
+  const second = attempt(premium || fallback);
+  const retry = 1 - first.success;
+  const success = first.success + retry * second.success * (1 - seg.rho * (fallback ? 0.55 : 1));
+  const sum = (k) => first[k] + retry * second[k];
+  const prefill = sum('prefill'),
+    decode = sum('decode');
+  const bill = d.billing ? first.list * 1.32 * success : sum('bill');
+  return {
+    success,
+    retry,
+    fallback: fallback ? retry : 0,
+    requests: 1 + retry,
+    input: prompt * (1 + retry),
+    output: sum('output'),
+    prefill,
+    decode,
+    hours: prefill + decode,
+    bill,
+    perSuccess: bill / success,
+    perRequest: bill / (1 + retry),
+    hit,
+    latency: 70 + 1.65 * prefill + (tech.draft ? 45 : 0),
+  };
+}
+
+// Move only existing daytime work. New price-sensitive work has its own pool.
+// The same allocation and price functions serve the two-window regression.
+export function shiftLoad(base, moved, added) {
+  const day = totalOf(base.slice(1), (x) => x);
+  const shift = cap(moved, 0, day);
+  return base.map((n, i) => (i ? n * (1 - ratio(shift, day)) : n + shift + added));
+}
+export function admit(wanted, capacity) {
+  return Math.min(wanted, Math.max(0, capacity));
+}
+export function tariff(list, discount) {
+  return list * (1 - discount);
+}
+
+// Capacity in G1-equivalent GPU hours. Queue classes share residual headroom
+// proportionally, so the order of the segment array cannot change economics.
+export function dispatch(rows, capacity, burst, service) {
+  const limit = capacity + burst;
+  const headroom = [0, 0.055, 0.16][service];
+  const tiers = [
+    rows.filter((x) => x.reserved),
+    rows.filter((x) => !x.reserved && !x.batch),
+    rows.filter((x) => !x.reserved && x.batch),
+  ];
+  let used = 0;
+  for (const [i, group] of tiers.entries()) {
+    const wanted = totalOf(group, (x) => x.want);
+    const room = (i === 1 ? limit * (1 - headroom) : limit) - used;
+    const share = ratio(admit(wanted, room), wanted);
+    for (const row of group) {
+      row.used = row.want * share;
+      used += row.used;
+    }
+  }
+  const synchronous = totalOf(rows, (x) => (x.batch ? 0 : x.used));
+  // Provisioned burst nodes can be kept warm as a latency buffer.
+  const provisioned = Math.min(limit, Math.max(capacity, used, synchronous / (1 - headroom)));
+  const pressure = ratio(synchronous, provisioned);
+  const wait = ((32 * pressure * pressure) / Math.max(0.028, 1 - pressure)) * [1.32, 1, 0.62][service];
+  return {
+    capacity,
+    provisioned,
+    demand: totalOf(rows, (x) => x.want),
+    used,
+    base: Math.min(capacity, used),
+    burst: Math.max(0, used - capacity),
+    wait,
+  };
+}

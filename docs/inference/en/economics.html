@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="author" content="Ruben Deev" />
+  <title>INFERENCE · API economics</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ctext y='.9em' font-size='56'%3E📚%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="../../../shared/styles.css" />
+  <style>
+    .doc { max-width: 860px; margin: 0 auto; padding: 28px 20px 80px; line-height: 1.65; }
+    .doc-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+      padding-bottom: 14px; border-bottom: 1px solid var(--line); margin-bottom: 8px; font-size: 14px; }
+    .doc-top a { color: var(--accent-2); text-decoration: none; }
+    .doc h1 { font-size: 26px; line-height: 1.25; margin: 18px 0 6px; }
+    .doc h2 { font-size: 20px; margin: 34px 0 10px; padding-top: 14px; border-top: 1px solid var(--line); }
+    .doc h3 { font-size: 16px; margin: 24px 0 8px; }
+    .doc h4 { font-size: 14px; margin: 18px 0 6px; }
+    .doc p { margin: 10px 0; color: var(--text); }
+    .doc li { margin: 5px 0; }
+    .doc blockquote { margin: 14px 0; padding: 10px 16px; border-left: 3px solid var(--accent);
+      background: var(--panel); border-radius: 0 8px 8px 0; color: var(--muted); }
+    .doc-pre { background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+      padding: 14px 16px; overflow-x: auto; font-size: 13px; line-height: 1.5; margin: 14px 0; }
+    /* Формула словами переносится с висячим отступом: продолжение строки
+       видно, что оно продолжение, а не следующая строка формулы. */
+    .doc-pre .pl { display: block; white-space: pre-wrap;
+      padding-left: 2.2em; text-indent: -2.2em; overflow-wrap: break-word; }
+    .doc-pre.is-diagram { white-space: pre; }
+    .doc code { background: var(--panel); border: 1px solid var(--line); border-radius: 5px;
+      padding: 1px 5px; font-size: 0.92em; }
+    .doc-pre code { background: none; border: none; padding: 0; }
+    .doc-tablewrap { overflow-x: auto; margin: 14px 0; }
+    .doc table.data { width: 100%; }
+    .doc-toc { margin: 18px 0 6px; padding: 10px 18px 14px; background: var(--panel);
+      border: 1px solid var(--line); border-radius: 10px; font-size: 14px; }
+    .doc-toc > summary { list-style: none; cursor: pointer; padding: 4px 0;
+      font-weight: 700; color: var(--muted); text-transform: uppercase;
+      font-size: 11px; letter-spacing: 0.08em; }
+    .doc-toc > summary::-webkit-details-marker { display: none; }
+    .doc-toc > summary::after { content: " ▾"; }
+    .doc-toc[open] > summary::after { content: " ▴"; }
+    .doc-toc a { display: block; padding: 3px 0; color: var(--accent-2); text-decoration: none;
+      border-left: 2px solid transparent; padding-left: 8px; margin-left: -8px; }
+    .doc-toc a.on { border-left-color: var(--accent); color: var(--text); }
+    @media (min-width: 700px) { .doc-toc[open] { columns: 2; column-gap: 26px; }
+      .doc-toc > summary { column-span: all; } }
+    .doc h2, .doc h3 { scroll-margin-top: 14px; }
+    /* Широкий экран: оглавление уходит на поле слева и остаётся на виду.
+       Порог 1340 — раньше рейка налезала бы на текст. */
+    @media (min-width: 1340px) {
+      .doc-toc[open] { columns: 1; }
+      .doc-toc { position: fixed; top: 18px; left: calc(50% - 656px); width: 210px;
+        max-height: calc(100vh - 36px); overflow-y: auto; margin: 0; z-index: 5; }
+      .doc-toc > summary { cursor: default; }
+      .doc-toc > summary::after, .doc-toc[open] > summary::after { content: ""; }
+    }
+    .doc-up { position: fixed; right: 16px; bottom: 16px; z-index: 6;
+      width: 42px; height: 42px; border-radius: 50%; cursor: pointer;
+      background: var(--panel); color: var(--accent-2); font-size: 18px;
+      border: 1px solid var(--line); box-shadow: 0 4px 14px rgba(0,0,0,0.35); }
+    .doc-up:hover { color: var(--text); border-color: var(--accent); }
+    @media (max-width: 640px) {
+      .doc { padding: 20px 14px 80px; }
+      .doc-pre { font-size: 12px; padding: 12px 13px; }
+    }
+    .doc hr { border: none; border-top: 1px solid var(--line); margin: 26px 0; }
+  </style>
+</head>
+<body>
+  <div class="doc">
+    <div class="doc-top">
+      <a href="../../../index.html">⬅ Back to the games</a>
+      <a href="../economics.html">Русская версия</a>
+    </div>
+    
+  <details class="doc-toc" id="doc-toc">
+    <summary>Contents · 6</summary>
+    <a href="#s-1">Public evidence</a>
+    <a href="#s-2">Assumptions and units</a>
+    <a href="#s-3">Production</a>
+    <a href="#s-4">Time shifting</a>
+    <a href="#s-5">Market and commitments</a>
+    <a href="#s-6">Finance and scoring</a>
+  </details>
+    <h1>INFERENCE · API economics</h1>
+<p>Run an API for 36 months. You start with 32 owned GPUs, 32 leased through month six and $1.108M in cash. The initial $2.10M equity includes $992K of hardware. The score is closing equity in USD, regardless of language. Codes fix external conditions.</p>
+<h2 id="s-1">Public evidence</h2>
+<p>Public sources reviewed on 21 December 2026. Region, commitment, model, input length and workload affect real prices. No live data are fetched during play.</p>
+<div class="doc-tablewrap"><table class="data">
+<thead><tr><th>Evidence</th><th>Modelling choice</th></tr></thead>
+<tbody><tr><td><a href="https://www.nvidia.com/en-us/data-center/h100/" target="_blank" rel="noopener">NVIDIA H100 SXM</a> has 80 GB, 3.35 TB/s and up to 700 W TDP. <a href="https://www.nvidia.com/en-us/data-center/dgx-b200/" target="_blank" rel="noopener">DGX B200</a> has 1,440 GB across eight GPUs.</td><td>Context occupies memory. Power at the facility includes more than board TDP.</td></tr><tr><td><a href="https://mlcommons.org/benchmarks/inference-datacenter/" target="_blank" rel="noopener">MLCommons Datacenter</a> tests distinct workloads. <a href="https://developer.nvidia.com/blog/nvidia-blackwell-platform-sets-new-llm-inference-records-in-mlperf-inference-v4-1/" target="_blank" rel="noopener">NVIDIA's MLPerf 4.1 analysis</a> reports up to 4× per GPU on Llama 2 70B for Blackwell.</td><td>The three fictional generations have effective speeds of 1, 1.76 and 2.95. A specific record cannot be assumed across models.</td></tr><tr><td><a href="https://docs.vllm.ai/en/latest/features/automatic_prefix_caching/" target="_blank" rel="noopener">vLLM prefix caching</a> and <a href="https://docs.vllm.ai/en/latest/configuration/optimization/" target="_blank" rel="noopener">scheduling</a></td><td>Cache hits save prefill. Batching affects throughput and latency differently.</td></tr><tr><td><a href="https://nebius.com/prices" target="_blank" rel="noopener">Nebius</a> lists HGX H100 at $4.50 per on-demand GPU-hour. <a href="https://www.coreweave.com/pricing" target="_blank" rel="noopener">CoreWeave</a> also quotes whole nodes. <a href="https://www.cs.columbia.edu/~hgs/papers/2025/2025%20Edge%20AI.pdf#page=41" target="_blank" rel="noopener">Columbia slides, p. 41</a> place H100 around $25–31K.</td><td>Opening prices before market adjustments are $4.50 on demand, $1.98 leased and $31K per installed GPU.</td></tr><tr><td><a href="https://www.together.ai/pricing" target="_blank" rel="noopener">Together AI</a> separates input, output and cached input. <a href="https://developers.openai.com/api/docs/guides/batch" target="_blank" rel="noopener">OpenAI Batch</a> offers 50% off within 24 hours. <a href="https://platform.claude.com/docs/en/build-with-claude/batch-processing" target="_blank" rel="noopener">Anthropic Batch</a> also offers half price.</td><td>The game uses fictional Lite and Pro prices. Batch work runs after urgent jobs within its six-hour window.</td></tr></tbody>
+</table></div>
+<h2 id="s-2">Assumptions and units</h2>
+<p>All probabilities, customer counts, cycles, costs, tax and valuation parameters below are simulation assumptions. See <code>games/inference/src/model</code>. Lite and Pro are fictional model families.</p>
+<p>One million tasks with 1,350 prompt tokens each consume 1,350 million input tokens before retries. Lite starts at $0.30 input and $1.10 output per million. Pro starts at $0.96 and $3.50. Segment routing assigns Pro to agents and enterprise, Lite elsewhere.</p>
+<p>The first failure triggers one more call. Write p and q for standalone accuracy and ρ for shared failure causes.</p>
+<pre class="doc-pre"><code><span class="pl">requests per task = 1 + (1 − p)</span><span class="pl">success probability = p + (1 − p) × q × (1 − ρ)</span></code></pre>
+<p>Switching from Lite to Pro multiplies ρ by 0.55. With baseline context, agents get 34.97% success on Lite and 87.90% on Pro after retries. A thousand requests cost $1.83 vs $5.84. A thousand successes cost $8.94 vs $7.70. Ranking by request cost reverses the decision.</p>
+<p>Token billing charges for retries and passes an 85% discount on matching input prefixes to customers. Outcome billing charges 132% of the initial attempt's list price for each verified success. The provider bears the cost of failure. Verification is assumed perfect. Shorter, better answers can lower revenue per task.</p>
+<h2 id="s-3">Production</h2>
+<p>Each of four windows contains 180 hours per device. Work is measured in G1 hours. Assumed aggregate prefill and decode rates per G1 are 13,200 and 2,550 tokens/s on Lite, 3,500 and 710 on Pro. Compute time sums uncached prefill and decode across all attempts. KV occupancy slows decode past 4,800 tokens on Lite and 3,000 on Pro. This approximates memory pressure without simulating device placement.</p>
+<p>Capacity serves commitments first, synchronous calls next, batch last. Work is admitted proportionally within a class. Service levels target 0%, 5.5% or 16% headroom. There is no banking idle time. Burst billing includes active buffer hours and standby fees of 4.7% of the full monthly price on the chosen limit.</p>
+<p>Waiting time scales as <code>32 × u² / max(0.028, 1 − u)</code> ms adjusted for service, where u is urgent work relative to powered capacity. Time to first token also includes prompt processing and technology overhead. Delay creates credits and churn. Lost sales are rejected billings before avoided costs. Fleet utilisation excludes cloud capacity. Revenue and contribution per GPU-hour divide by busy physical hours across all sources.</p>
+<h2 id="s-4">Time shifting</h2>
+<p>Natural overnight traffic, moved daytime tasks and newly induced demand are distinct. Existing traffic receiving a discount includes both organic and moved jobs. Batch buyers get the larger eligible discount. Contract rates stay fixed. Daytime refill estimates volume above the remaining daytime baseline, capped at prior rejections and the number moved. Dollar impact comes from a second full clearing of the same market without night pricing.</p>
+<p>With ten daytime and four nighttime sales, profit is <code>14 × 80 − 1050 = 70</code>. A 30% night discount moves three and adds two. Profit becomes <code>7 × 80 + 9 × 50 − 1050 = −40</code>. Two daytime refills add 160, bringing profit to 120.</p>
+<h2 id="s-5">Market and commitments</h2>
+<p>Five customer groups differ in elasticity, context, accuracy, growth and urgency. A new use case expands one segment and lengthens prompts. Each segment varies by up to 17% around its forecast. The market splits between you, two rivals and outside options by successful-task cost, accuracy, sales and reputation. Some enterprise customers self-host. Demand blends 54% current choice with 46% retained usage.</p>
+<p>Flux and Meridian pay for their own capacity and staff. High utilisation pushes up prices and capacity. Each can invest 26% of positive operating surplus into efficiency. Losses freeze investment. Different player actions change competitor responses on the same market.</p>
+<p>S and XL sign for fixed Pro volume over six months. Unserved tasks lose the fee plus a 50% penalty. Priority displaces retail traffic. Enterprise invoices settle two months later, agents one month later, all others immediately.</p>
+<p>Start one engineering project per month. Expense the project now and pay ongoing support after two or three months of implementation. Quantisation trades accuracy for throughput. Batching adds 90 ms. Speculative decoding adds 45 ms and favours predictable output. Each model migration adds maintenance.</p>
+<h2 id="s-6">Finance and scoring</h2>
+<p>Purchases are paid upfront, delivered after two months and depreciated straight-line over 36 months. Resale is capped by replacement cost at current throughput and declines with age. Leases lock a rate for 12 months. Owned power including infrastructure is 0.34 kW idle plus 0.78 kW at full utilisation. Rental rates include electricity.</p>
+<pre class="doc-pre"><code><span class="pl">CM = net revenue after credits − variable costs</span><span class="pl">EBITDA = CM − leases − staff and racks − sales − SLA − R&amp;D and maintenance</span><span class="pl">EBIT = EBITDA − depreciation</span><span class="pl">Net income = EBIT − 1% monthly interest on debt − 21% tax on positive pretax income</span><span class="pl">FCF = net income + depreciation − change in receivables − CAPEX</span><span class="pl">Closing cash = opening cash + FCF + change in debt</span></code></pre>
+<p>Credit limit is $2.4M. ROIC annualises current after-tax EBIT over fleet book value plus receivables. Capital cost is 16%. Capitalise positive trailing six-month mean after-tax EBIT with a multiple of <code>(1 + 0.88 × smoothed revenue growth) / 0.16</code>, clipping growth to ±35%. Take the higher of earnings value and hardware resale and deduct above-market lease commitments for EV. Add cash and receivables and subtract debt. Negative cash triggers a distressed sale at 28% of positive EV. Equity is floored at zero.</p>
+<p>The six-month projection assumes unchanged policy. The accounting bridge reconciles net income. Each change is also evaluated by removing it in isolation. In the final replay an undone policy stays reversed until its next change. Later decisions including credit remain fixed. Effects overlap and cannot be summed. The replay evaluates a specified alternative and makes no optimality claim.</p>
+  </div>
+  <button class="doc-up" id="doc-up" type="button" hidden
+    aria-label="Back to top and contents">↑</button>
+  <script>
+    // Оглавление: на узком экране свёрнуто, на широком раскрыто (а от 1340
+    // ещё и прижато к левому полю средствами CSS). Активная ссылка
+    // подсвечивается по мере прокрутки.
+    (function () {
+      var toc = document.getElementById('doc-toc');
+      var wide = function () { return matchMedia('(min-width: 700px)').matches; };
+      if (toc) {
+        var sync = function () { toc.open = wide(); };
+        sync();
+        addEventListener('resize', sync);
+        var links = {};
+        Array.prototype.forEach.call(toc.querySelectorAll('a'), function (a) {
+          links[a.getAttribute('href').slice(1)] = a;
+          a.addEventListener('click', function () { if (!wide()) toc.open = false; });
+        });
+        // Активен последний заголовок, который уже проехал верх экрана, —
+        // наблюдатель пересечений оставлял бы список без подсветки везде,
+        // где между заголовками больше одного экрана текста. Здесь это норма.
+        var ids = Object.keys(links);
+        var marked = null;
+        var mark = function () {
+          var active = ids[0];
+          for (var k = 0; k < ids.length; k++) {
+            var h = document.getElementById(ids[k]);
+            if (h && h.getBoundingClientRect().top <= 90) active = ids[k];
+          }
+          if (active === marked) return;
+          if (marked) links[marked].classList.remove('on');
+          links[active].classList.add('on');
+          marked = active;
+          var rail = getComputedStyle(toc).position === 'fixed';
+          if (rail) links[active].scrollIntoView({ block: 'nearest' });
+        };
+        var queued = false;
+        addEventListener('scroll', function () {
+          if (queued) return;
+          queued = true;
+          requestAnimationFrame(function () { queued = false; mark(); });
+        }, { passive: true });
+        mark();
+      }
+      // Кнопка «наверх»: страница разбора — полсотни экранов, и без неё
+      // к оглавлению возвращаются только листанием.
+      var up = document.getElementById('doc-up');
+      if (!up) return;
+      var toggle = function () { up.hidden = scrollY < 600; };
+      toggle();
+      addEventListener('scroll', toggle, { passive: true });
+      up.addEventListener('click', function () {
+        scrollTo({ top: 0, behavior: 'smooth' });
+        if (toc && !wide()) toc.open = true;
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,73 @@
+# INFERENCE · API economics
+
+Run an API for 36 months. You start with 32 owned GPUs, 32 leased through month six and $1.108M in cash. The initial $2.10M equity includes $992K of hardware. The score is closing equity in USD, regardless of language. Codes fix external conditions.
+
+## Public evidence
+
+Public sources reviewed on 21 December 2026. Region, commitment, model, input length and workload affect real prices. No live data are fetched during play.
+
+| Evidence | Modelling choice |
+|---|---|
+| [NVIDIA H100 SXM](https://www.nvidia.com/en-us/data-center/h100/) has 80 GB, 3.35 TB/s and up to 700 W TDP. [DGX B200](https://www.nvidia.com/en-us/data-center/dgx-b200/) has 1,440 GB across eight GPUs. | Context occupies memory. Power at the facility includes more than board TDP. |
+| [MLCommons Datacenter](https://mlcommons.org/benchmarks/inference-datacenter/) tests distinct workloads. [NVIDIA's MLPerf 4.1 analysis](https://developer.nvidia.com/blog/nvidia-blackwell-platform-sets-new-llm-inference-records-in-mlperf-inference-v4-1/) reports up to 4× per GPU on Llama 2 70B for Blackwell. | The three fictional generations have effective speeds of 1, 1.76 and 2.95. A specific record cannot be assumed across models. |
+| [vLLM prefix caching](https://docs.vllm.ai/en/latest/features/automatic_prefix_caching/) and [scheduling](https://docs.vllm.ai/en/latest/configuration/optimization/) | Cache hits save prefill. Batching affects throughput and latency differently. |
+| [Nebius](https://nebius.com/prices) lists HGX H100 at $4.50 per on-demand GPU-hour. [CoreWeave](https://www.coreweave.com/pricing) also quotes whole nodes. [Columbia slides, p. 41](https://www.cs.columbia.edu/~hgs/papers/2025/2025%20Edge%20AI.pdf#page=41) place H100 around $25–31K. | Opening prices before market adjustments are $4.50 on demand, $1.98 leased and $31K per installed GPU. |
+| [Together AI](https://www.together.ai/pricing) separates input, output and cached input. [OpenAI Batch](https://developers.openai.com/api/docs/guides/batch) offers 50% off within 24 hours. [Anthropic Batch](https://platform.claude.com/docs/en/build-with-claude/batch-processing) also offers half price. | The game uses fictional Lite and Pro prices. Batch work runs after urgent jobs within its six-hour window. |
+
+## Assumptions and units
+
+All probabilities, customer counts, cycles, costs, tax and valuation parameters below are simulation assumptions. See `games/inference/src/model`. Lite and Pro are fictional model families.
+
+One million tasks with 1,350 prompt tokens each consume 1,350 million input tokens before retries. Lite starts at $0.30 input and $1.10 output per million. Pro starts at $0.96 and $3.50. Segment routing assigns Pro to agents and enterprise, Lite elsewhere.
+
+The first failure triggers one more call. Write p and q for standalone accuracy and ρ for shared failure causes.
+
+```
+requests per task = 1 + (1 − p)
+success probability = p + (1 − p) × q × (1 − ρ)
+```
+
+Switching from Lite to Pro multiplies ρ by 0.55. With baseline context, agents get 34.97% success on Lite and 87.90% on Pro after retries. A thousand requests cost $1.83 vs $5.84. A thousand successes cost $8.94 vs $7.70. Ranking by request cost reverses the decision.
+
+Token billing charges for retries and passes an 85% discount on matching input prefixes to customers. Outcome billing charges 132% of the initial attempt's list price for each verified success. The provider bears the cost of failure. Verification is assumed perfect. Shorter, better answers can lower revenue per task.
+
+## Production
+
+Each of four windows contains 180 hours per device. Work is measured in G1 hours. Assumed aggregate prefill and decode rates per G1 are 13,200 and 2,550 tokens/s on Lite, 3,500 and 710 on Pro. Compute time sums uncached prefill and decode across all attempts. KV occupancy slows decode past 4,800 tokens on Lite and 3,000 on Pro. This approximates memory pressure without simulating device placement.
+
+Capacity serves commitments first, synchronous calls next, batch last. Work is admitted proportionally within a class. Service levels target 0%, 5.5% or 16% headroom. There is no banking idle time. Burst billing includes active buffer hours and standby fees of 4.7% of the full monthly price on the chosen limit.
+
+Waiting time scales as `32 × u² / max(0.028, 1 − u)` ms adjusted for service, where u is urgent work relative to powered capacity. Time to first token also includes prompt processing and technology overhead. Delay creates credits and churn. Lost sales are rejected billings before avoided costs. Fleet utilisation excludes cloud capacity. Revenue and contribution per GPU-hour divide by busy physical hours across all sources.
+
+## Time shifting
+
+Natural overnight traffic, moved daytime tasks and newly induced demand are distinct. Existing traffic receiving a discount includes both organic and moved jobs. Batch buyers get the larger eligible discount. Contract rates stay fixed. Daytime refill estimates volume above the remaining daytime baseline, capped at prior rejections and the number moved. Dollar impact comes from a second full clearing of the same market without night pricing.
+
+With ten daytime and four nighttime sales, profit is `14 × 80 − 1050 = 70`. A 30% night discount moves three and adds two. Profit becomes `7 × 80 + 9 × 50 − 1050 = −40`. Two daytime refills add 160, bringing profit to 120.
+
+## Market and commitments
+
+Five customer groups differ in elasticity, context, accuracy, growth and urgency. A new use case expands one segment and lengthens prompts. Each segment varies by up to 17% around its forecast. The market splits between you, two rivals and outside options by successful-task cost, accuracy, sales and reputation. Some enterprise customers self-host. Demand blends 54% current choice with 46% retained usage.
+
+Flux and Meridian pay for their own capacity and staff. High utilisation pushes up prices and capacity. Each can invest 26% of positive operating surplus into efficiency. Losses freeze investment. Different player actions change competitor responses on the same market.
+
+S and XL sign for fixed Pro volume over six months. Unserved tasks lose the fee plus a 50% penalty. Priority displaces retail traffic. Enterprise invoices settle two months later, agents one month later, all others immediately.
+
+Start one engineering project per month. Expense the project now and pay ongoing support after two or three months of implementation. Quantisation trades accuracy for throughput. Batching adds 90 ms. Speculative decoding adds 45 ms and favours predictable output. Each model migration adds maintenance.
+
+## Finance and scoring
+
+Purchases are paid upfront, delivered after two months and depreciated straight-line over 36 months. Resale is capped by replacement cost at current throughput and declines with age. Leases lock a rate for 12 months. Owned power including infrastructure is 0.34 kW idle plus 0.78 kW at full utilisation. Rental rates include electricity.
+
+```
+CM = net revenue after credits − variable costs
+EBITDA = CM − leases − staff and racks − sales − SLA − R&D and maintenance
+EBIT = EBITDA − depreciation
+Net income = EBIT − 1% monthly interest on debt − 21% tax on positive pretax income
+FCF = net income + depreciation − change in receivables − CAPEX
+Closing cash = opening cash + FCF + change in debt
+```
+
+Credit limit is $2.4M. ROIC annualises current after-tax EBIT over fleet book value plus receivables. Capital cost is 16%. Capitalise positive trailing six-month mean after-tax EBIT with a multiple of `(1 + 0.88 × smoothed revenue growth) / 0.16`, clipping growth to ±35%. Take the higher of earnings value and hardware resale and deduct above-market lease commitments for EV. Add cash and receivables and subtract debt. Negative cash triggers a distressed sale at 28% of positive EV. Equity is floored at zero.
+
+The six-month projection assumes unchanged policy. The accounting bridge reconciles net income. Each change is also evaluated by removing it in isolation. In the final replay an undone policy stays reversed until its next change. Later decisions including credit remain fixed. Effects overlap and cannot be summed. The replay evaluates a specified alternative and makes no optimality claim.

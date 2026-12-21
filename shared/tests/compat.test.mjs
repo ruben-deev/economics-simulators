@@ -152,7 +152,7 @@ test('версия видна в имени файла, внутри стран�
   // инструкция сервера и все .md внутри docs/<игра>/ (включая en/).
   // Рабочие записки в корне docs/ не проверяются — там исторические версии.
   const docs = ['README.md', 'README.en.md', 'index.html', 'server/README.md'];
-  for (const dir of ['foodtech', 'cinema', 'tickets', 'ecosystem']) {
+  for (const dir of ['foodtech', 'cinema', 'tickets', 'ecosystem', 'inference']) {
     for (const sub of ['', 'en/']) {
       const abs = join(root, 'docs', dir, sub);
       for (const file of readdirSync(abs)) {

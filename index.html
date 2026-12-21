@@ -8,11 +8,11 @@
        их роботы не выполняют JavaScript, поэтому язык здесь английский.
        Живой заголовок вкладки ставит render() на языке игрока. -->
   <title>Novograd Business Simulators</title>
-  <meta name="description" content="Four free browser games about real unit economics: run a food-delivery startup, a streaming service, a ticketing marketplace — then merge them into one city-wide ecosystem. English and Russian." />
+  <meta name="description" content="Five free browser games about real unit economics: run a food-delivery startup, a streaming service, a ticketing marketplace — then merge them into one city-wide ecosystem. Or run an independent AI API. English and Russian." />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Novograd Business Simulators" />
   <meta property="og:title" content="Can you build a profitable business? The city doubts it." />
-  <meta property="og:description" content="Four free browser business sims: food delivery, streaming, ticketing — and the city-wide ecosystem endgame. Real unit economics, English and Russian, world leaderboard." />
+  <meta property="og:description" content="Five free browser business sims: food delivery, streaming, ticketing — the city-wide ecosystem endgame and an independent AI API. Real unit economics, English and Russian, world leaderboard." />
   <meta property="og:url" content="https://ruben-deev.github.io/economics-simulators/" />
   <meta property="og:image" content="https://ruben-deev.github.io/economics-simulators/social-card.png" />
   <meta property="og:image:width" content="2400" />
@@ -127,7 +127,7 @@
           <a href="games/foodtech/index.html">НОВОЕДА — доставка еды</a> ·
           <a href="games/cinema/index.html">КИНОРЕКА — онлайн-кинотеатр</a> ·
           <a href="games/tickets/index.html">БИЛЕТВИЛЬ — билетный сервис</a> ·
-          <a href="games/ecosystem/index.html">НОВОГРАД — экосистема</a></p>
+          <a href="games/ecosystem/index.html">НОВОГРАД — экосистема</a> · <a href="games/inference/index.html">INFERENCE — AI API</a></p>
       </div>
     </div>
   </noscript>
@@ -199,6 +199,18 @@
 
     </section>
 
+    <section class="card eco-card" style="margin-top:20px">
+      <div class="eco-head">
+        <div class="card-icon" style="color:#65e8c1">◈</div>
+        <h2>INFERENCE</h2>
+        <a class="card-play" href="games/inference/index.html" id="ai-play"></a>
+      </div>
+      <p class="sub" id="ai-sub"></p>
+      <p id="ai-text"></p>
+      <ul id="ai-list"></ul>
+      <div id="ai-top"></div>
+    </section>
+
     <!-- Уровень сложности стоит ПОСЛЕ всех четырёх игр. Раньше он разделял
          тройку и НОВОГРАД, и на первом экране до четвёртой игры дело просто
          не доходило — по отзывам игроков её не замечали вовсе. Настройка
@@ -235,7 +247,7 @@
       if (!lbEndpoint()) return;
       const ru = getLang() === 'ru';
       for (const [id, game] of Object.entries({
-        food: 'НОВОЕДА', cinema: 'КИНОРЕКА', tickets: 'БИЛЕТВИЛЬ', eco: 'НОВОГРАД',
+        food: 'НОВОЕДА', cinema: 'КИНОРЕКА', tickets: 'БИЛЕТВИЛЬ', eco: 'НОВОГРАД', ai: 'INFERENCE',
       })) {
         const node = document.getElementById(`${id}-top`);
         if (!node) continue;
@@ -253,7 +265,8 @@
           // Счёт хранится в рублях (одна шкала на обе версии сайта), а
           // показывается в валюте языка — иначе финал игры и мировая
           // таблица говорили бы разными деньгами про одно число.
-          const fmt = (n) => money(n);
+          const fmt = (n) => id === 'ai'
+            ? '$' + Math.round(n).toLocaleString(ru ? 'ru-RU' : 'en-US') : money(n);
           const rows = top.slice(0, 3).map((r, i) => `<li>${['🥇', '🥈', '🥉'][i]} ${
             String(r.name).replace(/[&<>]/g, '')} — ${fmt(r.score)}</li>`).join('');
           const mine = lbMine(taggedGame(game));
@@ -340,8 +353,17 @@
       // Вопрос-крючок живёт в лиде, а не в H1: вывеска, которую видят при
       // каждом возвращении, не должна быть одноразовой шуткой.
       homeLead: {
-        ru: 'Построите прибыльный бизнес? Город сомневается. Три игры про управление бизнесом и общий финал — экосистема, в которую вы приходите победителем любой из них. В каждой — десяток рычагов, спокойные пошаговые решения и понятная причина, по которой можно разориться. Модель считается честно: любую цифру на экране можно объяснить.',
-        en: 'Can you build a profitable business? The city doubts it. Three games about running a business, plus a shared endgame — an ecosystem you enter as the winner of any of them. Each has a dozen levers, calm turn-by-turn decisions and a clear reason you can go bust. The model is computed honestly: every number on screen can be explained.',
+        ru: 'Построите прибыльный бизнес? Город сомневается. Три игры про управление бизнесом и общий финал — экосистема, в которую вы приходите победителем любой из них. В каждой — десяток рычагов, спокойные пошаговые решения и понятная причина, по которой можно разориться. Пятая игра INFERENCE — самостоятельная стратегия про экономику ИИ.',
+        en: 'Can you build a profitable business? The city doubts it. Three games about running a business, plus a shared endgame — an ecosystem you enter as the winner of any of them. Each has a dozen levers, calm turn-by-turn decisions and a clear reason you can go bust. The fifth game, INFERENCE, is a standalone AI infrastructure strategy.',
+      },
+      aiSub: { ru: 'Инфраструктура ИИ · 36 месяцев · независимая партия', en: 'AI infrastructure · 36 months · standalone game' },
+      aiText: {
+        ru: 'Днём очередь, ночью дорогие GPU простаивают. Ты продаёшь доступ к языковым моделям. Пойдёшь на скидку или сохранишь маржу?',
+        en: 'Queues at noon, idle GPUs at night. You sell language model access. Cut the overnight price or protect margin?',
+      },
+      aiList: {
+        ru: 'Покупка, аренда и облако по требованию|Оплата за токены или за решённую задачу|Одинаковый рынок для всех по коду партии и сравнение ходов',
+        en: 'Buy, lease or burst into the cloud|Bill by token or successful task|Play a common market code and compare decision logs',
       },
       foodTitle: { ru: 'НОВОЕДА', en: 'NOVOEDA' },
       foodSub: { ru: 'доставка еды · партия — меньше часа', en: 'food delivery · under an hour to play' },
@@ -411,6 +433,10 @@
       set('home-title', t('homeTitle'));
       set('home-lead', t('homeLead'));
 
+      set('ai-play', t('play'));
+      set('ai-sub', t('aiSub'));
+      set('ai-text', t('aiText'));
+      list('ai-list', 'aiList');
       set('food-title', t('foodTitle'));
       set('food-sub', t('foodSub'));
       set('food-text', t('foodText'));
