@@ -1,6 +1,6 @@
 export default {
   name: 'inference',
-  version: '9.3.0',
+  version: '9.4.0',
   title: 'INFERENCE · AI Infrastructure Economics Simulator',
   html: 'index.html',
   output: 'dist/inference-ai-simulator-v{version}.html',
@@ -32,6 +32,7 @@ export default {
     'src/ui/center.js',
     'src/ui/desk.js',
     'src/ui/business.js',
+    'src/ui/attention.js',
     'src/ui/guide.js',
     'src/ui/app.js',
   ],

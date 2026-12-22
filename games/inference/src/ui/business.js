@@ -2,7 +2,6 @@
 import { t } from '../../../../shared/i18n.js';
 import { num } from '../../../../shared/format.js';
 import { PROJECTS, START, totalOf, ratio } from '../model/config.js';
-import { step } from '../model/engine.js';
 import { factors } from '../model/analysis.js';
 import { say, usd, signed, rateText, lineItem } from './render.js';
 import { hallScene } from './center.js';
@@ -13,16 +12,15 @@ const expenseDelta = n => `<span class="${n < 0 ? 'up' : n > 0 ? 'down' : 'neutr
 const millionJobs = n => num(n,Math.abs(n)>0 && Math.abs(n)<.05?3:1) + say(' млн','M');
 const shortProject = name => ({
   batch:say('Группировка','Batching'), cache:say('Кеш','Cache'), quant:say('Сжатие','Quantization'),
-  draft:say('Черновая модель','Draft model'), upgrade:say('Обновление','Upgrade')
+  draft:t('draft'), upgrade:say('Обновление','Upgrade')
 })[name];
 
 export function openingCase(s,r) {
   const count = r.owned + r.rented;
   const fixed = r.rentCost + r.payroll;
-  const day = r.windows[2];
-  const problem = day.loss >= 1
-    ? say(`Днём мощности не хватает. Даже с ${r.d.burst} дополнительными GPU из облака можно потерять ${usd(day.loss)} выручки за месяц.`,
-      `Even with ${r.d.burst} extra GPUs in the cloud, you could lose ${usd(day.loss)} in daytime orders this month.`)
+  const problem = r.loss >= 1
+    ? say(`Днём мощности не хватает. Даже с ${r.d.burst} GPU из облака можно потерять ${usd(r.loss)} выручки.`,
+      `Even with ${r.d.burst} extra GPUs in the cloud, you could lose ${usd(r.loss)} in daytime orders this month.`)
     : say(`На случай пика ты держишь в облаке ещё ${r.d.burst} GPU. Плата за готовность ${usd(r.standby)}. Время работы оплачиваешь отдельно.`,
       `You can call on ${r.d.burst} extra GPUs at peak times. The cloud provider charges ${usd(r.standby)} for standby, plus usage.`);
   return `<section class="briefing opening">
@@ -30,19 +28,18 @@ export function openingCase(s,r) {
     <div class="brief-text">
     <h1>${t('welcomeTitle')}</h1>
     <p>${t('welcomeRole')}</p>
-    <p>${say(`Запросы обрабатывают ${count} графических процессора (GPU). Половину ты арендуешь. Аренда и зарплаты — <b>${usd(fixed)} в месяц</b> даже при простое.`,
-      `You run the models on ${count} graphics processors (GPUs). You lease half of them. Payroll and leases alone cost <b>${usd(fixed)} a month</b>, even when demand is low.`)}</p>
+    <p>${say(`У тебя ${count} графических процессора (GPU), половина в аренде. Аренда и зарплаты — <b>${usd(fixed)} в месяц</b> даже при простое.`,
+      `You lease half of your ${count} graphics processors (GPUs). Leases and payroll cost <b>${usd(fixed)} a month</b> even when GPUs sit idle.`)}</p>
     <div class="resources">
     <div><b>${usd(s.cash)}</b>${say('на счёте','cash')}</div>
     <div><b>${usd(START)}</b>${say('стоимость компании','equity value')}</div></div>
     <p>${t('welcomeGoal')}</p>
     <div class="mission"><p>${problem}</p></div>
     <button class="btn primary" data-action="start">${t('welcomeStart')} →</button>
-    <div class="opening-note">${say('Один ход — месяц. Можно принять несколько решений.', 'Each turn lasts a month. You can change more than one setting.')}</div></div></section>`;
+    <div class="opening-note">${say('За месяц можно принять несколько решений.', 'You can make several decisions each month.')}</div></div></section>`;
 }
 
-// This question is about a constraint in the inherited business. Keep its
-// reference point fixed while the player edits the plan below it.
+// Keep the topic fixed, but show constraints under the edited plan.
 export function operatingCase(s,base,key,title,detail) {
   const r = base, n = r.month, prev = s.history.at(-1);
   const lease = totalOf(s.leases, x=>x.end===s.month ? x.units : 0);
@@ -58,18 +55,16 @@ export function operatingCase(s,base,key,title,detail) {
   const answer = (headline,reason) => ({headline,reason});
   switch (key) {
     case 'burst': {
-      const local = step(s,{burst:0},true).report;
       const title = missing ? say('В пик не хватает GPU', 'Peak demand exceeds capacity')
-        : say('Сколько платить за запас?','What is backup capacity worth?');
-      if (missing && n===1) return answer(title,
-        say(`Без облака можно потерять ${usd(local.loss)} выручки. Взять ещё GPU на часы пик или перенести заказы на ночь?`,
-          `Without cloud backup, you could lose ${usd(local.loss)} in orders. Rent extra GPUs at peak times or shift work overnight?`));
-      const issue = local.loss >= 1
-        ? say(`Без облака под угрозой ${usd(local.loss)} выручки. За доступ к GPU платишь даже при простое.`,
-          `Without cloud GPUs you’d turn away ${usd(local.loss)} in orders. A higher limit raises the standby fee.`)
-        : say(`По прогнозу хватит ${fleet} GPU. Дополнительные GPU за ${charge} страхуют от скачка спроса.`,
-          `Your ${fleet} GPUs can handle the forecast. Cloud backup costs ${charge} and covers demand spikes.`);
-      return answer(title,issue);
+        : say('По прогнозу мощности хватает','Capacity covers forecast demand');
+      if (missing) return answer(title,
+        say(`При лимите ${r.d.burst} GPU в облаке можно упустить ${usd(r.loss)} выручки. Увеличить лимит или перенести часть заказов на ночь?`,
+          `With a cloud limit of ${r.d.burst} GPUs, you could lose ${usd(r.loss)} in sales. Raise the limit or shift work overnight?`));
+      return answer(title, r.d.burst
+        ? say(`Облако обойдётся в ${charge}, из них ${usd(r.standby)} за готовность. Сколько запаса оставить на случай всплеска спроса?`,
+            `Cloud capacity costs ${charge}, including ${usd(r.standby)} on standby. How much headroom do you want for a spike?`)
+        : say(`Справишься силами ${fleet} GPU. Нужен ли запас в облаке на случай скачка спроса?`,
+            `Your ${fleet} GPUs can handle the load. Is it worth keeping cloud capacity on standby?`));
     }
     case 'night': {
       const extra = r.windows[0].base + r.windows[0].held < r.capacity*.95;
@@ -114,9 +109,14 @@ export function operatingCase(s,base,key,title,detail) {
     case 'output': {
       const rate = r.d[key], high = rate > 100*r.market.index;
       const name = key==='input' ? say('Цена входящих токенов','Input price') : say('Цена исходящих токенов','Output price');
+      const baseline=s.policy[key];
+      const position=say(`Твой тариф ${rate}%, рынок ${market} от стартовой цены.`,
+        `You charge ${rate}% of the launch rate. The market is at ${market}.`);
       return answer(name + say(high?' выше рынка':' на уровне рынка или ниже',high?' is above market':' is at or below market'),
-        say(`Твой тариф ${rate}%, рынок ${market} от стартовой цены. ${high?'Снижение цены может вернуть заказы.':'При росте цены часть клиентов уйдёт.'}`,
-          `You charge ${rate}% of the launch rate. The market is at ${market}. ${high?'A price cut could win customers back.':'A price increase could cost you customers.'}`));
+        position+(rate===baseline
+          ? say(' Что выгоднее — больше заказов или выше выручка на задачу?',
+            ' Which pays more, higher volume or more revenue per task?')
+          : say(` Прежний тариф — ${baseline}%.`,` Your previous rate was ${baseline}%.`)));
     }
     case 'portfolio':
       return answer(say('Ошибки занимают время GPU','Retries use GPU time'),
@@ -144,6 +144,93 @@ export function operatingCase(s,base,key,title,detail) {
   }
 }
 
+// Both tabs address the same operating question. Historical facts are
+// dated, while live quantities follow all edits to this month's plan.
+export function sharedCase(s,agenda,r,fallback) {
+  const {issue,primary,secondary}=agenda, n=r.month;
+  const last=s.history.at(-1);
+  const answer=(headline,reason)=>({headline,reason});
+  const bill=usd(cloudBill(r)), idle=rateText(1-r.utilization,0);
+  const lost=usd(r.loss), market=rateText(r.market.index,0);
+  const lease=m=>totalOf(s.leases,x=>x.end===m?x.units:0);
+  const timing=say(`Покупка с поставкой в М${n+2}. Аренда на год с этого месяца.`,
+    `Buy now for delivery in M${n+2}, or lease for a year starting today.`);
+  switch(issue) {
+    case 'due':
+      return answer(say(`В конце М${n} вернёшь ${lease(n)} GPU`,`You return ${lease(n)} GPUs after M${n}`),
+        secondary==='sales'
+          ? say(`Свободно ${idle} мощности. Хватит ли GPU для новых клиентов?`,
+              `You have ${idle} capacity to spare. How much will you need if you win new customers?`)
+          : say('Аренду оплачиваешь весь год. В облаке платишь за резерв и за часы работы.','A lease locks in a year of payments. Cloud backup costs a standby fee plus usage.'));
+    case 'lead':
+      return answer(say(`В конце М${n+1} вернёшь ${lease(n+1)} GPU`,`You return ${lease(n+1)} GPUs after M${n+1}`),timing);
+    case 'transit': {
+      const incoming=totalOf(s.fleet,x=>x.start===n+1?x.units:0);
+      return answer(say(`В М${n+1} прибудут ${incoming} GPU`,`${incoming} GPUs arrive in M${n+1}`),
+        say(`До поставки остался месяц. Во что обойдётся покрыть пик облаком или перенести нагрузку на ночь?`,
+          'One month to bridge. What would it cost to cover the peak in the cloud or shift work overnight?'));
+    }
+    case 'fleet':
+    case 'hardware':
+      return answer(issue==='fleet'
+        ? say(`Облако в М${n} · прогноз ${bill}`,`M${n} cloud bill · ${bill} forecast`)
+        : say(`Новые GPU · ${usd(r.market.unit)}`,`New GPUs · ${usd(r.market.unit)}`),timing);
+    case 'peak':
+    case 'queue':
+      return answer(r.loss>=1 ? say(`Прогноз потерь выручки ${lost}`,`${lost} in sales at risk`)
+        : say('По прогнозу мощности хватает','Capacity covers forecast demand'),
+        issue==='peak'
+          ? say('Ночью есть запас. Облако стоит денег, а скидку получат и постоянные ночные клиенты.',
+              'There’s room overnight. Cloud backup costs money, but a discount also cuts the price for existing night customers.')
+          : primary==='burst' ? say('Облако гибче. За арендованные GPU придётся платить весь год.',
+            'Cloud capacity is flexible. A lease commits you for a full year.')
+          : say('Можно добавить GPU или изменить тариф. Как это скажется на числе заказов и прибыли?',
+            'Add capacity or change prices. What happens to order volume and profit?'));
+    case 'lost':
+    case 'customers':
+      if (issue==='lost') return answer(say('Как вернуть заказы?', 'What would bring customers back?'),
+        secondary==='project' ? say('Тариф можно изменить сразу. Обновление моделей займёт два месяца.',
+          'You can reprice today. A model upgrade takes two months.') :
+          say('Что важнее для клиента — цена токена или число попыток до верного ответа?',
+            'What matters more to a customer, the token price or the number of retries?'));
+      return answer(say(`Выручка · ${usd(last.revenue)} в М${n-1}, прогноз ${usd(r.revenue)}`,
+            `Revenue · ${usd(last.revenue)} in M${n-1}, ${usd(r.revenue)} forecast`),
+        say(`Рыночная цена ${market} от стартовой. Твой тариф на ${primary==='input'?'входящие':'исходящие'} токены — ${r.d[primary]}%. Сколько стоит привлечь клиентов?`,
+          `Market rates are at ${market} of launch prices. Your ${primary==='input'?'input':'output'} rate is at ${r.d[primary]}%. What would it cost to win new customers?`));
+    case 'release':
+      return answer(say(`На рынке появились модели V${r.market.version+1}`,`V${r.market.version+1} models are available`),
+        say('Обновление займёт два месяца. Выбор между Lite и Pro влияет на ошибки и расходы уже сейчас.',
+          'An upgrade takes two months. Your mix of Lite and Pro affects errors and costs today.'));
+    case 'growth':
+    case 'idle':
+      return answer(say(`Свободно ${idle} мощности`,`${idle} of capacity is idle`),
+        secondary==='deal'
+          ? say('Можно искать клиентов или взять контракт. По контракту клиенту гарантирован приоритет в пик.',
+              'You can pursue new customers or sign a contract. Contract work gets priority at peak times.')
+          : say('Сравни затраты на продажи с выручкой, которую потеряешь на старых заказах при снижении цены.',
+            'Compare the cost of sales staff with the revenue a price cut would sacrifice on existing orders.'));
+    case 'checks':
+      return answer(say(`Проверок на задачу · ${last.market.industry.checks} → ${r.market.industry.checks}`,
+        `Checks per task · ${last.market.industry.checks} → ${r.market.industry.checks}`),
+        say('При оплате за успех ты берёшь на себя стоимость проверок и повторных попыток.',
+            'If you bill for successful tasks, you cover the cost of verification and retries.'));
+    case 'bill':
+      return answer(say(`Облако · ${usd(cloudBill(last))} → ${bill}`,`Cloud · ${usd(cloudBill(last))} → ${bill}`),
+        secondary==='project' ? say(`М${n-1} и прогноз М${n}. Скидка действует сразу, разработке нужно время.`,
+          `M${n-1} vs M${n} forecast. Discounts take effect now. Engineering takes time.`) :
+          say('Скидка сдвигает часть заказов на ночь. Лимит облака определяет, сколько заказов поместится в пик.',
+            'Discounts shift work overnight. Your cloud limit determines how much peak demand you can serve.'));
+    case 'batch':
+    case 'discount':
+      return answer(say(`Скидки за месяц · прогноз ${usd(r.nightRebate+r.batchDiscount)}`,
+        `Forecast discounts · ${usd(r.nightRebate+r.batchDiscount)}`),
+        say('Новые заказы заполняют простой. Сколько выручки уступаешь тем, кто и так купил бы по полной цене?',
+          'New orders fill idle time. How much revenue do you give up on work you could sell at full price?'));
+    default: return fallback;
+  }
+}
+
+
 // The balance is cash, not earnings. Link straight to the matching period.
 export function cashTiming(s,r,closed=false) {
   const move = r.cash - s.cash;
@@ -161,7 +248,21 @@ export function cashTiming(s,r,closed=false) {
   return `<button type="button" class="cash-timing" data-drill="cash" ${closed?'data-closed':''}>${say('Деньги','Cash')} ${signed(move)} · ${why} ↗</button>`;
 }
 
+// Revenue = tasks served × revenue per task. Price, mix and credits all
+// affect yield. Hold yield fixed first, then apply the new yield at the
+// actual volume. This remains exact even if the new plan serves no tasks.
+export function priceBridge(r,base) {
+  const volume=base.filled ? (r.filled-base.filled)*base.revenue/base.filled : 0;
+  const yieldChange=r.revenue-base.revenue-volume;
+  const expense=(r.revenue-base.revenue)-(r.profit-base.profit);
+  return {volume,yieldChange,expense};
+}
+
 export function businessPreview(s,r,key,base) {
+  if ((key==='input'||key==='output') && r.d[key]!==base.d[key] && base.filled>0) {
+    const {volume,yieldChange,expense}=priceBridge(r,base);
+    return `<div class="live-bill">${say('Вклад тарифа в прибыль','Rate impact on net income')} · M${r.month}<br>${say('Объём','Volume')} ${signed(volume)} · ${say('Тариф и состав заказов','Price and mix')} ${signed(yieldChange)} · ${say('Экономия на расходах','Cost savings')} ${signed(-expense)}</div>`;
+  }
   if (key==='burst') {
     if(r.d.burst!==base.d.burst) {
       return `<div class="live-bill">${say('К плану','Vs plan')} · ${say('выручка','revenue')} ${signed(r.revenue-base.revenue)} · ${say('за облако','cloud bill')} ${expenseDelta(cloudBill(r)-cloudBill(base))}</div>`;

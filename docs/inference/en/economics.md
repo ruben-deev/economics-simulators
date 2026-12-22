@@ -120,7 +120,11 @@ The second replay delays the order by one month, including any change in hardwar
 
 Choose A and B in Options. Base resets only those two decisions to their month-opening settings. Other edits stay in all four calculations. Every row shows cumulative profit, FCF and closing equity. Smaller figures show changes from Base. Equity before M36 is an interim estimate. Use the two selectors below the plans to reconcile any two equity values without editing the plan. Minimum cash is the lowest monthly balance across all three demand scenarios. Purchases, leases, project starts and loans do not repeat. The impact of A once B is in place is the profit from A + B less the profit from B. Each row is a separate simulation. A forced sale cuts the comparison short.
 
-From M6, the game compares individual policy changes and orders at the start of the month under a common forecast. When the best equity forecast beats the equity of the profit leader by at least $100,000, a separate value prompt appears. Cash warnings take priority. The threshold affects hints only.
+From M6, two controls address the same operating question. The question draws on closed months, the current plan’s forecast, delivery dates, lease expirations and market announcements. For instance, GPUs already on order can turn a fleet decision into a question of how to cover demand until delivery. You can try any other available control.
+
+The comparison then looks up to six months ahead for the two topics. If the highest equity estimate beats the equity of the profit leader by at least $100,000, a separate value prompt appears. This calculation has no bearing on which topics appear first.
+
+When the profit impact of a decision changes sign or differs materially from the forecast, the report uses four calculations. It compares the new plan with the previous plan at forecast demand, then repeats the comparison at actual demand. The report identifies the largest contributor in the direction of the surprise. Recovered orders, for instance, help explain the revenue change. Counting them again would overstate the benefit.
 
 ## Reading the final review
 

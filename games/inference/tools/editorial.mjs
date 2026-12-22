@@ -46,7 +46,7 @@ try {
             const h=node.getBoundingClientRect().height;
             return h ? [node.className||node.tagName,h] : null;
           }).filter(Boolean);
-          const targets=targetHeights('.receipt summary,.receipt .fact-link,.choice .stops button,.choice .forehead button,.choice .answers button,.turn-dock button,.choice select');
+          const targets=targetHeights('.receipt summary,.receipt .fact-link,.choice .stops button,.peak-tools button,.choice .forehead button,.choice .answers button,.turn-dock button,.choice select');
           const plan=document.querySelector('.plan-scroll');
           return {viewport:[innerWidth,innerHeight],over:Math.max(document.documentElement.scrollWidth-innerWidth,plan?plan.scrollWidth-plan.clientWidth:0),
             minTarget:targets.length?Math.min(...targets.map(t=>t[1])):null,small:targets.filter(t=>t[1]<39.9),topic:document.querySelector('.choice')?.dataset.current,
@@ -65,6 +65,8 @@ try {
       await p.goto(url+seed);
       await p.waitForSelector('.briefing');
       await snap('intro');
+      const note=await p.locator('.opening-note').boundingBox();
+      assert.ok(note && note.y+note.height<=height,JSON.stringify({note,width,lang}));
       const nav = await p.evaluate(()=>{
         const rect=action=>document.querySelector('.guide-nav [data-action='+action+']').getBoundingClientRect();
         const text=action=>{
@@ -85,6 +87,7 @@ try {
       await writeFile(`${dir}/nav-${width}-${lang}.json`,JSON.stringify(nav));
       await p.click('[data-action=start]');
       await snap('m1');
+      assert.doesNotMatch(await p.innerText('.current-case'),/31[,.]6/);
       if(process.env.HEADER) {await p.close(); continue;}
       if (process.env.PLAY && width===360) {
         const tap=action=>p.tap('[data-action='+action+']');
@@ -101,6 +104,7 @@ try {
         // A new player follows the suggested topics. Preserve the time
         // horizon when the player opens Options in the following month.
         await choose('burst',24);
+        assert.match(await p.innerText('.current-case h2'),/мощности хватает|covers forecast/);
         await p.tap('[data-drill=scenarios]');
         await p.tap('[data-measure=value]');
         await p.tap('[data-horizon="1"]');
@@ -119,6 +123,8 @@ try {
         }
         await p.tap('.receipt [data-investment=project3]');
         await p.waitForSelector('.right-column [data-pane=investments][aria-pressed=true]');
+        await p.tap('.right-column [data-pane=scenarios]');
+        await p.waitForSelector('.right-column [data-try]');
         await load(saved(prefix(0)));
         for(let i=0;i<36;i++) {
           for(const [key,val] of Object.entries(moves[i])) await choose(key,val);
@@ -131,7 +137,7 @@ try {
           }
           if(i===23) {
             const log = await read();
-            const old = {...log,log:JSON.stringify({...JSON.parse(log.log),version:'9.2.1'})};
+            const old = {...log,log:JSON.stringify({...JSON.parse(log.log),version:'9.3.0'})};
             await load(old);
             assert.equal(JSON.parse((await read()).log).moves.length,23);
             const mobile=await p.context().newCDPSession(p);
@@ -196,6 +202,11 @@ try {
         await p.goto(url+seed);
         console.log('Verified control, M10 replay, save upgrade, safe area and exits',lang);
       }
+      await load(saved(replay(seed,[{burst:24},{night:15}])));
+      await snap('discovery');
+      const cause=await p.locator('.receipt .discovery').innerText();
+      assert.match(cause,/7[,.]37.+3[,.]12/);
+      assert.match(cause,/3.491/);
       for(const m of [2,3,4,5,6,10,23,24,29,36]) {
         await load(saved(prefix(m-1)));
         await snap('m'+m);
@@ -207,6 +218,18 @@ try {
         await p.goto(site+'/games/inference/?lang='+lang+'&code='+seed);
       }
       if (width===320) {
+        const stress=[{burst:24},{night:15},{project:2},{},{rent:32},{sales:1},{},{burst:64},{},{project:1},{buy:8}];
+        await load(saved(replay(seed,stress)));
+        await snap('long-receipt');
+        await p.tap('.choice .peak-tools [data-pick=project]');
+        await p.selectOption('#guide-choice','4');
+        await snap('project-name');
+        await p.tap('[data-pair-open]');
+        const price=p.locator('[data-pair-key="1"]');
+        if(await price.inputValue()!=='input')await price.selectOption('input');
+        await p.selectOption('[data-pair-value="1"]','80');
+        assert.equal(await p.inputValue('[data-pair-value="1"]'),'80');
+        await snap('pair-small');
         const first=[{night:15,burst:24}];
         await p.goto(site+'/games/inference/?lang='+lang+'&code=inference');
         await load(saved(replay('inference',first)));
@@ -253,5 +276,5 @@ try {
   assert.deepEqual(report.filter(row=>row.start && row.start[1]>row.height),[]);
   assert.deepEqual(report.filter(row=>row.bar&&row.play[1]>row.viewport[1]+1),[]);
   assert.deepEqual(report.filter(row=>row.minTarget && row.minTarget<39.9 && row.width<986).map(({width,label,small})=>[width,label,small]),[]);
-  assert.deepEqual(report.filter(row=>/^(m\d+|loss|opening-.+)$/.test(row.label) && row.forecast[1]>row.bar[0]+1),[]);
+  assert.deepEqual(report.filter(row=>/^(m\d+|loss|discovery|long-receipt|project-name|opening-.+)$/.test(row.label) && row.forecast[1]>row.bar[0]+1),[]);
 } finally { await browser.close(); }

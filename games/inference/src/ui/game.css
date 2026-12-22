@@ -1430,7 +1430,7 @@ body:not(.is-planning) .guide {padding-top:env(safe-area-inset-top);padding-bott
 
 @media(max-height:680px) and (max-width:365px) {
   .guide .opening .panorama svg {max-height:12vh}
-  .guide .opening .opening-note {display:none}
+  .guide .opening .brief-text .opening-note {margin-top:5px}
   .guide .decision-column .choice[data-open=true] .hall-time,
   .guide .decision-column .choice[data-open=true] .hall strong {padding-block:2px}
   .guide .decision-column .choice[data-open=true] .forehead {margin-top:3px;padding-top:1px}
@@ -1454,3 +1454,51 @@ body:not(.is-planning) .guide {padding-top:env(safe-area-inset-top);padding-bott
 .ledger .value-comparison {margin-block:12px;padding:10px 12px;color:#dcecff;background:#0e1a31;border-radius:10px;font-size:13px;line-height:1.45}
 .ledger .value-comparison p {margin-block:6px;color:#c4d6ef}
 .ledger .value-comparison summary {min-height:40px}
+
+.guide .receipt p.discovery {color:#ebf4ff;line-height:1.32;margin:5px 0 0;padding-left:9px;border-left:2px solid #6ccaba}
+.guide .receipt .discovery b {white-space:nowrap}
+.guide .choice .peak-tools button {min-width:0;white-space:normal;line-height:1.2}
+@media (max-width:480px) {
+  .guide .decision-column .choice[data-current=sales] .answers {display:grid;grid-template-columns:.82fr 1.25fr 1.1fr}
+  .guide .decision-column .choice[data-current=sales] .answers button {overflow-wrap:normal;hyphens:auto}
+}
+
+.guide .plan-scroll.path-after {display:grid;grid-template-columns:minmax(0,1fr);align-content:start}
+.guide .plan-scroll.path-after>.equity-path {order:1;margin-top:8px}
+.guide .plan-scroll.path-after>.guide-links,.guide .plan-scroll.path-after>.back-plan {order:2}
+
+/* The first column holds labels. Give long project names a full line
+   on phones and align their amounts with the three scenario headers. */
+@media(max-width:420px) {
+  .guide .ledger .scenario {grid-template-columns: minmax(0,1.48fr) repeat(3,minmax(0,1fr))}
+  .guide .ledger .scenario[data-try=project]>b {grid-column:1/-1}
+  .guide .ledger .scenario[data-try=project]>span:nth-child(2) {grid-column:2}
+  .guide .pair-control {grid-template-columns:16px minmax(0,1fr);gap:0 6px;margin-bottom:5px}
+  .guide .pair-control select {grid-column:2;min-height:40px}
+  #game .guide #guide-choice[data-select=project] {font-size:14px;padding-inline:5px}
+  #game .guide #guide-choice[data-long=true] {height:54px;line-height:1.2}
+  #game.finished #reports>.inf-tabs {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px}
+  #game.finished #reports>.inf-tabs button {padding:4px 1px;line-height:1.15;white-space:normal}
+  #game .final .entry>b>.up,#game .final .entry>b>.down {white-space:nowrap}
+  #game .final .entry>b {flex-shrink:0}
+  .final .opportunity {padding-bottom:6px;margin-bottom:8px}
+  .final .opportunity p {margin-block:4px}
+  .final .opportunity strong {font-size:15px}
+  .final .finish-total[data-exit=false] {margin-block:4px}
+  .final .finish-total[data-exit=false]>div {width:auto}
+  #game .final .equity-path {margin-bottom:4px}
+  #game .final .equity-path .path-figure svg {height:60px}
+}
+@media(max-width:365px) {
+  #game .guide .plan-scroll.path-after .receipt .decision-result {display:none}
+  #game .guide .plan-scroll.path-after .receipt .impact-detail {display:block}
+  #game .guide .plan-scroll.path-after .current-case .problem {margin-block:3px}
+}
+
+@media(max-width:365px) and (max-height:680px) {
+  #game .final .equity-path {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:6px}
+  #game .final .equity-path .path-figure svg {height:46px}
+  #game .final .equity-path .path-figure small:nth-child(2) {display:none}
+  #game .final .equity-path .path-key>span {line-height:1.3}
+  #game .final .restart-month {margin:4px 0;padding:9px}
+}

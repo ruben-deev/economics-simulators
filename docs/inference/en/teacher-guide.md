@@ -44,7 +44,9 @@ In a fresh game on `замер-59`, open Contract before the first turn. Switch 
 
 Once the cache is ready, compare both operating modes and check hours per million successes, revenue and profit. Repeat at a market shift. Then compare compressing both models with compressing Lite alone. Check cost per successful agent task.
 
-From month six there can be a second highlighted question. Open both, explain the risk of each change and use Why? for the underlying trade-off.
+From month six, ask the group to choose an operating problem. If the cloud bill has risen, for example, how long will the company need the extra capacity? Before opening Options, propose two responses and identify a condition that would favor each one. Try a third idea under All questions. Compare your forecast with next month’s report.
+
+To explore a surprise, use market `2026-w52`. Set the cloud limit to 24 GPUs in M1 and offer 15% off overnight in M2. Leave everything else unchanged. How many daytime orders would the company have turned away without the discount? Why is the change in revenue different from the value of those orders?
 
 When a postgame alternative is available, compare the forecast with actual profit impact over the same three months. Select a different bar. Examine the main profit drivers and the effect on equity of reverting at that point. Open Compare paths to see when the runs diverged.
 

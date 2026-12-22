@@ -405,8 +405,8 @@ export function marketPosition(r, start = r) {
   const position = say(`Цена на рынке — ${base}${rateText(m.index,0)} от стартовой. Твои цены${both ? '' : ' (вход / выход)'} ${rates}.`,
     `Market rates at ${base}${rateText(m.index,0)} of launch prices. Your rates${both ? '' : ' (in / out)'} are ${rates}.`);
   return position + (m.version > r.generation ? say(
-    ` На рынке уже V${m.version+1}, у тебя V${r.generation+1}.`,
-    ` The market offers V${m.version+1}. You run V${r.generation+1}.`) : '');
+    ` В М${r.month} на рынке была V${m.version+1}, у тебя V${r.generation+1}.`,
+    ` In M${r.month}, V${m.version+1} was available. You ran V${r.generation+1}.`) : '');
 }
 
 // This is an accounting bridge, not a claim that one price caused the

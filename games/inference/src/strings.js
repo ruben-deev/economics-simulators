@@ -1,7 +1,7 @@
 export const STRINGS = {
   archive:{ru:'По месяцам',en:'Monthly detail'},
   welcomeTitle: { ru: 'Ты продаёшь доступ к ИИ', en: 'You sell access to AI models' },
-  welcomeRole: { ru: 'Компании подключают твои модели по API. Например, в чате магазина ИИ отвечает покупателям. Магазин платит за каждый токен — фрагмент вопроса или ответа.', en: 'Companies use your models through an API. A retailer, for example, uses one to answer shoppers’ questions. It pays for each token, a small piece of a question or reply.' },
+  welcomeRole: { ru: 'Магазин подключил твой ИИ по API. В чате покупатели ждут ответа сразу. Разобрать отзывы за день можно ночью. Магазин платит за токены — фрагменты запросов и ответов.', en: 'A retailer uses your API. Shoppers need instant replies in chat. Summaries of the day’s reviews can wait until night. The retailer pays per token, a small piece of a request or reply.' },
   welcomeTurn: { ru: 'Один ход занимает месяц.', en: 'Each turn covers one month.' },
   welcomeGoal: { ru: 'Цель — максимальная стоимость компании через 36 месяцев. Если в конце месяца на счёте минус, бизнес придётся продать.', en: 'Maximize equity value over 36 months. If you end a month short of cash, you’ll have to sell.' },
   welcomeTension: { ru: 'Дать скидку за перенос?', en: 'Offer an overnight discount?' },

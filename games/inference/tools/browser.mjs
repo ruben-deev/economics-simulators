@@ -11,7 +11,7 @@ const lines = [];
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN });
   const url = (process.env.AUDIT_ROOT || 'http://127.0.0.1:8080') + '/games/inference/';
-  const offline = pathToFileURL(path.resolve('games/inference/dist/inference-ai-simulator-v9.3.0.html')).href;
+  const offline = pathToFileURL(path.resolve('games/inference/dist/inference-ai-simulator-v9.4.0.html')).href;
   const errors = [];
   for (const [width, lang, target] of [
     [1440, 'ru', url],
@@ -219,7 +219,7 @@ const lines = [];
       await p.click('[data-tab=result]');
       await check('review');
       lines.push(await p.locator('#result-line').inputValue());
-      assert.match(lines[lines.length - 1], /^INFERENCE·9\|v9\.3\.0\|.+\|36\|#/);
+      assert.match(lines[lines.length - 1], /^INFERENCE·9\|v9\.4\.0\|.+\|36\|#/);
 
       const invite = await p.locator('#result-url').inputValue();
       assert.equal(invite, target === offline ? '2026-w52' : url + '?lang=' + lang + '&code=2026-w52');

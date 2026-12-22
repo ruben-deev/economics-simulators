@@ -258,7 +258,7 @@ const deskKeys = () => ({
   flow: say('Спрос', 'Demand'),
   pnl: 'P&L',
   cash: say('Деньги', 'Cash'),
-  value: say('Стоимость', 'Value'),
+  value: say('Оценка бизнеса', 'Valuation'),
   history: say('История', 'History'),
   investments: say('Окупаемость', 'Payback'),
   outlook: say('Рынок', 'Market'),
@@ -437,7 +437,72 @@ function monthlyHeadline(start, r) {
     why:facts.join('<br>') };
 }
 
-// The same explanation appears after the move and in the monthly archive.
+// Compare like with like: the same edit versus the same previous policy,
+// first under expected demand and then under the realized demand draw.
+function decisionInsight(edits,a,b,drivers,gap) {
+  if (!edits.length) return '';
+  const flipped=Math.round(a.profit)*Math.round(b.profit)<0;
+  if (!flipped && Math.abs(gap)<Math.max(4000,Math.abs(a.profit)*.5)) return '';
+  const driver=drivers.find(x=>x.delta*gap>0);
+  if (!driver) return '';
+  const qty=v=>num(v,2)+say(' млн','M');
+  const diff=(label,key)=>label+' '+colored(a[key])+' → '+colored(b[key])+'.';
+  const night=edits.length===1 && edits[0].key==='night';
+  const benefit=x=>x.b.dayRejected-x.r.dayRejected;
+  const more=b.b.tasks>a.b.tasks;
+  const pressure=b.b.dayRejected-a.b.dayRejected;
+  if(driver.key==='revenue') {
+    const sales=diff(say('Δ выручки','Revenue impact'),'revenue');
+    if(night && b.moved>.005 && benefit(b)>.005 && pressure>.005 && benefit(b)-benefit(a)>.005 && gap>0) {
+      const expected=a.b.dayRejected<.005
+        ? (more ? say('Спрос превысил прогноз. Днём не хватило GPU.', 'Demand beat the forecast. Daytime capacity ran short.')
+          : say('По прогнозу днём хватало GPU.', 'We expected enough capacity during the day.'))
+        : say(`Без скидки ждали ${qty(a.b.dayRejected)} отказов днём.`,`We expected ${qty(a.b.dayRejected)} daytime rejections under the old rate.`);
+      return expected+' '+say(`Перенос на ночь сократил отказы с ${num(b.b.dayRejected,2)} до ${qty(b.r.dayRejected)}.`,
+        `Shifting work overnight cut daytime rejections from ${qty(b.b.dayRejected)} to ${qty(b.r.dayRejected)}.`)+' '+sales;
+    }
+    if(night && b.moved>.005 && benefit(b)>=0 && benefit(a)-benefit(b)>.005 && gap<0) {
+      return (b.b.dayRejected<.005 ? say('Днём хватило бы места и при прежнем тарифе. Скидку получили и прежние клиенты.',
+        'Daytime demand would have fit at the previous rate. Existing night customers got the discount too.')
+        : say(`Перенос на ночь освободил место для ${qty(benefit(b))} задач вместо ${qty(benefit(a))}.`,
+          `Moving work overnight saved ${qty(benefit(b))} daytime orders vs ${qty(benefit(a))} forecast.`))+' '+sales;
+    }
+    const units=b.filled-a.filled;
+    if(Math.abs(units)>=.005 && gap*units>0) {
+      const constraint=Math.abs(pressure)>.005 && Math.sign(benefit(b)-benefit(a))===Math.sign(units);
+      const what=constraint ? say(`При старом плане дневные отказы составили бы ${qty(b.b.dayRejected)} вместо ${qty(a.b.dayRejected)}.`,
+            `Under the old plan, daytime rejections would have been ${qty(b.b.dayRejected)} vs ${qty(a.b.dayRejected)} forecast.`)
+        : say(`Изменение числа выполненных задач · прогноз ${qty(a.filled)}, факт ${qty(b.filled)}.`,
+            `Change in tasks served · ${qty(a.filled)} forecast, ${qty(b.filled)} actual.`);
+      return what+' '+sales;
+    }
+    // Realized revenue per task includes discounts, service credits and mix.
+    // Avoid attributing its movement to a particular tariff without evidence.
+    if ([a.r,a.b,b.r,b.b].every(x=>x.filled>0)) {
+      const rate=x=>x.revenue/(1000*x.filled);
+      const change=x=>rate(x.r)-rate(x.b);
+      if (Math.abs(change(b)-change(a))>=.005)
+        return say('Δ выручки за 1 000 задач','Revenue impact per 1,000 tasks')+
+          ' '+colored(change(a),2)+' → '+colored(change(b),2)+'. '+sales;
+    }
+    return say('С прежним планом выручка составила бы ','The previous plan would have generated ')+
+      dollarsExact(b.b.revenue)+say(', с новым ',', the new plan ')+dollarsExact(b.r.revenue)+'. '+sales;
+  }
+  if(driver.key==='cloud') {
+    const forecast=a.b.standby+a.b.cloudCost, observed=b.b.standby+b.b.cloudCost;
+    return say(`При старом плане облако стоило бы ${dollarsExact(observed)} вместо ${dollarsExact(forecast)}.`,
+        `The old plan would have cost ${dollarsExact(observed)} in cloud fees vs ${dollarsExact(forecast)} forecast.`)
+      +' '+diff(say('Экономия','Savings'),'cloud');
+  }
+  if(driver.key==='tax') return diff(say('Влияние налога на прибыль','Tax impact on profit'),'tax');
+  const direction=more ? say('выше','above') : say('ниже','below');
+  const pct=a.b.tasks ? Math.round(Math.abs(b.b.tasks/a.b.tasks-1)*100) : 0;
+  return (pct ? say(`Спрос при прежнем плане на ${pct}% ${direction} прогноза. `,
+    `Demand under the old plan was ${pct}% ${direction} forecast. `):'')+
+    diff(say('Экономия на расходах без облака и налогов','Savings excluding cloud and tax'),'other');
+}
+
+
 export function gapExplanation(start, r) {
   const { edits, keptNight, expected: a, observed: b, drivers, gap } = decisionGap(start,r);
   const effect = !!b.b;
@@ -534,7 +599,9 @@ export function gapExplanation(start, r) {
     ${effect ? row(singleNight || keptNight ? say('База · скидка ','Base · discount ')+against+'%' : say('К прежнему плану','Vs previous plan'),
       say('Прогноз','Forecast'),say('Факт','Actual'),v=>v) +
       (night ? row(say('Δ переноса','Δ shifted'),a.moved,b.moved,changeQty) +
-        row(say('Δ новых','Δ new'),a.added,b.added,changeQty) : '') +
+        row(say('Δ новых','Δ new'),a.added,b.added,changeQty) +
+        row(say('Отказы днём · база','Daytime rejections · base'),a.b.dayRejected,b.b.dayRejected,quantity) +
+        row(say('Отказы днём · план','Daytime rejections · plan'),a.r.dayRejected,b.r.dayRejected,quantity) : '') +
       row(say('Δ обслуженных','Δ served'),a.filled,b.filled,changeQty) : ''}
     ${row(say('Вклад в прибыль','Profit drivers'),say('Прогноз','Forecast'),say('Факт','Actual'),v=>v)}
     ${Object.keys(labels).map(k=>row(k==='cloud' && !effect ? say('Облако','Cloud') : labels[k],a[k],b[k])).join('')}
@@ -546,7 +613,8 @@ export function gapExplanation(start, r) {
       : say('Один план при прогнозном и фактическом спросе.','The same plan under forecast and actual demand.')}
     ${say('Экономия со знаком плюс.','Savings are positive.')}</p>`;
   const headline = monthlyHeadline(start,r);
-  return { lead, why: why.join(' '), detail, company, reason, effect, surprise, planNote, relief, edits, keptNight, base: b.b, headline };
+  const insight = decisionInsight(edits,a,b,drivers,gap);
+  return { lead, insight, why: why.join(' '), detail, company, reason, effect, surprise, planNote, relief, edits, keptNight, base: b.b, headline };
 }
 
 // A condensed statement for the unopened ledger. Every line reconciles
@@ -703,7 +771,7 @@ export function deskView(s, prior, pred, key, view) {
     const gap = gapExplanation(start,r);
     body = `${gap.headline ? `<div class="month-alert">${gap.headline.lead}<p>${gap.headline.why}</p></div>` : ''}
       <details class="gap-archive"><summary>${say('Прогноз и факт','Forecast vs actual')} · M${month}</summary>
-      ${gap.effect ? gap.company + '<p>'+gap.reason+'</p>' : ''}<p>${gap.lead}</p><p>${gap.why}</p>${gap.detail}</details>` + body;
+      ${gap.effect ? gap.company + '<p>'+gap.reason+'</p>' : ''}<p>${gap.lead}</p>${gap.insight ? `<p>${gap.insight}</p>` : ''}<p>${gap.why}</p>${gap.detail}</details>` + body;
   }
   const compareLabel =
     changes.length || base !== old
@@ -902,7 +970,7 @@ export function leversRail(s, r, key, nextTopic) {
     );
   });
   return `<aside class="control-rail"><div class="desk-heading"><b>${say('Решения', 'Decisions')}</b>${edits.length ? `<button data-action="reset">↶ ${t('reset')}</button>` : `<span>M${r.month}</span>`}</div>
-   <div class="keycode"><span>● ${say('Выбрано', 'Selected')}</span><span>◆ ${say('Внимание', 'Review')}</span><span>● ${say('Изменено', 'Edited')}</span></div>
+   <div class="keycode"><span>● ${say('Открыто', 'Open')}</span><span>◆ ${say('Сравнить', 'Compare')}</span><span>● ${say('Изменено', 'Edited')}</span></div>
    ${['burst', 'night', 'input', 'output', 'batchDeal', 'billing', 'portfolio', 'service', 'sales'].map(row).join('')}
    ${Object.keys(SWITCHES)
      .filter((k) => switchReady(s, k))

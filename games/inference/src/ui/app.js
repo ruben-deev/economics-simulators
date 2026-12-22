@@ -767,6 +767,7 @@ function render() {
     const sameMonth = Number(scroller?.dataset.month) === prediction.month;
     const sameTopic = sameMonth && scroller.querySelector('.choice')?.dataset.current === topic;
     const scroll = sameTopic ? scroller.scrollTop : 0;
+    const controlY = sameTopic ? scroller.querySelector('.quick-steps')?.getBoundingClientRect().top : null;
     const receiptOpen = sameMonth && scroller.querySelector('.receipt details')?.open;
     const offsets = slots.map((k) => document.querySelector(k)?.scrollTop || 0);
     const whyOpen = document.querySelector('.choice')?.dataset.current === topic && document.querySelector('.why-now')?.open;
@@ -788,10 +789,18 @@ function render() {
       if (receiptOpen && updated.querySelector('.receipt details')) updated.querySelector('.receipt details').open = true;
       // Keep the row under the player's finger during consecutive +/- taps.
       if (sameTopic && updated.querySelector('.quick-steps')) {
-        for (const style of ['tight','defer-plant','short-receipt'])
+        for (const style of ['tight','defer-plant','short-receipt','path-after'])
           updated.classList.toggle(style,scroller.classList.contains(style));
       } else fitForecast(updated);
       updated.scrollTop = scroll;
+      if (controlY != null) {
+        const control=updated.querySelector('.quick-steps');
+        if (control) {
+          const delta=control.getBoundingClientRect().top-controlY;
+          if (scroll+delta<0) control.style.paddingTop=-(scroll+delta)+'px';
+          updated.scrollTop=Math.max(0,scroll+delta);
+        }
+      }
     }
     renderModal();
     paintTrends();
@@ -925,8 +934,8 @@ function renderModal() {
         say('Время GPU нельзя накопить. За свои и арендованные GPU платишь даже ночью. В облаке оплачиваешь готовность и часы использования, в том числе резерв от очередей. На графиках G1 — мощность одного GPU первого поколения.',
           'Unused GPU time expires. Owned and leased GPUs cost money even when idle. In the cloud, you pay a standby fee and an hourly rate, including capacity held to prevent queues. G1 is the capacity of one first-generation GPU.'),
         say(
-          'Один ход — месяц. В «Решениях» можно менять несколько параметров за ход. Синий цвет отмечает открытый вопрос, жёлтый ромб — риск или возможность, зелёный — твои изменения.',
-          'Each turn covers one month. Edit as many settings as you like in Decisions. Blue marks the active choice, amber flags a risk or opportunity, and green shows your edits.',
+          'Один ход — месяц. В «Решениях» можно менять несколько параметров за ход. Синим отмечен открытый вопрос, жёлтым ромбом — что ещё стоит проверить, зелёным — твои изменения.',
+          'Each turn covers one month. Edit as many settings as you like in Decisions. Blue marks the open question. The amber diamond suggests another angle to check. Green marks your edits.',
         ),
         say(
           'Спрос может отличаться от прогноза. После хода сравни прибыль с прогнозом, а эффект решения — с альтернативным планом на том же рынке.',
@@ -1206,6 +1215,10 @@ async function onClick(e) {
   }
   if (x.pane || x.period || x.month || x.drill || x.drivers || x.factLedger !== undefined) {
     if (x.pane) {
+      if (x.pane === 'scenarios' && view.pane === 'investments' && !game.done) {
+        view.fact = false;
+        view.month = null;
+      }
       view.pane = x.pane;
       view.investment = null;
     }
@@ -1476,9 +1489,16 @@ function fitForecast(plan) {
   const reserve = plan.querySelector('.quick-steps') && !plan.querySelector('.profit-explain[data-drivers=plan]') ? 45 : 0;
   const crowded = () => forecast.getBoundingClientRect().bottom + 4 + reserve >
     plan.getBoundingClientRect().top + plan.clientHeight + plan.scrollTop;
-  plan.classList.remove('tight','defer-plant','short-receipt');
-  for (const style of ['tight','defer-plant','short-receipt']) {
+  plan.classList.remove('tight','defer-plant','short-receipt','path-after');
+  for (const style of ['tight','defer-plant','short-receipt','path-after']) {
     if (!crowded()) break;
+    if (style==='path-after') {
+      // Only move the full chart below the decision if the four main
+      // figures themselves would be outside the usable viewport.
+      const strip=plan.querySelector('.outlook');
+      if (!strip || strip.getBoundingClientRect().bottom+3<=
+        plan.getBoundingClientRect().top + plan.clientHeight + plan.scrollTop) break;
+    }
     plan.classList.add(style);
   }
 }
@@ -1847,7 +1867,7 @@ function showReview(state) {
     valueName(opportunity.key,opportunity.before)+' → '+valueName(opportunity.key,opportunity.after);
   const win = opportunity.delta >= .5;
   lead.innerHTML = `<div class="opportunity">
-    <strong>${win ? say('Самая дорогая упущенная возможность','Biggest missed opportunity') :
+    <strong>${win ? say('Упущенная возможность','Biggest missed opportunity') :
       say('Ни одна из проверенных замен не повысила стоимость','None of the alternatives increased equity value')}</strong>
     ${win ? `<p>M${opportunity.month} · ${names[opportunity.key]} · ${bestMove}</p>
       <p>${result} <b>${usd(score(state))} → ${usd(score(opportunity.run))}</b> · ${signed(opportunity.delta)}</p>
