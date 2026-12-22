@@ -1,6 +1,6 @@
 import { available, CHANNELS, CLASSIC_CAPITAL } from './growth.js';
 // USD, hours and millions of logical tasks. Windows are 6 h × 30 days.
-export const VERSION = '11.1.0';
+export const VERSION = '11.2.0';
 export const START = CLASSIC_CAPITAL;
 export const HOURS = 180;
 export const cap = (v, a, b) => Math.min(b, Math.max(a, v));

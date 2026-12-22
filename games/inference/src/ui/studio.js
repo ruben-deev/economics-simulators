@@ -2,11 +2,24 @@ import { t } from '../../../../shared/i18n.js';
 import { num } from '../../../../shared/format.js';
 import { available, traceReady, CHANNELS, recordOf, openingValue, readiness } from '../model/growth.js';
 import { step } from '../model/engine.js';
-import { say, usd, signed, lineItem } from './render.js';
+import { say, usd, signed, lineItem, valueName } from './render.js';
 import { cloudBook, cloudSignal, cloudRecap } from './cloud.js';
 import { hallScene, twinHall } from './center.js';
 
-export function pilotIntro(s, r) {
+export function pilotIntro(s, r, invitation='') {
+  if(s.lab && !s.legacy11)return `<section class="briefing first-cloud">
+    <div class="panorama" aria-hidden="true">${hallScene(r,2,'open-day')}${hallScene(r,0,'open-night')}</div>
+    <div class="brief-text">${invitation}
+    <h1>${say('Твоя компания на 8 GPU', 'Your first eight GPUs')}</h1>
+    <p>${say('Ты продаёшь доступ к языковой модели через API. Разработчики платят за токены в запросах и ответах. Расходы на команду и GPU остаются даже в часы простоя.',
+    'You own a small AI cloud. Developers pay for each token your model reads and generates through its API. You pay for the GPUs and your team even when traffic slows at night.')}</p>
+    <div class="resources"><div><b>${usd(s.cash)}</b>${say('на счёте', 'cash')}</div>
+    <div><b>${usd(openingValue(s))}</b>${say('стоимость компании', 'equity value')}</div></div>
+    <p>${say('Цель — продать компанию как можно дороже через три года. Если в конце месяца на счёте минус, компанию придётся продать.', 'Build the most valuable company you can in three years. End any month short of cash and you’ll have to sell.')}</p>
+    <div class="mission"><p>${r.loss>=1?say(`Днём не хватает GPU. В первый месяц под угрозой ${usd(r.loss)} выручки. Стоит ли платить за чужие мощности?`,
+    `Peak demand puts ${usd(r.loss)} of first-month sales at risk. Is it worth renting extra GPUs by the hour?`):
+    say('Сколько стоит держать запас GPU на случай пика?', 'How much would you pay for standby capacity?')}</p></div>
+    <button class="btn primary" data-action="start">${say('Выбрать запас GPU','Set peak capacity')} →</button></div></section>`;
   return `<section class="briefing">
     <div class="panorama" aria-hidden="true">${hallScene(r, 2, 'open-day')}${hallScene(r, 0, 'open-night')}</div>
     <div class="brief-text"><h1>${say('Свой облачный сервис', 'Your first GPU cloud')}</h1>
@@ -58,13 +71,13 @@ export function pilotTurn(s, r, buttons, stored, view) {
     <div class="between agenda"><span class="stage">${t('month')} 1 / 36</span><span>8 GPU · Lite</span></div>
     <div class="current-case"><h2>${say('Сколько GPU взять на пик?', 'How many extra GPUs for peak demand?')}</h2>
     <p class="problem">${say(
-      `Пик покроет другой провайдер. Каждый GPU стоит ${fee} в месяц за готовность и ${usd(r.market.spot, 2)} за час работы.`,
-      `A partner handles overflow. Each costs ${fee} a month on standby plus ${usd(r.market.spot, 2)} per hour in use.`,
+      `В облаке каждый дополнительный GPU стоит ${fee} в месяц за готовность и ${usd(r.market.spot, 2)} за час работы.`,
+      `Each extra cloud GPU costs ${fee} a month on standby plus ${usd(r.market.spot, 2)} per hour in use.`,
     )}</p></div>
     ${twinHall(r, 'pilot')}
     <div class="control-title">${say('Лимит облака · GPU', 'Cloud limit · GPUs')}</div>${buttons}
     <div class="pilot-math" aria-live="polite">
-      ${stat(say('Потери за месяц', 'Lost sales · month'), usd(r.loss, 0))}${stat(say('Счёт за облако', 'Cloud bill'), usd(bill, 0))}
+      ${stat(say('Упущенная выручка', 'Lost sales'), usd(r.loss, 0))}${stat(say('Счёт за облако', 'Cloud bill'), usd(bill, 0))}
       ${stat(say('Прогноз прибыли', 'Forecast profit'), signed(r.profit))}
     </div>
     <div class="pilot-effect">${
@@ -325,7 +338,24 @@ export function channelCase(s, r, k) {
     reason + say(` Поддержка стоит ${cost} в месяц.`, ` Support costs ${cost} a month.`),
   ];
 }
-export function channelQuote(s, r, k) {
+export function channelQuote(s, r, k, previous) {
+  if (s.lab && !s.legacy11 && k==='agent'){
+    // A chain upgrade retains API support. Roll back this field alone.
+    const from = s.policy.agent, to = r.d.agent;
+    const same = from===to;
+    const a = same && !to ? step(s,{...r.d,agent:1},true).report : r;
+    const b = same ? (to ? step(s,{...r.d,agent:0},true).report : r)
+      : previous || step(s,{...r.d,agent:from},true).report;
+    const segment = a.segments[3].revenue-b.segments[3].revenue;
+    const labor = b.payroll-a.payroll;
+    return `<div class="mini-lab channel-quote"><b>${t(k)} · ${valueName(k,b.d.agent)} → ${valueName(k,a.d.agent)}</b>
+      ${lineItem(say('Изменение выручки от агентов','Agent revenue change'),signed(segment))}
+      ${lineItem(say('Прочая выручка','Other revenue'),signed(a.revenue-b.revenue-segment))}
+      ${lineItem(say('Изменение расходов на поддержку','Change in support costs'),usd(-labor))}
+      ${lineItem(say('Изменение чистой прибыли','Change in net income'),signed(a.profit-b.profit))}
+      ${lineItem(say('Изменение остатка денег','Change in closing cash'),signed(a.cash-b.cash))}
+      ${say('Заказы агентов оплачиваются в следующем месяце.','Agent customers pay the following month.')}</div>`;
+  }
   const c = CHANNELS[k];
   const on = r.d[k] ? r : step(s, { ...r.d, [k]: 1 }, true).report;
   const off = r.d[k] ? step(s, { ...r.d, [k]: 0 }, true).report : r;

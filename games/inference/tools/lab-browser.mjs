@@ -184,8 +184,11 @@ try {
     const done = await saved();
     const end = readRun(done.log);
     assert.equal(Math.round(end.history.at(-1).equityValue), 11460676);
-    await page.waitForSelector('.opportunity [data-restart]', { timeout: 65000 });
+    await page.waitForSelector('.run-story');
     await shot('end');
+    await click('[data-action=analysis]');
+    await page.waitForSelector('.opportunity [data-restart]', { timeout: 65000 });
+    await shot('details');
     await el('.lab-summary').scrollIntoViewIfNeeded();
     await shot('recap');
     await click('.opportunity [data-restart]');

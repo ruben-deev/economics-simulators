@@ -1,3 +1,5 @@
+import { fleetDrawing } from './center.js';
+import { benchmark } from '../model/lab.js';
 import { t } from '../../../../shared/i18n.js';
 import { num } from '../../../../shared/format.js';
 import { readiness, footprint, available } from '../model/growth.js';
@@ -167,6 +169,22 @@ export function capacityTerms(s, r) {
 
 export function cloudBook(s, r) {
   const stats = readiness(s);
+  if(s.lab && !s.legacy11) {
+    const initial=benchmark(s.history[0]), current=benchmark(r);
+    const total=Math.max(1,r.revenue);
+    const sales=r.segments.filter(x=>x.tasks>0).sort((a,b)=>b.revenue-a.revenue);
+    return `<section class="book fleet-profile">
+      <button class="fleet-image" data-drill="fleet">
+        <b>${r.owned+r.rented} GPU · V${r.generation+1} <span>${say('Парк','Fleet')} ↗</span></b>
+        ${fleetDrawing(r)}
+        <span><i>${say('Свои','Owned')} ${r.owned}</i><i>${say('Аренда','Leased')} ${r.rented}</i>${r.pendingUnits?' +'+r.pendingUnits+' ↗':''}</span>
+      </button>
+      ${r.month>=13?`<button data-testlab data-pick="portfolio" class="impact-strip">API · 16 GPU · ${say('к М1','vs M1')} ×${num(current.solved/initial.solved,2)} ↗</button>`:''}
+      <b>${say('Прогноз выручки','Revenue forecast')} · M${r.month}</b>
+      ${sales.map(x=>`<div class="mix-row" style="--width:${Math.max(0,Math.min(100,x.revenue/total*100))}%">${lineItem(t(x.id),usd(x.revenue))}</div>`).join('')}
+      ${products.filter(k=>stats[k]&&!r.d[k]).map(k=>`<button class="impact-strip" data-pick="${k}">${t(k)} · ${say('Запустить','Launch')} ↗</button>`).join('')}
+    </section>`;
+  }
   return `<section class="book"><button class="impact-strip" data-drill="fleet">${say('Парк', 'Fleet')} · ${r.owned + r.rented} GPU ↗</button>
     ${lineItem(say('Свои', 'Owned'), r.owned)}${lineItem(say('Аренда', 'Leased'), r.rented)}
     ${r.pendingUnits ? lineItem(say('В пути', 'On order'), r.pendingUnits) : ''}

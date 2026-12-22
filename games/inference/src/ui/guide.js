@@ -1,3 +1,4 @@
+import { currentLab, chapter, development } from './journey.js';
 import { capacityTerms } from './cloud.js';
 import { pilotIntro, pilotTurn, growthIssue, cohortCase, channelCase, channelQuote, serviceSignal } from './studio.js';
 import { labCase, labPanel, productDetails } from './lab.js';
@@ -588,22 +589,32 @@ export function receipt(s, prior, marketOffset = null) {
 
   const impact = decisionResult(r,base,edits);
   const cashLine = cashTiming(prior,r,true);
+  const pulse = development(s);
+  const milestone = pulse && !contrast && !insight && !headline && !surprise;
+  const started = currentLab(s) && r.month===1 && base && r.d.burst && !contrast && !insight && !headline && !surprise;
+  const firstResult = started ? `<p class="receipt-impact">${say(`М1 · Прибыль ${whole(r.profit)}. Эффект облака ${deltaText(r.profit-base.profit)}.`,`M1 · Net income ${whole(r.profit)}. Cloud capacity changed it by ${whole(r.profit-base.profit)}.`)}</p>
+    <p>${say(`С облаком ты обслужил на ${taskCount(r.filled-base.filled)} задач больше. Счёт за облако — ${whole(r.standby+r.cloudCost)}.`,
+      `You served ${taskCount(r.filled-base.filled)} more jobs. The cloud bill came to ${whole(r.standby+r.cloudCost)}.`)}</p>`:'';
   const main = contrast || (headline
     ? `<p class="receipt-impact">${headline.lead}</p><p class="gap-reason">${headline.why}</p>`
     : company + (insight && !surprise ? '' : `<p class="gap-reason${!surprise && effect ? ' secondary-reason' : ''}">${reason}${surprise ? ' '+planNote : ''}</p>`) +
       (effect ? `<p class="receipt-impact">${lead}</p>` : ''));
+  const quiet = currentLab(s) && r.month>=3 && !headline && !contrast && !insight && !surprise && !edits.length;
+  const compact = firstResult || (quiet ? `<div class="quiet-month"><b>M${r.month} · ${t('profit')} ${amountDelta(r.profit)}</b> ${pulse || (launched?'':say('К прошлому месяцу ', 'Month over month ')+amountDelta(r.profit-trend.profit))}</div>` : '');
   return `${market}<section class="receipt" data-event="${headline?.kind || (surprise?'miss':'forecast')}" aria-label="${t('actual')}">
-    ${main}${insight && (!contrast || reversal) ? `${headline && !contrast ? `<p class="receipt-impact">${lead}</p>` : ''}<p class="discovery">${insight}</p>` : ''}
-    ${impact && !contrast && !insight && ((!headline && !surprise) || r.capex || r.research) ? `<p class="decision-result" data-order="${!!(r.capex || r.research)}">${impact}</p>` : ''}${relief ? `<p class="gap-reason relief">${relief}</p>` : ''}${launched}
-    ${headline || surprise || contrast || insight || r.capex ? '' : cashLine}
+    ${compact || main}${milestone && !quiet ? `<p class="discovery">${pulse}</p>` : ''}${insight && (!contrast || reversal) ? `${headline && !contrast ? `<p class="receipt-impact">${lead}</p>` : ''}<p class="discovery">${insight}</p>` : ''}
+    ${!compact && impact && !contrast && !insight && ((!headline && !surprise) || r.capex || r.research) ? `<p class="decision-result" data-order="${!!(r.capex || r.research)}">${impact}</p>` : ''}${relief ? `<p class="gap-reason relief">${relief}</p>` : ''}${launched}
+    ${compact || headline || surprise || contrast || insight || r.capex ? '' : cashLine}
     <button class="quiet fact-link" data-fact-ledger>${say('Разобрать прибыль', 'Profit drivers')} ↗</button><details><summary>${headline ? say('Прогноз и факт','Forecast vs actual') : say('Подробнее', 'Details')}${market ? `<span class="market-hint"> · ${t('market')}</span>` : ''}</summary>
+    ${compact ? main : ''}
+    ${pulse && !quiet && !milestone ? `<p>${pulse}</p>` : ''}
     ${contrast ? company + `<p>${reason}</p>` + (headline ? `<p>${headline.why}</p>` : '') + (insight && !reversal ? `<p>${insight}</p>` : '')
       : headline ? company + `<p>${reason}</p>` + (effect && !insight ? `<p>${lead}</p>` : '') : ''}
     ${!contrast && !headline && !surprise ? `<p class="${insight ? 'insight-detail' : 'brief-reason'}">${reason}</p>` : ''}
     ${relief ? `<p class="brief-reason">${relief}</p>` : ''}
     ${effect && why ? `<p>${why}</p>` : ''}
     ${market ? `<div class="brief-reason market-note">${market}</div>` : ''}
-    ${impact ? `<p class="${insight || contrast ? 'insight-detail' : 'impact-detail'}">${impact}</p>` : ''}${headline || surprise || contrast || insight || r.capex ? cashLine : `<div class="cash-detail">${cashLine}</div>`}
+    ${impact ? `<p class="${insight || contrast ? 'insight-detail' : 'impact-detail'}">${impact}</p>` : ''}${compact || headline || surprise || contrast || insight || r.capex ? cashLine : `<div class="cash-detail">${cashLine}</div>`}
     ${incomeBridge(trend,r,base,edits)}
     ${detail}${context ? `<p>${context}</p>` : ''}
     <button class="quiet" data-action="inspect">${say('Открыть отчёт за месяц', 'View monthly report')} →</button></details>
@@ -647,7 +658,7 @@ export function brief(s, prior, r, key, stored, view = {}) {
   const cloudEdit = s.serviceMode && edits.find(x=>x.key==='burst');
   const pendingProject=s.lab && key!=='project' && r.d.project;
   const summary = s.serviceMode && (cloudEdit || pendingProject || edits.length > 1)
-    ? `<div class="plan-net"><span>${cloudEdit
+    ? `<div class="plan-net"><span>${edits.length>1 ? say('Изменений · ','Edits · ')+edits.length : cloudEdit
       ? say('Облако ','Cloud ')+cloudEdit.before+' → '+cloudEdit.after+' GPU'
       : pendingProject ? '✓ '+t(projects[r.d.project-1])+(edits.length>1?' +'+(edits.length-1):'')
       : say('Изменений · ','Edits · ')+edits.length}</span>
@@ -657,7 +668,7 @@ export function brief(s, prior, r, key, stored, view = {}) {
     edits.length > 1 && edits.some((x) => x.key === key)
       ? budget(s, { ...r.d, [key]: s.policy[key] ?? 0 })
       : without;
-  const scene = CHANNELS[key] ? channelQuote(s,r,key) : decisionScene(s, r, key, view, singleBase.rows[0], future, singleBase);
+  const scene = CHANNELS[key] ? channelQuote(s,r,key,singleBase.rows[0]) : decisionScene(s, r, key, view, singleBase.rows[0], future, singleBase);
   const fleet = !available(s,'buy') ? '' : `<div class="fleet-strip">
   <button data-fleet="buy">${say('Свои', 'Owned')} <b>${r.owned}</b></button>
   <button data-fleet="rent">${say('Аренда', 'Leased')} <b>${r.rented}</b></button>
@@ -738,17 +749,17 @@ export function brief(s, prior, r, key, stored, view = {}) {
     ? `<button class="launch-note" data-pick="agent">M${s.month} · ${say('Тест агентов пройден','Agent test passed')} · ${rateText(qualification.score)} ↗</button>`
     : `<button class="launch-note" data-pick="portfolio">M${s.month} · ${say('Тест агентов','Agent test')} · ${rateText(qualification.score)} ${qualification.score<.8 ? say('из требуемых 80%', 'vs 80% required') : say('· нужен длинный контекст','· long context required')} ↗</button>`);
   const signal=testResult || !['workload','agentTrial','crowding','fleetBill','checkCost','yieldNow','shortMix'].includes(agenda.issue) && s.serviceMode && serviceSignal(s,r,key,agenda,prior);
-  const titleLine = `<span class="stage">${t('month')} ${r.month} / 36</span>`;
+  const titleLine = currentLab(s) ? chapter(s,r) : `<span class="stage">${t('month')} ${r.month} / 36</span>`;
   return `${guideHead(!!view.offset || !!s.serviceMode)}
     <div class="workspace${s.serviceMode?s.month===1?' studio follow':' studio':''}" data-sheet="${view.sheet || ''}">
     ${s.serviceMode && s.month===1?'':`<div class="left-column">${leversRail(s, r, key, nextTopic)}</div>`}
     <div class="decision-column">
-    <div class="plan-scroll" data-month="${r.month}">
+    <div class="plan-scroll" data-month="${r.month}" data-race="${!!view.origin}">
     ${first || s.month===view.offset ? `<div class="balance between"><span>${say('Деньги', 'Cash')} <b>${whole(s.cash)}</b></span>
     <button data-drill="value" class="equity-button">${say('Стоимость компании', 'Company value')} ↗ <b>${whole(first ? START : s.history[s.month - 1].equityValue)}</b></button></div>` : ''}
     ${view.retryBanner || ''}
-    ${s.serviceMode && s.month>=3 ? `<button class="compact-value" data-drill="value">${t('cash')} ${usd(s.cash)} · ${say('Стоимость','Value')} ${usd(s.history.at(-1).equityValue)} ↗</button>`:''}
-    ${first || s.month === view.offset ? '' : (s.serviceMode && s.month<3 && !view.origin ? `<div class="balance between"><b>${t('cash')} ${usd(s.cash)}</b>${say('Стоимость','Value')} ${usd(s.history.at(-1).equityValue)}</div>` : equityPanel(s, view.offset, false, view.origin, true)) +
+    ${s.serviceMode && s.month>=3 && !view.origin ? `<button class="compact-value" data-drill="value">${t('cash')} ${usd(s.cash)} · ${say('Стоимость','Value')} ${usd(s.history.at(-1).equityValue)} ↗</button>`:''}
+    ${first || s.month === view.offset ? '' : (s.serviceMode && s.month<3 && !view.origin ? `<div class="balance between"><b>${t('cash')} ${usd(s.cash)}</b>${say('Стоимость','Value')} ${usd(s.history.at(-1).equityValue)}</div>` : equityPanel(s, view.offset, false, view.origin, true, false, view.fork)) +
       (view.retryStart ? '' : receipt(s,prior,view.offset || 0))}
     <section class="choice" data-current="${key}" data-peak="${peak}" data-open="${first}">
       <div class="between agenda">${titleLine}
@@ -835,8 +846,8 @@ function guideHead(practice = false) {
     </div>
 `;
 }
-export function briefing(s, r) {
-  if(s.serviceMode) return guideHead(true)+pilotIntro(s,r)+'</div>';
+export function briefing(s, r, invitation) {
+  if(s.serviceMode) return guideHead(true)+pilotIntro(s,r,invitation)+'</div>';
   if (s.month === 12 || s.month === 27) {
     const order = s.month === 12;
     return `${guideHead(true)}<section class="briefing">

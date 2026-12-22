@@ -31,7 +31,7 @@ const before = (n) =>
 const near = (x, y) => assert.ok(Math.abs(x - y) < 1e-6, `${x} ≠ ${y}`);
 test('The original cloud, finance and replay rules remain independently playable', () => {
   const old = replay(newCloud(code), [{ burst: 8 }, { night: 15 }, { project: 2 }]);
-  assert.deepEqual(readRun(exportRun(old).replace('11.1.0', '10.1.0')), old);
+  assert.deepEqual(readRun(exportRun(old).replace('11.2.0', '10.1.0')), old);
   assert.equal(available(old, 'effort'), false);
   assert.equal(replayPath(reference, old), null);
   assert.deepEqual(readRun(exportRun(reference)), reference);
@@ -39,7 +39,7 @@ test('The original cloud, finance and replay rules remain independently playable
   const x = JSON.parse(exportRun(reference));
   x.moves[12].effort = 256;
   assert.throws(() => readRun(JSON.stringify(x)));
-  assert.throws(() => readRun(exportRun(reference).replace('11.1.0', '10.1.0')));
+  assert.throws(() => readRun(exportRun(reference).replace('11.2.0', '10.1.0')));
 });
 test('One opening control. Bench, reasoning and longer chains appear progressively', () => {
   const first = newLab(code);

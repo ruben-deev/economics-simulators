@@ -31,7 +31,9 @@ function splitEffect(r, base, k) {
     : k === 'effort' ? say('Токены на обдумывание', 'Reasoning tokens') + ' · ' + base.d[k] + ' → ' + r.d[k]
     : valueName(k,base.d[k]) + ' → ' + valueName(k,r.d[k]);
   const amount = v => `<span class="change-amount">${signed(Math.round(v))}</span>`;
-  const price = k === 'billing' ? say('Смена оплаты касается всех услуг.', 'Billing changes across all services.') : '';
+  const payroll=r.payroll-base.payroll;
+  const price = k==='agent' && payroll ? say(`Расходы на поддержку ${payroll>0?'вырастут':'снизятся'} на ${usd(Math.abs(payroll))}.`,
+    `Support costs ${payroll>0?'rise':'fall'} by ${usd(Math.abs(payroll))}.`) : k === 'billing' ? say('Смена оплаты касается всех услуг.', 'Billing changes across all services.') : '';
   const fewer = displaced > 0.01 && other < -1000
     ? say(`На ${volume(displaced)} меньше других задач.`,`You’ll process ${volume(displaced)} fewer jobs elsewhere.`) : '';
   const profit = Math.round(net) === 0 ? 'Чистая прибыль без изменений'
@@ -58,7 +60,23 @@ export function labCase(s, r, k, agenda, view = {}, base) {
           `Projected test score · ${accuracy}. Reach 80% with prefix caching, quantization or a newer model to handle long contexts.`),
     };
   }
+  if(k==='agent' && !s.legacy11 && r.d.agent!==base?.d.agent && base && !r.products.chain && !base.products.chain){
+    const net=r.profit-base.profit;
+    const sales=r.segments[3].revenue-base.segments[3].revenue;
+    const cost=r.payroll-base.payroll;
+    return {
+      headline:say('API для агентов','Agent API')+' · '+valueName(k,base.d[k])+' → '+valueName(k,r.d[k]),
+      reason:say(`Выручка от агентов ${signed(sales)}, расходы на поддержку ${cost>0?'+':''}${usd(cost)}. Чистая прибыль ${signed(net)}. Оплата поступит через месяц.`,
+        `Agent revenue ${signed(sales)}, support costs ${cost>0?'+':''}${usd(cost)}. Net income change ${signed(net)}. Customers pay a month later.`),
+    };
+  }
   if (k === 'effort') {
+    if(r.month===25 && !s.legacy11 && !r.d.effort && r.products.reason){
+      const a=r.products.reason;
+      return {headline:say('Сколько стоит верный ответ?', 'What is a correct answer worth?'),
+        reason:say(`Сейчас ${share(a.first)} решений проходят тест кода с первой попытки. Можно потратить часть мощности на обдумывание. Сравни точность и прибыль.`,
+          `${share(a.first)} of solutions pass the code tests on the first try. Give the model time to reason and compare accuracy with profit.`)};
+    }
     return {
       headline: say('Сколько токенов потратить до ответа?', 'How many tokens for reasoning?'),
       reason: !r.d.effort
@@ -148,6 +166,12 @@ export function labCase(s, r, k, agenda, view = {}, base) {
               `На чтение запросов уходит ${share(a.prompt)} времени GPU. Выбери проект или модель и повтори тест.`,
               `Reading prompts takes ${share(a.prompt)} of GPU time. Try a project or a model and rerun the benchmark.`,
             );
+    if (r.month===13 && !s.legacy11 && profile==='mix' && !launch){
+      const initial=benchmark(s.history[0]);
+      return {headline:say('Сколько задач решат те же 16 GPU?', 'How far can the same 16 GPUs go?'),
+        reason:say(`На одном и том же тесте API в М1 — ${volume(initial.solved)} задач, сейчас — ${volume(a.solved)}. Как изменить этот результат без покупки GPU?`,
+          `On the same API workload, 16 GPUs solved ${volume(initial.solved)} jobs in M1 and ${volume(a.solved)} today. Can you do more without buying hardware?`)};
+    }
     return { headline: launch ? say('Запуск · ', 'Live · ') + launch : headline, reason };
   }
   if (agenda.issue !== 'workload' || ![agenda.primary, agenda.secondary].includes(k)) return;
