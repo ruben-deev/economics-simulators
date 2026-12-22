@@ -156,6 +156,45 @@ export function offerEpoch(m) {
   };
 }
 
+// A market has a finite inventory of workflows. Buyers with repeatable
+// validation can delegate more steps. Urgent and routine jobs tend to
+// stay modular. No term depends on our chosen service or available GPUs.
+export function chainMarket(m) {
+  const { automation, routine, urgent } = m.industry;
+  const integrated = 0.30 + 0.48 * automation + 0.18 * (1 - urgent) - 0.21 * routine;
+  const actions = m.rows[3].volume * (0.54 + 1.44 * automation) * (1 - 0.55 * routine);
+  const unit = 14000 * m.index * (0.65 + automation);
+  return [3, 6].map((steps) => ({
+    steps,
+    pool: actions / steps * (steps === 3 ? 1 - integrated : integrated) *
+      (steps === 6 && m.month < 30 ? 0 : offerEpoch(m).chain),
+    // A verified handoff saves coordination, but never creates more jobs.
+    reservation: steps * unit * (steps === 3 ? 1 : 1 + 0.30 * automation),
+    wait: 22000 + steps * 6800,
+  }));
+}
+
+// Customers compare time and cost per success, including an outside
+// option of keeping their current process. The two rival bids are posted
+// before our quote. Their realized volume, never their bid, depends on it.
+function allocateWork(state, i, kind, pool, weights, reference, share, score, check) {
+  const group = +(i === 1 || i === 3);
+  const bids = state.rivals.map((r,j) => {
+    const fit = j === group ? 1 : 0.5;
+    const efficiency = r.byClient?.[group] || 1;
+    const quote = { ...reference, perSuccess: reference.perSuccess * r.price,
+      latency: reference.latency / Math.sqrt(efficiency) };
+    return fit * r.reputation * score(quote, 1, 0);
+  });
+  const outside = 1 + bids[0] + bids[1];
+  const checked = share / (outside + weights[1]);
+  const free = (1 - share) / (outside + weights[0]) + checked;
+  const won = pool * ((1 - share) * weights[0] / (outside + weights[0]) + checked * weights[1]);
+  const rivals = bids.map(b => pool * free * b);
+  return { kind, pool, won, rivals, idle: pool * free,
+    checked: pool * checked * weights[1], hours: reference.hours, bill: reference.bill, check };
+}
+
 // Model new cohorts as optional deployments competing for a customer's
 // existing work. They do not become free recurring standard API volume.
 export function labOrders(state, m, d, tech, g, rows, offers, workloads) {
@@ -163,33 +202,62 @@ export function labOrders(state, m, d, tech, g, rows, offers, workloads) {
   const epoch = offerEpoch(m);
   const { routine, automation, urgent } = m.industry;
   const core = rows.slice();
-  function add(i, kind, pool, token, verified, reservation, minimum, elastic, check, wait, replace) {
+  const shared = !state.legacy11;
+  // Account for substitutions once, after all cohorts have cleared.
+  // Standard orders and agent jobs have different units.
+  const posted = { portfolio: 3, input: 100, output: 100, billing: 0, effort: 256 };
+  function add(i, kind, pool, token, verified, reservation, minimum, elastic, check, wait, replace, spec, length) {
     const old = offers[i];
-    if (!pool || d[SEGMENTS[i].id] === 0) return;
+    const open = d[SEGMENTS[i].id] !== 0 && (!length || length === d.agent);
+    if (!pool || (!open && !shared)) return;
     const share = d.billing ? m.rows[i].verifiable : 0;
-    const quality = cap((token.success - minimum) / (0.98 - minimum), 0, 1);
     const batch = i === 4 && !!d.batchDeal;
-    // The customer's outside option moves with the two operators' offers.
-    const rival = state.rivals[i === 1 || i === 3 ? 1 : 0];
-    const external = 0.7 + 0.3 * cap(rival.price / m.index, 0.6, 1.6);
     const offPeak = (SEGMENTS[i].profile[0] * Math.max(0, d.night - (batch ? d.batchDeal : 0))) / 100;
-    // Buyers with costly downstream review screen code on the first pass.
-    // Distributed acceptance limits keep each improvement valuable even to
-    // a small Lite provider. The service still bills actual completed work.
-    const first = 1 - token.retry;
-    const eligible = cap((first - (i === 1 ? 0.7 : 0.45)) / (i === 1 ? 0.24 : 0.31), 0, 1);
-    const fit = kind === 'reason' ? 0.045 + 0.955 * eligible * (0.5 + 0.5 * quality) : 0.04 + 0.96 * quality;
     const loyalty = state.reputation[i] * (d.sales === ([1, 3].includes(i) ? 2 : 1) ? 1.3 : 1);
-    // Buyer compares the full invoice per finished job with its alternative,
-    // including the cost of waiting. More computation helps only if it pays.
-    const take = (u) => {
-      const quote = (u.perSuccess * (1 - offPeak)) / (reservation * external);
-      const penalty = 1 + urgent * Math.max(0, u.latency / wait - 0.35) ** 1.4;
-      const value = (fit * loyalty) / penalty;
-      return value / (value + Math.pow(quote, elastic) + 0.32);
+    // Code has to pass first-pass screening. Agent buyers care about
+    // delivering the whole trace before the deadline.
+    const fit = u => {
+      const quality = cap((u.success - minimum) / (0.98 - minimum), 0, 1);
+      const first = 1 - u.retry;
+      const eligible = cap((first - (i === 1 ? 0.7 : 0.45)) / (i === 1 ? 0.24 : 0.31), 0, 1);
+      return kind === 'reason' ? 0.045 + 0.955 * eligible * (0.5 + 0.5 * quality) : 0.04 + 0.96 * quality;
     };
-    const count = pool * ((1 - share) * take(token) + share * take(verified));
-    const mix = ratio(pool * share * take(verified), count);
+    const waitCost = u => 1 + urgent * Math.max(0, u.latency / wait - 0.35) ** 1.4;
+    let count, mix, award;
+    if (shared) {
+      const q = m.rows[i];
+      const unit = length
+        ? workflow(spec, posted, {}, m.version, q.context, length)
+        : taskUnit(spec, posted, {}, m.version, q.context);
+      const score = (u, affinity, cut) => {
+        return affinity * fit(u) / waitCost(u) * (reservation / (u.perSuccess * (1 - cut))) ** elastic;
+      };
+      // The reference bid never inherits the player's night or batch discount.
+      const cut = batch ? d.batchDeal / 100 + offPeak : offPeak;
+      // Outcome pricing shifts the risk of a failed run to the seller.
+      // Use the ordinary verification preference, scaled by run failure.
+      const certainty = length ? 1 + (1 - token.success) * (2 * automation - 0.35) : 1;
+      const bids = [token, verified].map((u,j) => open ? score(u, loyalty * (j ? certainty : 1), cut) : 0);
+      award = allocateWork(state, i, kind, pool, bids, unit, share, score,
+        length ? unit.steps * (42 + q.checkCost * 0.36) : 0);
+      award.steps = length || 1;
+      award.replace = replace;
+      (old.awards ??= []).push(award);
+      count = award.won;
+      mix = ratio(award.checked, count);
+      if (!count) return;
+    } else {
+      // 11.0 imports retain the original independent demand curve.
+      const rival = state.rivals[i === 1 || i === 3 ? 1 : 0];
+      const external = 0.7 + 0.3 * cap(rival.price / m.index, 0.6, 1.6);
+      const take = u => {
+        const quote = (u.perSuccess * (1 - offPeak)) / (reservation * external);
+        const value = (fit(token) * loyalty) / waitCost(u);
+        return value / (value + Math.pow(quote, elastic) + 0.32);
+      };
+      count = pool * ((1 - share) * take(token) + share * take(verified));
+      mix = ratio(pool * share * take(verified), count);
+    }
     const u = { ...token };
     for (const k of [
       'bill',
@@ -201,15 +269,18 @@ export function labOrders(state, m, d, tech, g, rows, offers, workloads) {
       'perSuccess',
     ])
       u[k] += mix * (verified[k] - token[k]);
-    const original = core.filter((x) => x.i === i);
-    const previous = totalOf(original, (x) => x.tasks);
-    const moved = Math.min(previous * 0.45, count * replace);
-    const fraction = 1 - ratio(moved, previous);
-    for (const x of original) {
-      x.tasks *= fraction;
-      x.want *= fraction;
+    let moved = 0;
+    if (!shared) {
+      const original = core.filter((x) => x.i === i);
+      const previous = totalOf(original, (x) => x.tasks);
+      moved = Math.min(previous * 0.45, count * replace);
+      const fraction = 1 - ratio(moved, previous);
+      for (const x of original) {
+        x.tasks *= fraction;
+        x.want *= fraction;
+      }
+      for (const k of ['demand', 'moved', 'base', 'added']) old[k] *= fraction;
     }
-    for (const k of ['demand', 'moved', 'base', 'added']) old[k] *= fraction;
     const factor = workloadFactor(tech, batch);
     for (const [w, p] of SEGMENTS[i].profile.entries()) {
       const tasks = count * p;
@@ -227,6 +298,7 @@ export function labOrders(state, m, d, tech, g, rows, offers, workloads) {
         bill: u.bill * (1 - discount),
         sla: wait,
         check,
+        ...(award && {award}),
         removed: moved * p,
       });
     }
@@ -243,7 +315,7 @@ export function labOrders(state, m, d, tech, g, rows, offers, workloads) {
     };
     const t = taskUnit(short, { ...d, billing: 0 }, tech, g, q.context);
     const b = taskUnit(short, { ...d, billing: 1 }, tech, g, q.context);
-    const target = (i ? 1080 : 590) * m.index * (1 + 0.25 * routine) * (i ? 1 / (1 - d.batchDeal / 100) : 1);
+    const target = (i ? 1080 : 590) * m.index * (1 + 0.25 * routine) * (i && !shared ? 1 / (1 - d.batchDeal / 100) : 1);
     add(
       i,
       'scale',
@@ -256,6 +328,7 @@ export function labOrders(state, m, d, tech, g, rows, offers, workloads) {
       0,
       s.sla,
       0.33,
+      short,
     );
   }
   if (epoch.reason)
@@ -276,9 +349,19 @@ export function labOrders(state, m, d, tech, g, rows, offers, workloads) {
         0,
         13500,
         1.2,
+        difficult(workloads[i], posted.effort),
       );
     }
-  if (epoch.chain && d.agent > 1) {
+  if (shared && epoch.chain) {
+    const q = m.rows[3], s = workloads[3];
+    for (const {steps, pool, reservation, wait} of chainMarket(m)) {
+      if (!pool) continue;
+      const t = workflow(s, { ...d, billing: 0 }, tech, g, q.context, steps);
+      const b = d.billing ? workflow(s, d, tech, g, q.context, steps) : t;
+      add(3, 'chain', pool, t, b, reservation, 0.58, 1.9,
+        t.steps * (42 + q.checkCost * 0.36), wait, steps * 0.61, s, steps);
+    }
+  } else if (epoch.chain && d.agent > 1) {
     const q = m.rows[3],
       s = workloads[3],
       count = d.agent;
@@ -298,6 +381,49 @@ export function labOrders(state, m, d, tech, g, rows, offers, workloads) {
       7000 + count * 11200,
       count * 0.61,
     );
+  }
+  if (shared) for (const [i, offer] of offers.entries()) {
+    if (!offer.awards) continue;
+    // The independently contracted base and latent night projects are
+    // outside this pool. Unused claims remain ordinary API calls.
+    const book = offer.demand + Math.max(0, offer.regular - offer.demand - offer.contracted);
+    const claims = totalOf(offer.awards, a => (a.pool - a.idle) * a.replace);
+    const conversion = Math.min(1, ratio(book, claims));
+    // Workflows reuse the API integration the buyer already operates.
+    // Deduct migrations from the winning provider first. A buyer can
+    // switch providers only once. Unattached buyers and any spillover
+    // come out of the remaining books, including the outside market.
+    const books = [offer.demand, ...offer.rivals];
+    const local = books.map((volume,j) => Math.min(volume, totalOf(offer.awards,
+      a => a.kind === 'chain' ? (j ? a.rivals[j-1] : a.won) * a.replace * conversion : 0)));
+    const taken = totalOf(local,n=>n);
+    const open = book - taken;
+    const sharedFraction = cap(ratio(claims * conversion - taken, open), 0, 1);
+    const keep = books.map((volume,j) => (volume - local[j]) * (1 - sharedFraction));
+    const fraction = ratio(offer.demand - keep[0], offer.demand);
+    for (const a of offer.awards) {
+      a.displaced = (a.pool - a.idle) * a.replace * conversion;
+      // If the player has no bid for a particular workflow, its
+      // displacement is still reflected in the ordinary order book.
+      a.ownLost = (offer.demand - keep[0]) * ratio(a.displaced, claims * conversion);
+      a.calls = a.kind === 'reason' ? 2 : a.steps;
+      a.fresh = a.won * (1 - a.replace * conversion / a.calls);
+    }
+    for (const x of rows) {
+      if (x.i !== i) continue;
+      if (x.kind) {
+        const loss = x.kind === 'chain' ? offer.demand - keep[0] : x.award.ownLost;
+        x.removed = loss * ratio(x.tasks, x.award.won);
+        x.freshShare = ratio(x.award.fresh, x.award.won);
+        delete x.award;
+      } else {
+        const preserve = x.w === 0 ? offer.added : 0;
+        x.tasks -= (x.tasks - preserve) * fraction;
+        x.want = x.tasks * x.u.hours * x.factor;
+      }
+    }
+    for (const k of ['demand', 'moved', 'base']) offer[k] *= 1 - fraction;
+    offer.rivals = keep.slice(1);
   }
 }
 
@@ -334,6 +460,7 @@ export function productReport(rows) {
     r.steps += x.filled * (x.u.steps || 1);
     r.work += x.used;
     r.removed += x.removed;
+    if (x.freshShare !== undefined) r.fresh = (r.fresh || 0) + x.tasks * x.freshShare;
     r.check += x.verification;
     r.revenue += x.revenue;
     r.cm += x.revenue - x.variable;

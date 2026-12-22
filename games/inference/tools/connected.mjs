@@ -2,6 +2,7 @@
 // The real Apps Script handlers use two in-memory sheets. No public writes.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import vm from 'node:vm';
 import { VERSION } from '../src/model/config.js';
@@ -42,6 +43,13 @@ try {
     const req=route.request(), dest=new URL(req.url());
     if (dest.origin===site) {
       if (!/^\/(games\/inference|shared)\//.test(dest.pathname)) return route.abort();
+      if(dest.pathname.endsWith('inference-ai-simulator-v11.0.0.html')){
+        // The build command cleans dist. In that case read the actual
+        // published archive from the local release commit.
+        const file=dest.pathname.slice(1);
+        const body=await readFile(file).catch(()=>execFileSync('git',['show','fab6ac8:'+file],{maxBuffer:2e6}));
+        return route.fulfill({body,contentType:'text/html; charset=utf-8'});
+      }
       return route.fulfill({path:dest.pathname.slice(1)+(dest.pathname.endsWith('/')?'index.html':'')});
     }
     if (dest.origin+dest.pathname!==api) {failures.push(dest.origin);return route.abort();}
@@ -158,7 +166,7 @@ try {
   await p.click('#lb-send');
   await p.locator('#lb-table').getByText('Lab QA',{exact:false}).first().waitFor();
   assert.equal(scores().length,3);
-  assert.equal(scores()[2][1],'INFERENCE·11');
+  assert.equal(scores()[2][1],'INFERENCE·11.1');
   assert.equal(await p.locator('#lb-table').getByText('Neo QA',{exact:false}).count(),0);
   await p.reload();
   await p.waitForSelector('#lb-tab-world');
@@ -166,5 +174,27 @@ try {
   await fit();
   assert.equal(posts.length,12);
   assert.deepEqual(failures,[]);
-  console.log('OK: 11, 10.1 and classic scores separated, 3 milestones each, weekly and market views, restore, practice, pilot and retry');
+  // Populate the old slot using the actual shipped 11.0 file in this
+  // same isolated browser origin. Then continue it under the old rules.
+  const current=await p.evaluate(()=>localStorage.getItem('inference-v11.1'));
+  await p.goto(url+'dist/inference-ai-simulator-v11.0.0.html?lang=en&code=save-check');
+  await move('start');
+  for(let m=1;m<=31;m++)await move('play');
+  const old=await p.evaluate(()=>JSON.parse(localStorage.getItem('inference-v11')).log);
+  assert.equal(JSON.parse(old).moves.length,31);
+  assert.equal(JSON.parse(old).version,'11.0.0');
+  await p.goto(url+'?lab11=1&lang=en');
+  await p.waitForSelector('.plan-scroll[data-month="32"]');
+  for(let m=32;m<=36;m++)await move('play');
+  await p.waitForSelector('#lb-send');
+  assert.equal(await p.evaluate(()=>localStorage.getItem('inference-v11.1')),current);
+  assert.equal(await p.evaluate(()=>JSON.parse(JSON.parse(localStorage.getItem('inference-v11')).log).version),'11.0.0');
+  await move('world');
+  await p.fill('#lb-name','Lab Old QA');
+  await p.click('#lb-send');
+  await p.locator('#lb-table').getByText('Lab Old QA',{exact:false}).first().waitFor();
+  assert.equal(scores()[3][1],'INFERENCE·11');
+  assert.equal(await p.locator('#lb-table').getByText('Lab QA',{exact:false}).count(),0);
+  assert.deepEqual(failures,[]);
+  console.log('OK: 11.1, original 11.0 save, 10.1 and classic scores separated, weekly and market views, restore, practice, pilot and retry');
 } finally { await browser.close(); }

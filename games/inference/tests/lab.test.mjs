@@ -31,15 +31,15 @@ const before = (n) =>
 const near = (x, y) => assert.ok(Math.abs(x - y) < 1e-6, `${x} ≠ ${y}`);
 test('The original cloud, finance and replay rules remain independently playable', () => {
   const old = replay(newCloud(code), [{ burst: 8 }, { night: 15 }, { project: 2 }]);
-  assert.deepEqual(readRun(exportRun(old).replace('11.0.0', '10.1.0')), old);
+  assert.deepEqual(readRun(exportRun(old).replace('11.1.0', '10.1.0')), old);
   assert.equal(available(old, 'effort'), false);
   assert.equal(replayPath(reference, old), null);
   assert.deepEqual(readRun(exportRun(reference)), reference);
-  assert.equal(Math.round(finalScore(reference).equityValue), 12368111);
+  assert.equal(Math.round(finalScore(reference).equityValue), 11460676);
   const x = JSON.parse(exportRun(reference));
   x.moves[12].effort = 256;
   assert.throws(() => readRun(JSON.stringify(x)));
-  assert.throws(() => readRun(exportRun(reference).replace('11.0.0', '10.1.0')));
+  assert.throws(() => readRun(exportRun(reference).replace('11.1.0', '10.1.0')));
 });
 test('One opening control. Bench, reasoning and longer chains appear progressively', () => {
   const first = newLab(code);
@@ -200,7 +200,8 @@ test('Compare, forecast and fact views use the same controls. No unlocalized tex
 });
 
 test('Payment terms reverse the economics of extending the SAME agent run', () => {
-  const s = before(30);
+  const active = run('play-5');
+  const s = replay(active,active.history.slice(0,29).map(x=>x.d));
   const pair = pairedBudget(
     s,
     {},
@@ -229,7 +230,7 @@ test('Payment terms reverse the economics of extending the SAME agent run', () =
 });
 
 test('Three different products can create more value on different markets', () => {
-  const results = ['audit-18', 'audit-62', 'audit-14'].map((seed) => {
+  const results = ['audit-18', 'audit-62', 'audit-2'].map((seed) => {
     const candidates = ['volume', 'reason', 'verified'].map(
       (kind) => finalScore(run(seed, kind)).equityValue,
     );

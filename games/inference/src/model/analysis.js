@@ -151,6 +151,19 @@ export function investmentEffect(state, month, key = 'project', through = state.
     } : {};
     points.push({ month: j + 1, monthly: x.profit - y.profit, profit, fcf,...impact });
   }
+  // Only count services the original plan actually used. Exclude dates
+  // after a forced sale, when there is no comparable operating business.
+  const unavailable = run => {
+    const gaps = [];
+    for (const service of ['live','corp','agent','deal']) {
+      const missed = run.history.slice(i, through).filter((r,j) => {
+        const original = state.history[i+j].d[service];
+        return original && !r.d[service] && !available({ ...run, month:i+j, history:run.history.slice(0,i+j) },service);
+      });
+      if (missed.length) gaps.push({ service, month:missed[0].month });
+    }
+    return gaps;
+  };
   const current = state.history[through - 1];
   const lost = (run) => (run.month <= through && run.cash < 0 ? run.month : null);
   const delta = (run) => current.equityValue - run.history[Math.min(through, run.month) - 1].equityValue;
@@ -162,9 +175,10 @@ export function investmentEffect(state, month, key = 'project', through = state.
     launch,
     points,
     recovery,
+    unavailable:unavailable(without),
     sold: lost(without),
     delta: delta(without),
-    deferred: through > month && later ? { delta: delta(later), sold: lost(later) } : null,
+    deferred: through > month && later ? { unavailable:unavailable(later), delta: delta(later), sold: lost(later) } : null,
     busy: through > month && !!state.history[month].d[key],
   };
 }
@@ -276,7 +290,7 @@ export function policyWindow(state, pick, until) {
 export function exportRun(s) {
   return JSON.stringify({
     game: 'INFERENCE',
-    version: VERSION,
+    version: s.legacy11 ? '11.0.0' : VERSION,
     ...(s.serviceMode && {mode:s.lab?'lab':s.neo?'neo':'service'}),
     seed: s.seed,
     moves: s.history.map((r) => r.d),
@@ -287,7 +301,7 @@ export function readRun(raw, seed) {
   if (
     !x ||
     x.game !== 'INFERENCE' ||
-    ![VERSION, '10.1.0', '10.0.0', '9.4.1', '9.4.0', '9.3.0', '9.2.1', '9.2.0', '9.1.0', '9.0.0', '8.0.0', '7.0.0', '6.0.0', '5.0.0', '4.0.0', '3.0.0', '2.0.0', '1.1.0', '1.0.0'].includes(x.version) ||
+    ![VERSION, '11.0.0', '10.1.0', '10.0.0', '9.4.1', '9.4.0', '9.3.0', '9.2.1', '9.2.0', '9.1.0', '9.0.0', '8.0.0', '7.0.0', '6.0.0', '5.0.0', '4.0.0', '3.0.0', '2.0.0', '1.1.0', '1.0.0'].includes(x.version) ||
     typeof x.seed !== 'string' ||
     x.seed !== safeGameCode(x.seed) ||
     !x.seed ||
@@ -297,11 +311,11 @@ export function readRun(raw, seed) {
     x.moves.some((d) => !d || typeof d !== 'object')
   )
     throw new Error('Invalid run');
-  if (![VERSION, '10.1.0', '10.0.0', '9.4.1', '9.4.0', '9.3.0', '9.2.1', '9.2.0', '9.1.0', '9.0.0', '8.0.0', '7.0.0', '6.0.0', '5.0.0'].includes(x.version)) {
+  if (![VERSION, '11.0.0', '10.1.0', '10.0.0', '9.4.1', '9.4.0', '9.3.0', '9.2.1', '9.2.0', '9.1.0', '9.0.0', '8.0.0', '7.0.0', '6.0.0', '5.0.0'].includes(x.version)) {
     x.moves = x.moves.map((d) => ({ caching: 1, compression: 1, ...d }));
   }
-  if (x.mode !== undefined && !(x.mode==='service' && ['10.0.0','10.1.0',VERSION].includes(x.version) || x.mode==='neo' && ['10.1.0',VERSION].includes(x.version) || x.mode==='lab' && x.version===VERSION)) throw Error('Invalid rules');
-  const s = replay({seed:x.seed,serviceMode:x.mode==='service',neo:x.mode==='neo',lab:x.mode==='lab'}, x.moves);
+  if (x.mode !== undefined && !(x.mode==='service' && ['10.0.0','10.1.0','11.0.0',VERSION].includes(x.version) || x.mode==='neo' && ['10.1.0','11.0.0',VERSION].includes(x.version) || x.mode==='lab' && ['11.0.0',VERSION].includes(x.version))) throw Error('Invalid rules');
+  const s = replay({seed:x.seed,serviceMode:x.mode==='service',neo:x.mode==='neo',lab:x.mode==='lab',legacy11:x.version==='11.0.0'}, x.moves);
   // Do not trust supplied scores, descriptions or numbers. Only allowed moves.
   if (
     s.month !== x.moves.length ||
@@ -678,7 +692,7 @@ export function equityPath(s, offset = 0) {
 // Only compare observed months. Neither a forced sale nor a longer source
 // run licenses extrapolating one path to the end of the other.
 export function replayPath(s, origin, offset = 0) {
-  if (!origin || s.seed !== origin.seed || !!s.lab!==!!origin.lab || !!s.neo!==!!origin.neo || !!s.serviceMode !== !!origin.serviceMode || offset > origin.month) return null;
+  if (!origin || s.seed !== origin.seed || !!s.legacy11!==!!origin.legacy11 || !!s.lab!==!!origin.lab || !!s.neo!==!!origin.neo || !!s.serviceMode !== !!origin.serviceMode || offset > origin.month) return null;
   const {player} = equityPath(s,offset);
   const through = Math.min(s.month,origin.month);
   const original = [origin.history[offset-1]?.equityValue ?? openingValue(s),
@@ -691,7 +705,7 @@ export function replayPath(s, origin, offset = 0) {
 
 // Prefill just the disputed month. Never auto-play the user's later turns.
 export function restartAt(state, choice) {
-  if (!state.done || !choice?.valid || choice.run.seed !== state.seed || !!choice.run.lab!==!!state.lab || !!choice.run.neo!==!!state.neo || !!choice.run.serviceMode !== !!state.serviceMode ||
+  if (!state.done || !choice?.valid || choice.run.seed !== state.seed || !!choice.run.legacy11!==!!state.legacy11 || !!choice.run.lab!==!!state.lab || !!choice.run.neo!==!!state.neo || !!choice.run.serviceMode !== !!state.serviceMode ||
       choice.month < 1 || choice.month > state.month) throw new RangeError('Invalid replay');
   const prefix = state.history.slice(0,choice.month-1).map(r => r.d);
   const game = replay(state, prefix);

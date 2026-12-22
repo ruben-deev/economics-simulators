@@ -1,16 +1,63 @@
+import { readiness } from '../model/growth.js';
 import { t } from '../../../../shared/i18n.js';
 import { num } from '../../../../shared/format.js';
 import { ratio, PROJECTS } from '../model/config.js';
-import { benchmark, labProject } from '../model/lab.js';
-import { say, usd, signed } from './render.js';
+import { benchmark, labProject, chainMarket } from '../model/lab.js';
+import { say, usd, signed, valueName } from './render.js';
 
 const volume = (x) => num(x, x < 1 ? 2 : 1) + say(' млн', 'M');
 const share = (x) => num(100 * x, 1) + '%';
 const engineering = (k) => ['project', 'portfolio', 'caching', 'compression'].includes(k);
 
 const sample = (r, view) => view.bench || (r.month === 17 ? 'hard' : r.month === 21 ? 'chain' : 'mix');
-export function labCase(s, r, k, agenda, view = {}) {
+// Only the selected dial is rolled back. This keeps e.g. a second
+// change to billing in BOTH forecasts for a chain-length comparison.
+export function workloadDelta(r, base, k) {
+  if (!base || !r.products || r.d[k] === base.d[k]) return;
+  const id = k === 'effort' ? 'reason' : k === 'agent' || k === 'billing' ? 'chain'
+    : k === 'batchDeal' ? 'scale' : '';
+  const a = base.products[id], b = r.products[id];
+  if (!a && !b) return;
+  const cm = (b?.cm || 0) - (a?.cm || 0);
+  const other = r.cm - base.cm - cm;
+  const displaced = (base.filled - (a?.served || 0)) - (r.filled - (b?.served || 0));
+  return { id, cm, other, displaced, net:r.profit-base.profit };
+}
+function splitEffect(r, base, k) {
+  const change = workloadDelta(r, base, k);
+  if (!change) return;
+  const { id, cm, other, displaced, net } = change;
+  const title = k === 'billing' ? valueName(k,r.d[k])
+    : k === 'effort' ? say('Токены на обдумывание', 'Reasoning tokens') + ' · ' + base.d[k] + ' → ' + r.d[k]
+    : valueName(k,base.d[k]) + ' → ' + valueName(k,r.d[k]);
+  const amount = v => `<span class="change-amount">${signed(Math.round(v))}</span>`;
+  const price = k === 'billing' ? say('Смена оплаты касается всех услуг.', 'Billing changes across all services.') : '';
+  const fewer = displaced > 0.01 && other < -1000
+    ? say(`На ${volume(displaced)} меньше других задач.`,`You’ll process ${volume(displaced)} fewer jobs elsewhere.`) : '';
+  const profit = Math.round(net) === 0 ? 'Чистая прибыль без изменений'
+    : `Чистая прибыль ${net > 0 ? 'вырастет' : 'снизится'} на <span class="change-amount ${net>0?'up':'down'}">${usd(Math.abs(net))}</span>`;
+  const reason = say(
+    `Изменение маржи · ${jobLabel(id).toLowerCase()} ${amount(cm)}, прочие заказы ${amount(other)}. ${profit}. ${price || fewer}`,
+    `Contribution change · ${jobLabel(id).toLowerCase()} ${amount(cm)}, other work ${amount(other)}. Net income change ${amount(net)}. ${price || fewer}`);
+  return {headline:title,reason};
+}
+
+export function labCase(s, r, k, agenda, view = {}, base) {
   if (!s.lab || r.month < 13) return;
+  const effect = splitEffect(r,base,k);
+  if (effect) return effect;
+  if (agenda.issue === 'agentTrial' && k === 'portfolio') {
+    const accuracy = share(r.segments[3].unit.success);
+    const passed = readiness({history:s.history.concat(r)}).agent;
+    return {
+      headline:say('Готов ли API к работе с агентами?', 'Can you support agents?'),
+      reason:passed
+        ? say(`Прогноз теста · ${accuracy} при пороге 80%. Если подтвердится, с М${r.month+1} сможешь запустить агентов.`,
+          `Projected test score · ${accuracy} against an 80% target. Pass this month to launch agents in M${r.month+1}.`)
+        : say(`Прогноз теста · ${accuracy}. Нужно 80% за месяц и поддержка длинного контекста. Подойдут кеш, квантизация или новая модель.`,
+          `Projected test score · ${accuracy}. Reach 80% with prefix caching, quantization or a newer model to handle long contexts.`),
+    };
+  }
   if (k === 'effort') {
     return {
       headline: say('Сколько токенов потратить до ответа?', 'How many tokens for reasoning?'),
@@ -27,6 +74,15 @@ export function labCase(s, r, k, agenda, view = {}) {
   }
   if (k === 'agent' && r.month >= 27) {
     const x = r.products.chain;
+    if (!s.legacy11 && r.month >= 30 && agenda.issue !== 'crowding') {
+      const [short,long] = chainMarket(r.market);
+      return {
+        headline:say('Какую работу возьмёт агент?', 'Which workflows will you serve?'),
+        reason:say(`На рынке ${volume(short.pool)} задач на три шага и ${volume(long.pool)} на шесть. Часть цепочек заменит вызовы твоего API. Ошибка на любом шаге может сорвать заказ.`,
+          `Buyers have ${volume(short.pool)} three-step jobs and ${volume(long.pool)} six-step jobs. Some runs replace your own API calls. One error can spoil the result.`),
+      };
+    }
+    if (agenda.issue === 'crowding' && agenda.primary === k) return;
     return {
       headline: say('Один вызов или задача целиком?', 'One API call or the whole job?'),
       reason: x
@@ -38,16 +94,6 @@ export function labCase(s, r, k, agenda, view = {}) {
             'Вместо отдельных вызовов можно вести задачу до конца. Одна пропущенная ошибка испортит всю цепочку.',
             'Take over a workflow from start to finish. One missed error can invalidate the whole run.',
           ),
-    };
-  }
-  if (agenda.issue === 'agentTrial' && [agenda.primary, agenda.secondary].includes(k)) {
-    const accuracy = share(r.segments[3].unit.success);
-    return {
-      headline: say('Справимся с задачами агентов?', 'Can you run agent workflows?'),
-      reason: say(
-        `На тесте агентов ${accuracy} успехов. Для запуска нужно 80% за месяц и технология для длинного контекста — кеш, квантизация или новая модель.`,
-        `Your agent tests pass ${accuracy} of the time. Reach 80% over a month with prefix caching, quantization or a newer model.`,
-      ),
     };
   }
   if (
@@ -136,8 +182,9 @@ function bench(s, r, view) {
     preview = !!r.d.project;
   const future = preview ? benchmark(labProject(r), trace) : current;
   const tag = preview ? say('Проект', 'Project') : say('К М1', 'vs M1');
-  const label = view.bench ? say('Бенчмарк', 'Benchmark') : say('Запустить тест', 'Run benchmark');
-  const text = `${tag} ×${num(future.solved / (preview ? current : base).solved, 2)}`;
+  const label = view.bench ? say('Бенчмарк', 'Benchmark') : say('Тест', 'Test');
+  const profile = trace === 'chain' ? say('Агент', 'Agent') : trace === 'hard' ? say('Сложные','Hard tasks') : 'API';
+  const text = `${profile} · ${tag} ×${num(future.solved / (preview ? current : base).solved, 2)}`;
   const open = !!view.bench;
   return `<div class="lab-panel">
     <button class="bench-head" type="button" data-bench="${open ? '' : trace}" aria-expanded="${open}"><b>${label} · 16 GPU</b> <span>${text} ${open ? '−' : '↗'}</span></button>
@@ -159,8 +206,10 @@ function bench(s, r, view) {
     }</div>`;
 }
 
-function seconds(x) {
-  return x > 60000 ? num(x / 3600000, 1) + say(' ч', ' hr') : num(x / 1000, 1) + say(' с', ' s');
+export function seconds(x) {
+  if (x >= 120000 && x < 3600000) return num(x / 60000, 1) + say(' мин', ' min');
+  if (x > 0 && x < 1000) return num(x, 0) + say(' мс',' ms');
+  return x >= 3600000 ? num(x / 3600000, 1) + say(' ч', ' hr') : num(x / 1000, 1) + say(' с', ' s');
 }
 const jobLabel = (id) =>
   ({
@@ -193,7 +242,9 @@ function business(r, id) {
           )
         : say('Нет решённых задач.', 'No successful tasks.')
     }
-      ${say(`Новый продукт заменил ${volume(x.removed)} обычных задач.`, `This service displaced ${volume(x.removed)} standard jobs.`)}
+      ${x.fresh === undefined ? say(`Новый продукт заменил ${volume(x.removed)} обычных задач.`, `This service displaced ${volume(x.removed)} standard jobs.`)
+      : say(`Из ${volume(x.tasks)} заказов ${volume(x.fresh)} — новый спрос. Переход на этот формат у всех провайдеров вытеснил ${volume(x.removed)} твоих обычных вызовов.`,
+        `Of ${volume(x.tasks)} orders, ${volume(x.fresh)} are new demand. Adoption across providers displaced ${volume(x.removed)} of your regular calls.`)}
       ${x.deferral ? say(`Пакетная очередь добавляет в среднем ${num(x.deferral / 60000, 1)} мин на короткий запрос.`, `Batch scheduling adds ${num(x.deferral / 60000, 1)} minutes on average per short request.`) : ''}
       ${id === 'chain' ? say(`Проверки обошлись в ${usd(x.check)}. На успех приходится ${num(ratio(x.input, x.solved), 0)} входящих токенов.`, `Verification costs ${usd(x.check)}. Each success takes ${num(ratio(x.input, x.solved), 0)} input tokens.`) : ''}
       ${say('Вклад после переменных затрат, до постоянных расходов.', 'Contribution excludes fixed costs.')}</p></details></div>`;
@@ -204,7 +255,7 @@ export function labPanel(s, r, k, view) {
   const id =
     k === 'agent'
       ? 'chain'
-      : k === 'effort'
+      : k === 'billing' && r.products.chain ? 'chain' : k === 'effort'
         ? 'reason'
         : ['input', 'output', 'batchDeal'].includes(k)
           ? 'scale'
@@ -218,7 +269,7 @@ export function labPanel(s, r, k, view) {
         : id === 'chain'
           ? say('Вся цепочка', 'Entire run')
           : say('Сразу верно', 'First pass');
-    return `<button type="button" class="job-preview" data-drill="clients"><b>${context} · ${stat}</b><span>${id === 'scale' ? '' : seconds(x.delay) + ' · '}${say('Вклад', 'CM')} ${signed(x.cm)} ↗</span></button>`;
+    return `<button type="button" class="job-preview" data-drill="clients"><b>${context} · ${stat}</b><span>${id === 'scale' ? '' : seconds(x.delay) + ' · '}${say('Маржа за месяц', 'Monthly CM')} ${signed(x.cm)} ↗</span></button>`;
   }
   const primary = engineering(k) || r.month === 13 || s.projects.some((x) => x.start === r.month);
   return primary ? bench(s, r, view) : '';
@@ -250,8 +301,15 @@ export function labRecap(s) {
   const r = s.history.at(-1),
     a = benchmark(s.history[0]),
     b = benchmark(r);
-  return `<section class="lab-summary"><b>${say('Тест на 16 GPU', 'Benchmark · 16 GPUs')} · ×${num(b.solved / a.solved, 2)}</b>
-    ${bars(s, r, 'mix', false)}
-    <p>${say('Контрольный набор API. $/1k — вычисления на тысячу решённых задач при $2 за час G1.', 'Fixed API mix. $/1k is compute per thousand successes at $2 per G1 hour.')}</p>
+  const flat = [11,23,s.month-1].every(i => {
+    if (!s.history[i]) return true;
+    const point = benchmark(s.history[i]);
+    return point.solved === a.solved && point.quality === a.quality;
+  });
+  const result = say('Тест API на 16 GPU', 'API mix · 16 GPUs') + ' · ×' + num(b.solved / a.solved, 2);
+  const table = `${bars(s, r, 'mix', false)}
+    <p>${say('Контрольный набор API. $/1k — вычисления на тысячу решённых задач при $2 за час G1.', 'Fixed API mix. $/1k is compute per thousand successes at $2 per G1 hour.')}</p>`;
+  return `<section class="lab-summary">
+    ${flat ? `<details><summary>${result} · ${say('без изменений','unchanged')}</summary>${table}</details>` : `<b>${result}</b>${table}`}
     ${['scale', 'reason', 'chain'].map((id) => business(r, id)).join('')}</section>`;
 }

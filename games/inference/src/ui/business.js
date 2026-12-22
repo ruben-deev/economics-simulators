@@ -177,6 +177,29 @@ export function sharedCase(s,agenda,r,fallback,prior) {
       return answer(say(`Вернули ${agenda.returned} GPU из аренды`,`A lease on ${agenda.returned} GPUs just ended`),
         say(`Облако · ${usd(cloudBill(last))} в М${n-1}, прогноз ${bill}. Упущенная выручка при этом лимите — ${lost}.`,
           `Cloud bill · ${usd(cloudBill(last))} in M${n-1}, ${bill} forecast. At this cap, lost sales total ${lost}.`));
+    case 'crowding': {
+      const segment = r.segments.reduce((a,b)=>a.loss>b.loss?a:b);
+      return answer(say('Какие заказы займут GPU?', 'Which jobs get the GPUs?'),
+        r.loss < 1 ? say('Теперь мощности хватает. Сравни маржу и расходы на резерв.', 'Capacity now covers demand. Check contribution against standby costs.')
+          : say(`Больше всего отказов по выручке в сегменте «${t(segment.id)}» · ${usd(segment.loss)}. Сколько останется после оплаты облака?`,
+            `${t(segment.id)} has the most sales at risk · ${usd(segment.loss)}. How much would you keep after paying for cloud capacity?`));
+    }
+    case 'fleetBill':
+      return answer(say('На сколько времени нужны GPU?', 'How long do you need the GPUs?'),
+        say(`Облако · ${usd(cloudBill(last))} в М${n-1}, прогноз ${bill}. Аренда обойдётся в ${usd(720*r.market.rent)} за GPU в месяц на год.`,
+          `Cloud spend · ${usd(cloudBill(last))} in M${n-1}, ${bill} forecast. A one-year lease costs ${usd(720*r.market.rent)} per GPU per month.`));
+    case 'yieldNow':
+      return answer(say('Сколько приносит час GPU?', 'What does each GPU-hour earn?'),
+        say(`Маржа за час · ${usd(last.cmHour,2)} в М${n-1}, прогноз ${usd(r.cmHour,2)}. У длинной задачи больше счёт, но она дольше занимает GPU.`,
+          `Contribution per hour · ${usd(last.cmHour,2)} in M${n-1}, ${usd(r.cmHour,2)} forecast. Longer jobs can pay more per job and less per hour.`));
+    case 'checkCost':
+      return answer(say('Кто платит за проверку?', 'Who pays for verification?'),
+        say(`Расходы на проверки · ${usd(last.verification)} в М${n-1}, прогноз ${usd(r.verification)}. В цепочках проверяем шаги даже при оплате за токены.`,
+          `Checks cost ${usd(last.verification)} in M${n-1}. Forecast · ${usd(r.verification)}. Agent steps still need checks under token billing.`));
+    case 'shortMix':
+      return answer(say('Сколько приносит короткий запрос?', 'What do short requests earn?'),
+        say(`Маржинальная прибыль коротких запросов · ${usd(last.products.scale.cm)} в М${n-1}, прогноз ${usd(r.products.scale.cm)}. Скидка затронет и текущие заказы.`,
+          `Short requests contributed ${usd(last.products.scale.cm)} in M${n-1}. Forecast · ${usd(r.products.scale.cm)}. A discount also applies to existing orders.`));
     case 'yield':
       return answer(say('GPU заняты, а час приносит меньше','Busy GPUs, lower margins'),
         say(`Маржа за GPU·ч снизилась с ${usd(agenda.hourly,2)} в среднем за три месяца до ${usd(last.cmHour,2)} в М${n-1}. Сравни цену и затраты на задачу.`,
@@ -290,7 +313,7 @@ export function priceBridge(r,base) {
 export function businessPreview(s,r,key,base) {
   if ((key==='input'||key==='output') && r.d[key]!==base.d[key] && base.filled>0) {
     const {volume,yieldChange,expense}=priceBridge(r,base);
-    return `<div class="live-bill">${say('Вклад тарифа в прибыль','Rate impact on net income')} · M${r.month}<br>${say('Объём','Volume')} ${signed(volume)} · ${say('Тариф и состав заказов','Price and mix')} ${signed(yieldChange)} · ${say('Экономия на расходах','Cost savings')} ${signed(-expense)}</div>`;
+    return `<div class="live-bill">${say('Вклад тарифа в прибыль','Rate impact on net income')} · M${r.month}<br>${say('Объём','Volume')} ${signed(volume)} · ${say('Тариф и состав заказов','Price and mix')} ${signed(yieldChange)} · ${expense>0?say('Рост затрат и налогов','Higher costs and tax'):say('Экономия на затратах и налогах','Cost and tax savings')} ${signed(-expense)}</div>`;
   }
   if (key==='burst') {
     if(r.d.burst!==base.d.burst) {

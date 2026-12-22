@@ -331,7 +331,7 @@ function scenarioTable(start, r, key, fact, horizon, measure = 'profit') {
       const divergence = !picked && !baseline.stop && !mid.stop && n>1 &&
         (mid.profit-baseline.profit)*(mid.value-baseline.value)<0;
       const other = measure==='value'?'profit':'value';
-      const tradeoff = divergence ? `<small>${say('При этом','Meanwhile')} · ${other==='profit'?t('profit'):say('стоимость','equity')} ${colored(mid[other]-baseline[other])}</small>` : '';
+      const tradeoff = divergence ? `<small>${other==='profit' ? t('profit')+' M'+r.month+'–'+(r.month+n-1) : say('Стоимость','Equity')+' M'+(r.month+n-1)} · Δ ${colored(mid[other]-baseline[other])}</small>` : '';
       return `<button class="scenario" data-try="${key}" data-option="${v}" aria-pressed="${picked}">
       ${label}${cellFor(low)}${cellFor(mid)}${cellFor(high)}
       <small><span>${delta}</span><span>${say('Мин. остаток', 'Min. cash')} ${cell(floor)}</span></small>${tradeoff}</button>`;
@@ -384,7 +384,7 @@ export function investmentTrail(s, through, focus) {
     return `<p class="fine">${say('После оплаты здесь появятся проекты и покупки GPU. До оплаты смотри прогноз в «Вариантах».', 'Projects and GPU purchases appear here after payment. For forecasts, open Options.')}</p>`;
   const time = (x) => (x.sold ? say(`Продажа в М${x.sold}`, `Sold in M${x.sold}`) : '');
   return (
-    `<p class="fine">M${through} · ${say('В каждом расчёте отменяем одно вложение и повторяем остальные ходы. Эффекты могут пересекаться.', 'Each comparison removes one investment and keeps your later moves. Effects can overlap.')}</p>` +
+    `<p class="fine">M${through} · ${say('Отмена убирает вложение, отсрочка сдвигает его на месяц. Остальные заявки повторяем, если они доступны. Эффекты могут пересекаться.', 'Cancellation skips the investment. Delay moves it back one month. We replay later orders where possible. Effects can overlap.')}</p>` +
     effects
       .sort((a, b) => {
         const rank = (x) => (focus === x.key + x.month ? 2 : Number(x.launch === through));
@@ -392,6 +392,8 @@ export function investmentTrail(s, through, focus) {
       })
       .map((x, i) => {
         const last = x.points.at(-1);
+        const blocked = (path, label) => path?.unavailable?.length
+          ? `<p class="fine">${label} · ${path.unavailable.map(g=>t(g.service)+' (M'+g.month+')').join(', ')}. ${say('Эффект включает потерю этих заказов.', 'The difference includes the lost business.')}</p>` : '';
         const peak = Math.max(1, ...x.points.map((v) => Math.abs(v.fcf)));
         const label = x.key === 'buy' ? s.history[x.month - 1].d.buy + ' GPU' : t(x.name);
         const bars = x.points
@@ -411,11 +413,13 @@ export function investmentTrail(s, through, focus) {
         ${message(say('Δ денежного потока', 'Cash flow impact'), colored(last.fcf))}
         ${message(say('Окупилось впервые', 'First cash payback'), x.recovery ? 'M' + x.recovery : say('Пока нет', 'Pending'))}
         ${x.sold ? `<p class="fine">${say('Без вложения пришлось бы продать бизнес в М', 'Skipping the investment forces a sale in M')}${x.sold}. ${say('Сравнение заканчивается в месяце продажи.', 'The comparison ends in the month of sale.')}</p>` : ''}
-        ${message(say('Δ стоимости против отмены', 'Equity vs cancellation'), colored(x.delta))}
+        ${blocked(x, say('Без вложения недоступно', 'Unavailable without investment'))}
+        ${blocked(x.deferred, say('При отсрочке недоступно', 'Unavailable if delayed'))}
+        ${message(say('Эффект вложения против отмены', 'Equity vs cancellation'), colored(x.delta))}
         ${
           x.deferred
             ? message(
-                say('Стоимость к варианту с отсрочкой до М', 'Equity vs delaying until M') + (x.month + 1),
+                say('Эффект старта сейчас вместо М', 'Equity vs delaying until M') + (x.month + 1),
                 colored(x.deferred.delta),
               ) +
               (x.deferred.sold

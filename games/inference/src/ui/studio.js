@@ -85,6 +85,61 @@ export function pilotTurn(s, r, buttons, stored, view) {
 
 // Reaching a buyer is a chance to quote, not an automatic sale. No
 // profitability tests enter the choice of a question.
+// Salience of the inherited order book. These dollar amounts describe
+// exposure, never the projected benefit of changing a control.
+function operatingSignals(r, prev) {
+  const x = r.products, prior = prev.products;
+  const price = r.promptBill - r.cacheDiscount > r.outputBill ? 'input' : 'output';
+  const bill = row => row.standby + row.cloudCost;
+  const shift = id => Math.abs((x[id]?.cm || 0) - (prior[id]?.cm || 0));
+  const channels = r.segments[3];
+  const risk = row => row.revenue * (1 - row.accuracy);
+  // At a persistent bottleneck the mix of refused work matters more
+  // than the gross invoice for an unservable queue.
+  const bottleneck = r.segments.reduce((a,b)=>a.loss>b.loss?a:b);
+  const target = {dev:price, agent:'agent', bulk:'batchDeal', corp:'billing', live:'service'}[bottleneck.id];
+  const capacity = prev.loss < 0.05 * prev.revenue || r.loss > prev.loss * 1.5;
+  const risked = r.revenue * r.loss / Math.max(1, r.loss + r.revenue);
+  const peer = r.rivals.reduce((sum,x,i)=>sum + Math.abs(x.price / prev.rivals[i].price - 1),0) / 2;
+  return [
+    [risked * (capacity ? 1 : 0.32), capacity ? 'queue' : 'crowding',
+      capacity ? 'burst' : target, capacity ? 'rent' : 'burst'],
+    [peer * r.revenue, 'customers', price, 'sales'],
+    [Math.abs(bill(r) - bill(prev)), 'fleetBill', 'rent', 'burst'],
+    [Math.abs(r.revenue - prev.revenue), 'customers', price, 'portfolio'],
+    [Math.max(0, prev.cmHour - r.cmHour) * r.hours, 'yieldNow', price, 'agent'],
+    [r.verification * 0.35 + Math.abs(r.verification - prev.verification), 'checkCost', 'billing', 'portfolio'],
+    [r.credits + Math.max(0, r.credits - prev.credits), 'wait', 'service', 'burst'],
+    [shift('scale') + Math.max(0, -x.scale.cm), 'shortMix', 'input', 'batchDeal'],
+    [x.reason ? shift('reason') + risk(x.reason) : 0, 'workload', 'effort', 'portfolio'],
+    [x.chain ? shift('chain') + risk(x.chain) : channels.loss, 'workload', 'agent', 'billing'],
+    [(1-r.utilization) * (r.rentCost+r.dep), 'idle', 'sales', price],
+    [Math.abs(r.outputBill - prev.outputBill), 'customers', 'output', 'effort'],
+  ];
+}
+function operatingQuestion(s, r, can) {
+  // Reconstruct recent pressure from the closed books, including the
+  // player's response. Discount a theme that already dominated a recent
+  // month. A sufficiently large new change can still bring it straight back.
+  const seen = new Map();
+  let last, lead;
+  for (const row of [...s.history.slice(26), r]) {
+    const prev = s.history[row.month - 2];
+    const signals = operatingSignals(row, prev);
+    const ranked = signals.map(([v,issue,a,b], i) => {
+      const recurring = Math.min(v, last?.[i][0] || 0);
+      const age = row.month - (seen.get(a) || 0);
+      const attention = age === 1 ? 0.14 : age === 2 ? 0.5 : 1;
+      return { amount:(v - 0.7 * recurring) * attention, issue, primary:a, secondary:b };
+    });
+    lead = ranked.filter(x=>can(x.primary)).sort((a,b)=>b.amount-a.amount)[0];
+    last = signals;
+    seen.set(row.month === 30 ? 'agent' : lead.primary, row.month);
+  }
+  if (!can(lead.secondary)) lead.secondary = lead.primary === 'input' ? 'output' : 'input';
+  return lead;
+}
+
 export function growthIssue(s, r, normal, can) {
   const prev = s.history.at(-1),
     n = r.month;
@@ -121,6 +176,12 @@ export function growthIssue(s, r, normal, can) {
     if(n===27 || n===30){
       if(can('agent'))return focus('agent','effort');
       if(n===27)return {...focus('portfolio',can('project')?'project':'effort'),issue:'agentTrial'};
+    }
+    if (!s.legacy11 && n >= 28) {
+      if (['lead','hardware','lost','release'].includes(normal.issue) && n <= 34) return normal;
+      if (normal.issue === 'checks' && can('billing')) return normal;
+      if (launch && n <= 34) return focus('portfolio','effort');
+      return operatingQuestion(s,r,can);
     }
     if(n===29 && last?.reason?.tasks) return focus('effort','billing');
     if(n===32 && last?.chain?.tasks) return focus('agent','billing');
@@ -364,7 +425,7 @@ export function serviceSignal(s, r, key, agenda, prior) {
       'Последний заказ GPU, который успеет приехать до продажи.',
       'This is the last month a GPU order can arrive by M36.',
     );
-  if (n === 36)
+  if (n === 36 && !s.lab)
     return say(
       'Покупатель учтёт и долги клиентов, и твой кредит. Проверь итоговую оценку.',
       'Receivables and debt both count in the sale. Check the final valuation.',

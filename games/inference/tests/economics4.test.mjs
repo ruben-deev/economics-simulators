@@ -161,7 +161,7 @@ test('Billing, deal, market and investment explanations follow the selected opti
     assert.match(receipt(launch, old), /launch-link/);
     const trail = investmentTrail(launch, 12);
     assert.match(trail, /pay-bars/);
-    assert.match(trail, /Стоимость к варианту с отсрочкой до М11|vs delaying until M11/);
+    assert.match(trail, /Эффект старта сейчас вместо М11|vs delaying until M11/);
     const notice = run.history.find((x) => x.market.industry.next);
     const panel = industryPanel(notice, true);
     assert.match(panel, /data-market-pick="billing"/);

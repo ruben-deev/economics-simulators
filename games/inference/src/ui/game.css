@@ -1604,6 +1604,7 @@ body:not(.is-planning) .guide {padding-top:env(safe-area-inset-top);padding-bott
 .bench-head span,.job-line b {color:var(--mint)}
 .lab-body,.job-line,.lab-summary {padding:8px 10px}
 .lab-summary {max-width:620px}
+.lab-summary > details > summary {cursor:pointer;padding:12px 0;color:#b4d7ff}
 .bench-switch button {flex:1;background:#1f3450;border-radius:7px}
 .bench-switch button[aria-pressed=true] {background:#235149;color:#99ffe1}
 .bench-chart {display:grid;grid-template-columns:1fr auto auto;gap:7px 10px;margin:12px 0;text-align:right;align-items:center}
@@ -1622,6 +1623,7 @@ body:not(.is-planning) .guide {padding-top:env(safe-area-inset-top);padding-bott
 }
 .job-preview {display:flex;align-items:center;justify-content:space-between;gap:3px;flex-wrap:wrap;border:1px solid #375271;background:#152947;color:#dcecff;width:100%;margin:5px 0;border-radius:9px;min-height:42px;padding:4px 8px;cursor:pointer;font:inherit;font-size:13px;font-variant-numeric:tabular-nums}
 .job-preview b {color:var(--mint)}
+.current-case .change-amount {white-space:nowrap;font-variant-numeric:tabular-nums}
 .product-ledger {margin:8px 0 16px}
 .guide .control-rail [data-testlab] {min-height:40px;width:100%;text-align:left;color:var(--mint)}
 @media(max-width:380px){
@@ -1642,4 +1644,16 @@ body:not(.is-planning) .guide {padding-top:env(safe-area-inset-top);padding-bott
  .guide .plan-scroll.path-after .choice[data-current=effort] .current-case .problem,
  .guide .plan-scroll.path-after .choice[data-current=agent] .current-case .problem {line-height:1.23}
  .guide .plan-scroll.path-after .choice .job-preview,.guide .plan-scroll.path-after .choice .lab-panel {margin-top:1px}
+}
+
+@media(max-width:985px) {
+  /* Keep the same touch targets when the plan counter appears. */
+  .guide .studio:not(.follow):not(.pilot) .turn-dock {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr);
+  }
+  .guide .studio .turn-dock .shelf {padding-inline:2px;white-space:normal}
+}
+
+@media(max-width:365px) {
+  .guide .studio .turn-dock .next-arrow {display:none}
 }

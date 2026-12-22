@@ -597,7 +597,7 @@ export function reportPanel(tab, r, prev, cf) {
         t('success'),
         say('Попыток', 'Attempts'),
         say('Счёт за решённую задачу', 'Charge per successful task'),
-        'TTFT, ms',
+        say('Задержка','Latency'),
       ],
       r.segments.map((x) => [
         t(x.id),
@@ -605,10 +605,10 @@ export function reportPanel(tab, r, prev, cf) {
         rateText(ratio(x.success, x.tasks)),
         num(x.attempts, 2),
         usd(ratio(x.revenue, x.success * 1e6), 5),
-        num(x.ttft),
+        !x.filled ? '—' : x.ttft>=120000 ? num(x.ttft/60000,1)+say(' мин',' min') : x.ttft>=1000 ? num(x.ttft/1000,1)+say(' с',' s') : num(x.ttft)+say(' мс',' ms'),
       ]),
     )}
-    ${note(say('TTFT — среднее время до первого токена. При расчёте доли успешных задач отказы считаются неудачами.', 'TTFT is the average time to first token. Rejected tasks count as failures.'))}</section>`;
+    ${note(say('Задержка до первого токена. Для цепочек — до конца, для пакетных задач — с ожиданием. При расчёте доли успешных задач отказы считаются неудачами.', 'Mean time to first token, including batch wait. Agent runs count through completion. Rejected tasks count as failures.'))}</section>`;
   if (tab === 'market') {
     const m = r.market;
     const wave = m.rows.findIndex((x) => x.launch > 0);

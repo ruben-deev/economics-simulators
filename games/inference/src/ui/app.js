@@ -67,8 +67,10 @@ const JUMP_PANELS = { infra: 'group', units: 'tab', market: 'tab' };
 const classicMode = () => new URLSearchParams(location.search).has('classic');
 const pilotMode = () => !classicMode() && new URLSearchParams(location.search).has('pilot');
 const neoMode = () => new URLSearchParams(location.search).has('neo');
-const slot = () => classicMode()?'v9':pilotMode()?'v10':neoMode()?'v10.1':'v11';
-const edition = s => s.lab?'11':s.neo?'10.1':s.serviceMode?'10':'9';
+const oldLab = () => new URLSearchParams(location.search).has('lab11');
+const startLab = seed => newLab(seed,oldLab());
+const slot = () => classicMode()?'v9':pilotMode()?'v10':neoMode()?'v10.1':oldLab()?'v11':'v11.1';
+const edition = s => s.legacy11?'11':s.lab?'11.1':s.neo?'10.1':s.serviceMode?'10':'9';
 const scoreTag = () => 'INFERENCE·'+edition(game);
 const rankedEdition = () => game.neo || !game.serviceMode;
 const recordKey = () => 'inference-top-v'+edition(game);
@@ -103,8 +105,9 @@ let impacts = null,
   card,
   prior,
   stored = true;
+const rulesVersion = () => game.legacy11 ? '11.0.0' : VERSION;
 const gameLine = () =>
-  resultString({ tag: retry ? scoreTag() + '·R' : exercise ? scoreTag() + '·M' + (exercise.moves.length + 1) : scoreTag(), version: VERSION, seed: game.seed, score: score(game), turns: game.month });
+  resultString({ tag: retry ? scoreTag() + '·R' : exercise ? scoreTag() + '·M' + (exercise.moves.length + 1) : scoreTag(), version: rulesVersion(), seed: game.seed, score: score(game), turns: game.month });
 // Local files have no public URL. Use a portable seed instead of linking
 // players to a different release or sharing a local filesystem path.
 const webGame = /^https?:$/.test(location.protocol);
@@ -112,7 +115,7 @@ const gameUrl = () =>
   exercise && webGame
     ? location.origin + location.pathname + '?lang=' + getLang() + '&practice=' + (exercise.moves.length + 1)
     : webGame
-    ? location.origin + location.pathname + (game.lab?'?lang=':game.neo?'?neo=1&lang=':game.serviceMode?'?pilot=1&lang=':'?classic=1&lang=') + getLang() + '&code=' + encodeURIComponent(game.seed)
+    ? location.origin + location.pathname + (game.legacy11?'?lab11=1&lang=':game.lab?'?lang=':game.neo?'?neo=1&lang=':game.serviceMode?'?pilot=1&lang=':'?classic=1&lang=') + getLang() + '&code=' + encodeURIComponent(game.seed)
     : game.seed;
 const inviteText = () =>
   webGame ? say('Скопировать ссылку', 'Copy link') : say('Скопировать код партии', 'Copy game code');
@@ -163,7 +166,7 @@ function loadPosition(state, draft, focus) {
 function begin(seed) {
   retry = null;
   other = game.done && game.seed === seed ? game : null;
-  game = (game.lab ? newLab : game.neo ? newCloud : game.serviceMode ? newService : createInitialState)(seed || newSeed());
+  game = (game.lab ? startLab : game.neo ? newCloud : game.serviceMode ? newService : createInitialState)(seed || newSeed());
   if (urlGameCode()) {
     const url = new URL(location.href);
     url.searchParams.set('code', game.seed);
@@ -226,7 +229,7 @@ function trends(s) {
     ${note(say('Загрузи JSON с ходами на том же рынке. Игра пересчитает результат на твоём устройстве.', 'Import a JSON decision log for the same market. Scores are recalculated on your device.'))}
     ${alt ? lineItem(view.alternative ? say('Другой план', 'Alternative plan') : say('Вторая партия', 'Other run'), usd(score(alt))) : ''}
     ${view.alternative && other ? `<button class="btn small" data-original>${say('Снова сравнить партии', 'Compare runs again')}</button>` : ''}
-    ${alt?.sourceVersion && alt.sourceVersion !== VERSION ? note(say(`Ходы из v${alt.sourceVersion} пересчитаны по правилам v${VERSION}.`, `Moves from v${alt.sourceVersion} replayed under v${VERSION} rules.`)) : ''}
+    ${alt?.sourceVersion && alt.sourceVersion !== rulesVersion() ? note(say(`Ходы из v${alt.sourceVersion} пересчитаны по правилам v${rulesVersion()}.`, `Moves from v${alt.sourceVersion} replayed under v${rulesVersion()} rules.`)) : ''}
     <select data-metric aria-label="${t('chart')}">${Object.entries(labels)
       .map(([k, label]) => `<option value="${k}" ${k === key ? 'selected' : ''}>${label}</option>`)
       .join('')}</select>
@@ -549,7 +552,7 @@ function resultView() {
     ${
       selected.length
         ? title(say('Какие решения изменили стоимость компании', 'What changed your equity value')) +
-          note(say('Разница с итогом без этого решения. Остальные ходы те же.', 'Final equity compared with a replay that omits that decision. All other moves stay the same.')) +
+          note(say('Первая сумма — эффект решения против отмены. Для вложений вторая показывает, сколько стоил бы месяц ожидания.', 'The first amount compares final equity with skipping the decision. For investments, the second compares acting now with waiting a month.')) +
           selected
             .map(
               (x) =>
@@ -566,7 +569,7 @@ function resultView() {
                 ) +
                 (x.investment
                   ? lineItem(
-                      say('По сравнению с переносом на М', 'Compared with waiting until M') + (x.month + 1),
+                      say('Эффект старта сейчас вместо М', 'Starting now vs waiting until M') + (x.month + 1),
                       x.investment.deferred
                         ? signed(x.investment.deferred.delta) +
                             (x.investment.deferred.sold ? say(' · продажа', ' · forced sale') : '')
@@ -709,7 +712,7 @@ function paintCard() {
     ? say('Партия → Тренировки','Game → Practice') + ' · M' + (exercise.moves.length + 1)
     : webGame
     ? location.host + location.pathname
-    : 'INFERENCE v' + VERSION + ' · ' + say('Введи код в меню «Партия»', 'Enter the market code in Game');
+    : 'INFERENCE v' + rulesVersion() + ' · ' + say('Введи код в меню «Партия»', 'Enter the market code in Game');
   ctx.save();
   ctx.setTransform(2, 0, 0, 2, 0, 0);
   const size = portrait ? 17 : 12;
@@ -890,7 +893,7 @@ function render() {
     (stored
       ? ''
       : note(say('Не удалось сохранить игру. Не закрывай вкладку.', 'Couldn’t save. Keep this tab open.'))) +
-    `<div class="row">INFERENCE v${VERSION} · ${t('code')} ${game.seed} ${button('rules', t('welcomeMore'), 'small')} ${button('records', t('records'), 'small')}</div>${note(t('helpAuthor'))}`;
+    `<div class="row">INFERENCE v${rulesVersion()} · ${t('code')} ${game.seed} ${button('rules', t('welcomeMore'), 'small')} ${button('records', t('records'), 'small')}</div>${note(t('helpAuthor'))}`;
   inspectReturn();
   if (byId('decision-review')) showReview(game);
   paintCard();
@@ -928,7 +931,8 @@ function renderModal() {
       ) +
       `<div class="row"><input id="seed" maxlength="64" aria-label="${t('code')}" placeholder="${t('code')}" value="${game.month ? '' : game.seed}">${button('newGame', t('newGame'), 'primary')}</div>
       <div class="row">${button('weekly', say('Рынок недели', 'Weekly challenge') + ' · ' + challengeCode())}${button('replay')}</div>
-      <div class="row"><a class="btn" href="?${game.lab?'neo=1&amp;':''}lang=${getLang()}">${game.lab?say('Открыть 10.1','Open 10.1'):'INFERENCE · 11'}</a>
+      <div class="row"><a class="btn" href="?${game.lab&&!game.legacy11?'neo=1&amp;':''}lang=${getLang()}">${game.lab&&!game.legacy11?say('Открыть 10.1','Open 10.1'):'INFERENCE · 11.1'}</a>
+      ${game.lab && !game.legacy11?`<a class="btn" href="?lab11=1&amp;lang=${getLang()}">11.0</a>`:''}
       ${game.neo?`<a class="btn" href="?classic=1&amp;lang=${getLang()}">9.4.1</a>`:''}
       ${game.neo && hasPilot()?`<a class="btn" href="?pilot=1&amp;lang=${getLang()}">${say('Продолжить 10.0','Resume 10.0')}</a>`:''}</div>
       <details class="practice-list"><summary>${say('Тренировки без зачёта','Practice rounds')}</summary>
@@ -1596,7 +1600,7 @@ export function init(lesson = null) {
     retry = other = null;
   }
   game = exercise ? replay(exercise.seed, exercise.moves) :
-    saved || (classicMode()?createInitialState:pilotMode()?newService:neoMode()?newCloud:newLab)(seed || weeklySeedToPlay('INFERENCE·'+slot().slice(1)) || newSeed());
+    saved || (classicMode()?createInitialState:pilotMode()?newService:neoMode()?newCloud:startLab)(seed || weeklySeedToPlay('INFERENCE·'+slot().slice(1)) || newSeed());
   if (!saved) plan = decisionsFor(game);
   if (!saved) showWelcome();
   if (exercise) topic = exercise.topic || exercise.pair[0][0];
@@ -1669,11 +1673,8 @@ export function init(lesson = null) {
       return;
     }
     if (f.matches('[data-options]')) {
-      if (!view.fact && !game.done) {
-        topic = f.value;
-        view.optionKey = null;
-        saveRun();
-      } else view.optionKey = f.value;
+      // Browsing another comparison is not an edit of the plan.
+      view.optionKey = f.value;
       render();
       document.querySelector('[data-options]')?.focus({ preventScroll: true });
       return;
@@ -1834,7 +1835,12 @@ function enableLoadDrag() {
           const note=next.querySelector('details>.row-cue');
           if(note)rail.querySelector('.setting.attention')?.closest('details')?.append(note);
         }
-        rail.querySelectorAll('summary').forEach((el,i)=>el.replaceWith(next.querySelectorAll('summary')[i]));
+        // Moving a summary removes it from the preview. Match the group
+        // instead of indexing the shrinking list on every slider event.
+        for (const group of rail.querySelectorAll('details[data-group-name]')) {
+          const label = next.querySelector(`details[data-group-name="${group.dataset.groupName}"] > summary`);
+          if (label) group.querySelector('summary').replaceWith(label);
+        }
       }
       if (live.dataset.current !== k) live.closest('.plan-scroll').scrollTop = 0;
       live.replaceWith(fresh);
