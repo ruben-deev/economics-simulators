@@ -1,6 +1,7 @@
+import { available, CHANNELS, CLASSIC_CAPITAL } from './growth.js';
 // USD, hours and millions of logical tasks. Windows are 6 h × 30 days.
-export const VERSION = '9.4.1';
-export const START = 2100000;
+export const VERSION = '10.1.0';
+export const START = CLASSIC_CAPITAL;
 export const HOURS = 180;
 export const cap = (v, a, b) => Math.min(b, Math.max(a, v));
 export const totalOf = (arr, fn) => arr.reduce((n, x) => n + fn(x), 0);
@@ -71,6 +72,12 @@ export const OPTIONS = {
   deal: [0, 1, 2, 3, 4],
   project: [0, 1, 2, 3, 4, 5],
 };
+const PILOT_CAPS = [0,2,4,6,8,12];
+const SERVICE_CAPS = [...PILOT_CAPS,24,64,160];
+export function optionsFor(key,s) {
+  if (s?.serviceMode && key==='burst') return s.month ? SERVICE_CAPS : PILOT_CAPS;
+  return Object.prototype.hasOwnProperty.call(CHANNELS,key) ? [0,1] : OPTIONS[key];
+}
 // A paid project unlocks a persistent operating policy in its launch month.
 export const SWITCHES = { caching: 'cache', compression: 'quant' };
 export function switchReady(state, key) {
@@ -79,6 +86,6 @@ export function switchReady(state, key) {
 export function decisionsFor(state, input = {}) {
   const d = { ...state.policy, ...ACTIONS };
   for (const k of Object.keys(d))
-    if ((!SWITCHES[k] || switchReady(state, k)) && OPTIONS[k].includes(input[k])) d[k] = input[k];
+    if (available(state,k) && (!SWITCHES[k] || switchReady(state, k)) && optionsFor(k,state).includes(input[k])) d[k] = input[k];
   return d;
 }

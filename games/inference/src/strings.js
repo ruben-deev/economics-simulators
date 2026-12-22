@@ -1,7 +1,7 @@
 export const STRINGS = {
   archive:{ru:'По месяцам',en:'Monthly detail'},
   welcomeTitle: { ru: 'Ты продаёшь доступ к ИИ', en: 'You sell access to AI models' },
-  welcomeRole: { ru: 'Магазин подключил твой ИИ по API. В чате покупатели ждут ответа сразу. Разобрать отзывы за день можно ночью. Магазин платит за токены — фрагменты запросов и ответов.', en: 'A retailer uses your API. Shoppers need instant replies in chat. Summaries of the day’s reviews can wait until night. The retailer pays per token, a small piece of a request or reply.' },
+  welcomeRole: { ru: 'Разработчики вызывают языковые модели через твой API. Они платят за входящие и исходящие токены. Для чата важна скорость, пакетный разбор документов может подождать до ночи.', en: 'Developers run language models through your API. They pay for input and output tokens. Chat needs a quick response. Batch document processing can wait until night.' },
   welcomeTurn: { ru: 'Один ход занимает месяц.', en: 'Each turn covers one month.' },
   welcomeGoal: { ru: 'Цель — максимальная стоимость компании через 36 месяцев. Если в конце месяца на счёте минус, бизнес придётся продать.', en: 'Maximize equity value over 36 months. If you end a month short of cash, you’ll have to sell.' },
   welcomeTension: { ru: 'Дать скидку за перенос?', en: 'Offer an overnight discount?' },
@@ -18,7 +18,7 @@ export const STRINGS = {
   cfo:{ru:'Операционный денежный поток',en:'Operating cash flow'}, capex:{ru:'Закупка GPU',en:'CAPEX'},
   ar:{ru:'Дебиторская задолженность',en:'Receivables'}, deltaAR:{ru:'Изменение дебиторской задолженности',en:'Change in receivables'},
   debt:{ru:'Долг',en:'Debt'}, cm:{ru:'Маржинальная прибыль',en:'Contribution margin'}, loan:{ru:'Кредитная линия',en:'Credit line'},
-  dev:{ru:'Разработчики',en:'Developers'},corp:{ru:'Корпорации',en:'Enterprise'},live:{ru:'Чаты',en:'Live chat'},
+  dev:{ru:'Разработчики',en:'Developers'},corp:{ru:'Корпорации',en:'Enterprise'},live:{ru:'Быстрый API',en:'Low-latency API'},
   agent:{ru:'AI-агенты',en:'AI agents'},bulk:{ru:'Обработка данных',en:'Batch processing'},
   night:{ru:'Ночная скидка',en:'Night discount'},batchDeal:{ru:'Скидка за обработку за сутки',en:'Batch discount'},
   portfolio:{ru:'Выбор модели',en:'Routing'},billing:{ru:'Единица оплаты',en:'Billing'},

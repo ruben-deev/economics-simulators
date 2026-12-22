@@ -1,5 +1,11 @@
 # INFERENCE · API economics
 
+**Neocloud 10.1.** Your neocloud serves developers and batch jobs. You start with eight GPUs, $802K in cash and $1.05M in equity. Set an overflow limit and compare lost sales, the cloud bill and net income.
+
+Low latency, enterprise reliability and long contexts each require a different combination of measured performance and model capabilities. Dedicated teams cost $23K, $46K and $43K per month while active. New hardware arrives two months after purchase. Extra rack space is billed in blocks of 16 GPUs from delivery. A 12-month lease includes hosting.
+
+**Classic 9.4.1.** Choose Game → Open 9.4.1 game to reproduce the examples below. Keep scores and saved games separate.
+
 Run an API for 36 months. You start with 32 owned GPUs, 32 leased through month six and $1.108M in cash. The initial $2.10M equity includes $992K of hardware. The score is closing equity in USD, regardless of language. Codes fix external conditions.
 
 ## Public evidence

@@ -286,7 +286,8 @@ export function marketRows(state, m, d, tech, generation, deal) {
       return { checks, all: checks + (1 - eligibleShare) * share(token, cut, 1) };
     };
     const ordinary = win(0);
-    const target = regular * ordinary.all;
+    const serving = !state.serviceMode || d[s.id] !== 0;
+    const target = serving ? regular * ordinary.all : 0;
     const eligible = 1 - screened + accessible;
     const effective = ((1 - screened) * tariff(price, discount) + accessible * bid) / eligible;
     // Recurring traffic reprices gradually but a price spike loses paid usage
@@ -298,7 +299,7 @@ export function marketRows(state, m, d, tech, generation, deal) {
         Math.pow(state.prices[i] / effective, s.elastic),
         Math.pow((m.index * 1.16) / effective, s.elastic * 0.68),
       );
-    const demand = Math.min(
+    const demand = !serving ? 0 : Math.min(
       regular * eligible,
       Math.max(0, 0.54 * target + 0.46 * existing - (deal && i === 1 ? deal.tasks * 0.32 : 0)),
     );
@@ -316,7 +317,7 @@ export function marketRows(state, m, d, tech, generation, deal) {
     // against rival on-demand quotes. Already-discounted batch work
     // responds only to the extra saving. Unconverted projects stay idle.
     const extra = win(night);
-    const added = latent * willing * extra.all;
+    const added = serving ? latent * willing * extra.all : 0;
     const verified = cap(
       demand * ratio(ordinary.checks, ordinary.all),
       Math.max(0, demand - regular * (1 - eligibleShare) * eligible),

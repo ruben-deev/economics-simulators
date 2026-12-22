@@ -52,14 +52,16 @@ const selectList = (key, choices, value, fmt) =>
     .map((v) => `<option value="${v}" ${v === value ? 'selected' : ''}>${fmt(v)}</option>`)
     .join('')}</select>`;
 
+import { openingValue, CHANNELS } from '../model/growth.js';
 export function valueName(k, v) {
+  if(Object.prototype.hasOwnProperty.call(CHANNELS,k)) return v ? say('Включено','On') : say('Отключено','Off');
   const labels = {
     portfolio: ['Lite', 'Lite → Pro', 'Pro', say('По сегменту', 'By segment')],
     caching: [say('Без кеша', 'Bypass'), say('С кешем', 'Use cache')],
     compression: [say('Без сжатия', 'Off'), say('Обе модели', 'Both'), say('Только Lite', 'Lite only')],
     billing: [say('Токены', 'Tokens'), say('За проверенный результат', 'Per verified success')],
     service: ['0%', say('5,5%', '5.5%'), '16%'],
-    sales: [say('Органические', 'Organic'), say('Разработчики и чаты', 'Developers & chat'), say('Компании и агенты', 'Enterprise & agents')],
+    sales: [say('Органические', 'Organic'), say('Разработчики и приложения', 'Developers & apps'), say('Компании и агенты', 'Enterprise & agents')],
     deal: [t('none'), 'S', 'XL', say('Резерв S', 'Reserved S'), say('Резерв XL', 'Reserved XL')],
     project: [t('none'), ...projectKeys.map((x) => t(x))],
   };
@@ -329,8 +331,8 @@ export function valueLabels() {
 }
 
 export function replayReadout(s,origin,month) {
-  const before = origin.history[month-1]?.equityValue ?? START;
-  const now = s.history[month-1]?.equityValue ?? START;
+  const before = origin.history[month-1]?.equityValue ?? openingValue(s);
+  const now = s.history[month-1]?.equityValue ?? openingValue(s);
   return `<b>M${month}</b> <span>${usd(before)} → ${usd(now)}</span> ${signed(now-before)}`;
 }
 
@@ -446,7 +448,7 @@ export function marketStory(s, month, offset = 0, full = false) {
 
 export function explainValue(r, prev) {
   const titles = valueLabels();
-  const old = prev?.equityValue ?? START;
+  const old = prev?.equityValue ?? openingValue(r);
   const delta = (v) => `<span class="${v < 0 ? 'down' : 'up'}">${v > 0 ? '+' : ''}${usd(v, 0)}</span>`;
   return `<section class="value-bridge">
     <h3>${say('Что изменило стоимость компании', 'What changed equity value')} · M${r.month}</h3>
@@ -481,7 +483,7 @@ export function firstPassGate(r, i, interactive = false) {
   const pctFirst = rateText(1 - segment.unit.retry, 2);
   const target = rateText(market.minimum, 1) + '–' + rateText(market.threshold, 0);
   const reach = rateText(segment.coverage, 1);
-  const result = say(`Доступно ${reach} новых задач`, `Eligible for ${reach} of new jobs`);
+  const result = say(`Доступно ${reach} задач с порогом точности`, `Eligible for ${reach} of accuracy-screened jobs`);
   const volume = num(market.volume * market.screened, 1);
   const scope = market.screened
     ? say(`Новый спрос на рынке — ${volume} млн задач.`, `New demand totals ${volume}M tasks across the market.`)
@@ -648,7 +650,7 @@ export function reportPanel(tab, r, prev, cf) {
   }
   if (tab === 'pnl')
     return `<section class="panel">
-    <div class="inf-stats">${stat('EBITDA', usd(r.ebitda))}${stat('FCF', usd(r.fcf))}${stat('ROIC', rateText(r.roic, 0))}${stat('EV', usd(r.ev))}</div>
+    <div class="inf-stats">${stat('EBITDA', usd(r.ebitda))}${stat('FCF', usd(r.fcf))}${stat('ROIC', r.book+r.ar>0?rateText(r.roic, 0):'—')}${stat('EV', usd(r.ev))}</div>
     ${renderBudgetBar({ title: say('Операционные затраты', 'Operating costs'), money: usd, items: ['variable', 'rentCost', 'fixed', 'support', 'commercial', 'upkeep', 'research'].map((key, i) => ({ key, label: t(key), value: r[key], color: ['#58d4ab', '#669bff', '#b599f4', '#ffcb79', '#67c7eb', '#d3e2f1', '#fb808c'][i] })) })}
     ${title('P&L · USD')}
     ${['revenue', 'variable', 'cm', 'rentCost', 'fixed', 'commercial', 'support', 'research', 'upkeep'].map(income).join('')}
@@ -700,7 +702,7 @@ export function directors(s, r) {
           `You finished on the latest models, V${r.generation+1}.`);
     return `<section class="panel board">${title(t('board'))}${note(gap)}
       ${lineItem('M'+m+' · EBIT',signed(r.ebit))}${lineItem('M'+m+' · FCF',signed(r.fcf))}
-      ${lineItem('M'+m+' · ROIC',rateText(r.roic))}
+      ${lineItem('M'+m+' · ROIC',r.book+r.ar>0?rateText(r.roic):say('Нет базы','No capital base'))}
       ${note(say('ROIC показывает годовую доходность при прибыли последнего месяца. Вложенный капитал включает парк GPU и долги клиентов. Ориентир для сравнения — 16% годовых.',
         'ROIC annualizes the last month’s operating profit after tax. Invested capital includes GPUs and receivables. The annual cost of capital is 16%.'))}</section>`;
   }
@@ -777,7 +779,7 @@ export function directors(s, r) {
       : m <= 24
         ? say('Цель на второй год · FCF > 0', 'Year 2 target · FCF > 0')
         : say('Цель на третий год · ROIC > 16%', 'Year 3 target · ROIC > 16%');
-  return `<section class="panel board">${title(t('board'))}${note(target)}${lineItem('M' + m + ' · ' + (m <= 12 ? 'EBIT' : m <= 24 ? 'FCF' : 'ROIC'), m <= 12 ? signed(r.ebit) : m <= 24 ? signed(r.fcf) : rateText(r.roic))}
+  return `<section class="panel board">${title(t('board'))}${note(target)}${lineItem('M' + m + ' · ' + (m <= 12 ? 'EBIT' : m <= 24 ? 'FCF' : 'ROIC'), m <= 12 ? signed(r.ebit) : m <= 24 ? signed(r.fcf) : r.book+r.ar>0?rateText(r.roic):say('Нет базы','No capital base'))}
     ${items.slice(0, 2).map(note).join('')}
     <div class="links"><button data-jump="infra">${t('infra')} ↗</button><button data-jump="units">${t('units')} ↗</button><button data-jump="market">${t('market')} ↗</button></div></section>`;
 }

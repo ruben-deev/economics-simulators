@@ -14,9 +14,31 @@ import {
   totalOf,
 } from './config.js';
 import { marketAt, marketRows, contractOffer, react } from './market.js';
+import { footprint, siteTerms, channelCost, openingValue, traceReady, SEED_CAPITAL, CHANNELS } from './growth.js';
 import { dispatch } from './work.js';
 
+export function newService(seed = 'inference') {
+  const pilot = createInitialState(seed);
+  pilot.serviceMode = true;
+  pilot.cash = SEED_CAPITAL - 8*31000;
+  pilot.fleet[0].units=8;
+  pilot.leases=[];
+  Object.assign(pilot.policy,{burst:0,portfolio:0,dev:0,corp:0,agent:0});
+  for (const k of ['dev','corp','agent']) pilot.base[CHANNELS[k].segment]=0;
+  return pilot;
+}
+// A single shared node serving self-serve API traffic and offline jobs.
+// The 10.0 pilot keeps its original book and customer eligibility rules.
+export function newCloud(seed='inference') {
+  const s=newService(seed);
+  s.neo=true;
+  delete s.policy.dev;
+  s.policy.live=0;
+  s.base=SEGMENTS.map(x=>['dev','bulk'].includes(x.id)?x.market*.105:0);
+  return s;
+}
 export function createInitialState(seed = 'inference') {
+  if (typeof seed==='object') return seed.neo ? newCloud(seed.seed) : seed.serviceMode ? newService(seed.seed) : createInitialState(seed.seed);
   return {
     seed,
     month: 0,
@@ -47,6 +69,7 @@ export function createInitialState(seed = 'inference') {
 }
 
 export function projectAvailable(state, name, market) {
+  if (!traceReady(state,name)) return false;
   return name === 'upgrade'
     ? market.version > totalOf(state.projects, (x) => Number(x.name === name))
     : !state.projects.some((x) => x.name === name);
@@ -218,7 +241,7 @@ function produce(state, d, m, plant, deal, tech, generation) {
       revenue,
       variable,
       cm: revenue - variable,
-      rep,
+      rep: state.serviceMode && !tasks ? state.reputation[i] : rep,
       next,
       bad,
       attempts: ratio(requests, filled),
@@ -371,6 +394,9 @@ export function step(state, input = {}, forecast = false) {
   const d = decisionsFor(state, input);
   const month = state.month + 1;
   const m = marketAt(state.seed, month, forecast);
+  // The leased pool includes hosting. Only owned hardware uses our
+  // colocation slots, never an externally rented or on-demand GPU.
+  if(state.neo) m.rent=m.rent*siteTerms(state.seed).leaseFactor+136/720;
   const p = machines(state, d, m);
   const projects = state.projects.slice();
   const project = Object.keys(PROJECTS)[d.project - 1];
@@ -395,9 +421,10 @@ export function step(state, input = {}, forecast = false) {
   const business = produce(state, d, m, p, deal, tech, generation);
   const { revenue, cm, segments, variable, contractRevenue } = business;
   const standby = d.burst * m.spot * 720 * 0.047;
-  const payroll = 137000;
+  const payroll = state.serviceMode ? channelCost(d) : 137000;
   const stack = [0, 11000, 0, 23500][d.portfolio];
-  const racks = (p.own + p.rented) * 136;
+  const site=state.neo?footprint(state.seed,p.own):null;
+  const racks = site ? site.cost : (p.own + p.rented) * 136;
   const idlePower = p.own * 720 * 0.34 * m.power;
   const fixed = payroll + standby + stack + racks + idlePower;
   const commercial = [0, 26000, 39000][d.sales];
@@ -422,6 +449,8 @@ export function step(state, input = {}, forecast = false) {
   const cash = state.cash + fcf + loan;
   const roic = ratio(12 * (ebit - Math.max(0, ebit) * 0.21), p.book + ar);
   const report = {
+    ...(state.serviceMode && {serviceMode:true}),
+    ...(state.neo && {neo:true,site}),
     standby,
     payroll,
     stack,
@@ -478,10 +507,12 @@ export function step(state, input = {}, forecast = false) {
   };
   const history = state.history.concat(report);
   Object.assign(report, valuation(history, report));
-  const policy = Object.fromEntries(Object.keys(POLICY).map((k) => [k, d[k]]));
+  const policy = Object.fromEntries(Object.keys(state.policy).map((k) => [k, d[k]]));
   return {
     report,
     state: {
+      ...(state.serviceMode && {serviceMode:true}),
+      ...(state.neo && {neo:true}),
       seed: state.seed,
       month,
       cash,
@@ -505,7 +536,7 @@ export function step(state, input = {}, forecast = false) {
 export function finalScore(state) {
   const r = state.history[state.month - 1];
   return {
-    equityValue: r ? r.equityValue : START,
+    equityValue: r ? r.equityValue : openingValue(state),
     bankrupt: state.cash < 0 && !r.equityValue,
     sold: state.cash < 0 && r.equityValue > 0,
   };

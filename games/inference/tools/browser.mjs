@@ -11,7 +11,7 @@ const lines = [];
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN });
   const url = (process.env.AUDIT_ROOT || 'http://127.0.0.1:8080') + '/games/inference/';
-  const offline = pathToFileURL(path.resolve('games/inference/dist/inference-ai-simulator-v9.4.1.html')).href;
+  const offline = pathToFileURL(path.resolve('games/inference/dist/inference-ai-simulator-v10.1.0.html')).href;
   const errors = [];
   for (const [width, lang, target] of [
     [1440, 'ru', url],
@@ -30,7 +30,7 @@ const lines = [];
       console.error(err.message);
     });
     await p.route('https://**', (route) => route.abort());
-    await p.goto(target + '?lang=' + lang + '&code=2026-w52');
+    await p.goto(target + '?classic=1&lang=' + lang + '&code=2026-w52');
     await p.waitForSelector('.briefing');
     assert.equal(await p.locator('[data-action=play]').count(), 0);
     const check = async (k) => {
@@ -219,10 +219,10 @@ const lines = [];
       await p.click('[data-tab=result]');
       await check('review');
       lines.push(await p.locator('#result-line').inputValue());
-      assert.match(lines[lines.length - 1], /^INFERENCE·9\|v9\.4\.1\|.+\|36\|#/);
+      assert.match(lines[lines.length - 1], /^INFERENCE·9\|v10\.1\.0\|.+\|36\|#/);
 
       const invite = await p.locator('#result-url').inputValue();
-      assert.equal(invite, target === offline ? '2026-w52' : url + '?lang=' + lang + '&code=2026-w52');
+      assert.equal(invite, target === offline ? '2026-w52' : url + '?classic=1&lang=' + lang + '&code=2026-w52');
       await p.click('[data-payback]');
       await p.locator('.payback .pay-bars').first().waitFor();
       await check('payback');
@@ -434,7 +434,7 @@ const lines = [];
   small.setDefaultTimeout(7500);
   await small.context().setOffline(true);
   const position = replay(lesson13.seed, lesson13.moves);
-  await small.goto(offline + '?lang=ru&code=' + position.seed);
+  await small.goto(offline + '?classic=1&lang=ru&code=' + position.seed);
   await small.evaluate(log => localStorage.setItem('inference-v9', JSON.stringify({
     log, guided: true, topic: 'buy', plan: {buy:64}, intro: false,
   })), exportRun(position));

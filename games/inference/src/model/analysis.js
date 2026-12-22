@@ -1,13 +1,13 @@
+import { openingValue, available } from './growth.js';
 import { createInitialState, step, finalScore, projectAvailable } from './engine.js';
 import {
-  POLICY,
   OPTIONS,
   SWITCHES,
   switchReady,
   ACTIONS,
   PROJECTS,
   VERSION,
-  START,
+  optionsFor,
   totalOf,
 } from './config.js';
 import { safeGameCode } from '../../../../shared/challenge.js';
@@ -35,6 +35,7 @@ export function factors(prev, r) {
 // Sequential bridge. Change earnings and newly commissioned assets,
 // then the evidence weight. A resale floor and forced sale are explicit.
 export function valueBridge(prev, r) {
+  const START = openingValue(r);
   const openingBook = START - (r.cash - r.fcf - r.loan);
   const a = prev || {
     cash: START - openingBook,
@@ -120,12 +121,12 @@ export function investmentEffect(state, month, key = 'project', through = state.
   if (!cache.has(id)) {
     const log = state.history.map((x) => x.d);
     const removed = log.map((d, j) => (j === i ? { ...d, [key]: 0 } : d));
-    const without = replay(state.seed, removed);
+    const without = replay(state, removed);
     let later = null;
     if (log[month] && !log[month][key]) {
       const delayed = removed.slice();
       delayed[month] = { ...delayed[month], [key]: paid.d[key] };
-      later = replay(state.seed, delayed);
+      later = replay(state, delayed);
     }
     cache.set(id, { without, later });
   }
@@ -168,7 +169,7 @@ export function investmentEffect(state, month, key = 'project', through = state.
 export function debrief(state) {
   const log = state.history.map((x) => x.d);
   const effects = [];
-  let old = { ...POLICY, ...ACTIONS };
+  let old = { ...createInitialState(state).policy, ...ACTIONS };
   log.forEach((d, i) => {
     for (const k of Object.keys(old)) {
       if (old[k] === d[k]) continue;
@@ -177,7 +178,10 @@ export function debrief(state) {
         altered[j] = { ...altered[j], [k]: old[k] };
         if (k in ACTIONS) break;
       }
-      const other = replay(state.seed, altered);
+      const other = replay(state, altered);
+      // Changing early service can postpone a customer's qualification.
+      // Don't attribute several changed decisions to a single switch.
+      if (state.serviceMode && other.history.some((row,j)=>Object.keys(row.d).some(key=>row.d[key]!==altered[j][key]))) continue;
       effects.push({
         key: k,
         investment: investmentEffect(state, i + 1, k),
@@ -208,11 +212,11 @@ export function revisitPolicy(state) {
   let pick = null;
   for (const [i, r] of state.history.entries()) {
     if (!i || r.market.industry.start !== r.month || i + 3 > moves.length) continue;
-    const start = replay(state.seed, moves.slice(0, i));
+    const start = replay(state, moves.slice(0, i));
     const base = budget(start, r.d, 3);
     if (base.stop) continue;
     for (const key of ['night', 'service', 'batchDeal', 'billing', 'sales', 'caching', 'compression']) {
-      if (SWITCHES[key] && !switchReady(start, key)) continue;
+      if (!available(start,key) || (SWITCHES[key] && !switchReady(start, key))) continue;
       const before = start.policy[key];
       // Respect any deliberate later change. A three-month comparison
       // only makes sense where the original policy lasted all three.
@@ -253,7 +257,7 @@ export function policyWindow(state, pick, until) {
     moves[end] = { ...moves[end], [key]: after };
     end++;
   }
-  const run = replay(state.seed, moves);
+  const run = replay(state, moves);
   const monthly = run.history.slice(month - 1, end).map((r) => ({
     month: r.month,
     profit: r.profit - state.history[r.month - 1].profit,
@@ -268,6 +272,7 @@ export function exportRun(s) {
   return JSON.stringify({
     game: 'INFERENCE',
     version: VERSION,
+    ...(s.serviceMode && {mode:s.neo?'neo':'service'}),
     seed: s.seed,
     moves: s.history.map((r) => r.d),
   });
@@ -277,7 +282,7 @@ export function readRun(raw, seed) {
   if (
     !x ||
     x.game !== 'INFERENCE' ||
-    ![VERSION, '9.4.0', '9.3.0', '9.2.1', '9.2.0', '9.1.0', '9.0.0', '8.0.0', '7.0.0', '6.0.0', '5.0.0', '4.0.0', '3.0.0', '2.0.0', '1.1.0', '1.0.0'].includes(x.version) ||
+    ![VERSION, '10.0.0', '9.4.1', '9.4.0', '9.3.0', '9.2.1', '9.2.0', '9.1.0', '9.0.0', '8.0.0', '7.0.0', '6.0.0', '5.0.0', '4.0.0', '3.0.0', '2.0.0', '1.1.0', '1.0.0'].includes(x.version) ||
     typeof x.seed !== 'string' ||
     x.seed !== safeGameCode(x.seed) ||
     !x.seed ||
@@ -287,10 +292,11 @@ export function readRun(raw, seed) {
     x.moves.some((d) => !d || typeof d !== 'object')
   )
     throw new Error('Invalid run');
-  if (![VERSION, '9.4.0', '9.3.0', '9.2.1', '9.2.0', '9.1.0', '9.0.0', '8.0.0', '7.0.0', '6.0.0', '5.0.0'].includes(x.version)) {
+  if (![VERSION, '10.0.0', '9.4.1', '9.4.0', '9.3.0', '9.2.1', '9.2.0', '9.1.0', '9.0.0', '8.0.0', '7.0.0', '6.0.0', '5.0.0'].includes(x.version)) {
     x.moves = x.moves.map((d) => ({ caching: 1, compression: 1, ...d }));
   }
-  const s = replay(x.seed, x.moves);
+  if (x.mode !== undefined && !(x.mode==='service' && ['10.0.0',VERSION].includes(x.version) || x.mode==='neo' && x.version===VERSION)) throw Error('Invalid rules');
+  const s = replay({seed:x.seed,serviceMode:x.mode==='service',neo:x.mode==='neo'}, x.moves);
   // Do not trust supplied scores, descriptions or numbers. Only allowed moves.
   if (
     s.month !== x.moves.length ||
@@ -412,7 +418,7 @@ export function financeCsv(state) {
     'costPerMillion',
     'costPerSuccess',
   ];
-  const decisions = Object.keys({ ...POLICY, ...ACTIONS });
+  const decisions = Object.keys({ ...state.policy, ...ACTIONS });
   const millions = [
     'checked',
     'tasks',
@@ -442,7 +448,7 @@ export function financeCsv(state) {
 // reported as such, never compared with six full months of operations.
 export function pairedBudget(state, plan, pair, horizon = 6) {
   const [[a, av], [b, bv]] = pair;
-  if (a === b || !OPTIONS[a]?.includes(av) || !OPTIONS[b]?.includes(bv))
+  if (a === b || !optionsFor(a,state)?.includes(av) || !optionsFor(b,state)?.includes(bv))
     throw new RangeError('Two distinct decisions required');
   const months = Math.min(horizon, 36 - state.month);
   const rows = [0, 1, 2, 3].map((mask) => {
@@ -466,20 +472,20 @@ export function* reviewDecisions(state, firstMonth = 1) {
   if (!state.done) return;
   const h = state.history;
   const offset = firstMonth - 1;
-  let start = replay(state.seed, h.slice(0, offset).map(r => r.d));
+  let start = replay(state, h.slice(0, offset).map(r => r.d));
   const target = finalScore(state).equityValue;
   const orders = ['buy', 'rent', 'project', 'deal'];
-  const keys = Object.keys(OPTIONS);
+  const keys = Object.keys({...state.policy,...ACTIONS});
   for (let i = offset; i < h.length; i++) {
     const row = h[i], d = row.d;
     for (const key of keys) {
-      if (SWITCHES[key] && !switchReady(start, key)) continue;
+      if (!available(start,key) || (SWITCHES[key] && !switchReady(start, key))) continue;
       if (key === 'deal' && start.deal?.end >= row.month) continue;
-      const repeat = key in POLICY;
+      const repeat = key in start.policy;
       let end = i + 1;
       if (repeat) while (end < h.length && h[end].d[key] === d[key]) end++;
       const canWait = orders.includes(key) && d[key] && h[i+1] && !h[i+1].d[key];
-      const choices = canWait ? [...OPTIONS[key], null] : OPTIONS[key];
+      const choices = canWait ? [...optionsFor(key,start), null] : optionsFor(key,start);
       for (const value of choices) {
         if (value === d[key]) continue;
         if (key === 'project' && value && !projectAvailable(start, Object.keys(PROJECTS)[value-1], row.market)) continue;
@@ -495,7 +501,7 @@ export function* reviewDecisions(state, firstMonth = 1) {
           run = next.state;
           // Do not silently drop a later contract, project or a switch
           // made unavailable by removing its prerequisite.
-          if (['deal','project','caching','compression'].some((k) => next.report.d[k] !== move[k]) ||
+          if ((state.serviceMode ? keys : ['deal','project','caching','compression']).some((k) => next.report.d[k] !== move[k]) ||
               (run.cash < 0 && (j + 1 < h.length || state.cash >= 0)) ||
               (j === i && key === 'loan' && next.report.loan === row.loan)) {
             valid = false;
@@ -515,7 +521,7 @@ export function* reviewDecisions(state, firstMonth = 1) {
 // The second increment includes interactions with those later decisions.
 function replayBridge(state, x, n) {
   const i = x.month - 1;
-  const start = replay(state.seed, state.history.slice(0, i).map((r) => r.d));
+  const start = replay(state, state.history.slice(0, i).map((r) => r.d));
   const observed = state.history.slice(i, i + n);
   const revised = x.run.history.slice(i, i + n);
   const hold = (changed, scenario) => {
@@ -650,8 +656,8 @@ export function equityPath(s, offset = 0) {
   if (offset < 0 || offset > s.month || !Number.isInteger(offset)) throw new RangeError('Bad start month');
   const cached = pathCache.get(s);
   if (cached?.offset === offset) return cached;
-  const passive = replay(s.seed, s.history.map((r,i) => i < offset ? r.d : {}));
-  const path = game => [game.history[offset-1]?.equityValue ?? START,
+  const passive = replay(s, s.history.map((r,i) => i < offset ? r.d : {}));
+  const path = game => [game.history[offset-1]?.equityValue ?? openingValue(s),
     ...game.history.slice(offset).map(r => r.equityValue)];
   const player = path(s), idle = path(passive);
   const high = Math.max(...player);
@@ -667,10 +673,10 @@ export function equityPath(s, offset = 0) {
 // Only compare observed months. Neither a forced sale nor a longer source
 // run licenses extrapolating one path to the end of the other.
 export function replayPath(s, origin, offset = 0) {
-  if (!origin || s.seed !== origin.seed || offset > origin.month) return null;
+  if (!origin || s.seed !== origin.seed || !!s.neo!==!!origin.neo || !!s.serviceMode !== !!origin.serviceMode || offset > origin.month) return null;
   const {player} = equityPath(s,offset);
   const through = Math.min(s.month,origin.month);
-  const original = [origin.history[offset-1]?.equityValue ?? START,
+  const original = [origin.history[offset-1]?.equityValue ?? openingValue(s),
     ...origin.history.slice(offset,through).map(r=>r.equityValue)];
   const gaps = original.map((v,i)=>player[i]-v);
   const peak = Math.max(...gaps);
@@ -680,9 +686,9 @@ export function replayPath(s, origin, offset = 0) {
 
 // Prefill just the disputed month. Never auto-play the user's later turns.
 export function restartAt(state, choice) {
-  if (!state.done || !choice?.valid || choice.run.seed !== state.seed ||
+  if (!state.done || !choice?.valid || choice.run.seed !== state.seed || !!choice.run.neo!==!!state.neo || !!choice.run.serviceMode !== !!state.serviceMode ||
       choice.month < 1 || choice.month > state.month) throw new RangeError('Invalid replay');
   const prefix = state.history.slice(0,choice.month-1).map(r => r.d);
-  const game = replay(state.seed, prefix);
+  const game = replay(state, prefix);
   return { game, plan: {...choice.run.history[game.month].d}, topic: choice.key };
 }

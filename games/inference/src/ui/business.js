@@ -3,6 +3,7 @@ import { t } from '../../../../shared/i18n.js';
 import { num } from '../../../../shared/format.js';
 import { PROJECTS, START, totalOf, ratio } from '../model/config.js';
 import { factors } from '../model/analysis.js';
+import { step } from '../model/engine.js';
 import { say, usd, signed, rateText, lineItem } from './render.js';
 import { hallScene } from './center.js';
 
@@ -67,15 +68,19 @@ export function operatingCase(s,base,key,title,detail) {
             `Your ${fleet} GPUs can handle the load. Is it worth keeping cloud capacity on standby?`));
     }
     case 'night': {
-      const extra = r.windows[0].base + r.windows[0].held < r.capacity*.95;
+      const extra = r.windows[0].base + r.windows[0].held < r.capacity*(s.serviceMode?1-1/fleet:.95);
       return answer(extra ? say('Ночью есть свободные GPU','Spare capacity overnight') : say('Ночные мощности на пределе','Nights are near capacity'),
         prev && cloudBill(prev)>1
-          ? say(`В М${n-1} облако стоило ${usd(cloudBill(prev))}. Если перенести отчёты на ночь, в пик понадобится меньше GPU. Скидку получат все ночные клиенты.`,
-            `You paid ${usd(cloudBill(prev))} for cloud capacity in M${n-1}. Moving reports overnight frees up GPUs at peak times. All overnight customers get the discount.`)
-          : say('Чат ждать не может, а отчёты можно перенести. Скидку получат и те, кто уже заказывает ночью.',
-            'Live chats can’t wait. Reports can run later. Existing night customers get the discount too.'));
+          ? say(`В М${n-1} облако стоило ${usd(cloudBill(prev))}. Перенос пакетных задач на ночь разгрузит пик. Скидку получат все ночные клиенты.`,
+            `You paid ${usd(cloudBill(prev))} for cloud capacity in M${n-1}. Shifting batch jobs overnight frees up GPUs at peak times. All overnight customers get the discount.`)
+          : say('Пакетную обработку документов можно отложить до ночи. Скидку получат и те, кто уже заказывает ночью.',
+            'Batch document processing can wait until night. Existing night customers get the discount too.'));
     }
     case 'project':
+      if (s.serviceMode && !upgrade && s.projects.some(x=>x.name==='batch'))
+        return answer(say('Какой проект успеет окупиться?', 'Which project can still pay off?'),
+          say(`Облако обойдётся в ${charge} за месяц. Проверь, сколько часов сэкономит проект и когда начнётся плата за сопровождение.`,
+            `The projected cloud bill is ${charge}. Compare GPU hours saved after launch with ongoing maintenance costs.`));
       if (cloudBill(r)<1 && !upgrade) return answer(say('Как сократить расходы на запросы?', 'Can you cut the cost per request?'),
         say(`Загрузка ${rateText(r.utilization)}. Ускорение вычислений пригодится при росте спроса. Проект оплачиваешь сразу.`,
           `Utilization is ${rateText(r.utilization)}. Faster processing leaves room to grow, but you pay upfront.`));
@@ -95,8 +100,8 @@ export function operatingCase(s,base,key,title,detail) {
       return answer(lease ? say(`Аренда ${lease} GPU закончилась`,`The lease on ${lease} GPUs ended`)
         : due ? say(`В конце М${due.end} вернёшь ${due.units} GPU`,`You return ${due.units} GPUs after M${due.end}`)
         : say('Добавить мощности сейчас?', 'Add capacity this month?'),
-        say(`В работе ${fleet} GPU. За каждый новый платишь ${usd(720*r.market.rent,0)} в месяц. Аренда начнётся сразу и продлится год.`,
-          `You have ${fleet} GPUs. A new lease starts now at ${usd(720*r.market.rent,0)} per GPU per month for a year.`));
+        say(`В работе ${fleet} GPU. За каждый новый платишь ${usd(720*r.market.rent,0)} в месяц${s.neo?' с размещением':''}. Аренда начнётся сразу и продлится год.`,
+          `You have ${fleet} GPUs. A new lease starts now at ${usd(720*r.market.rent,0)} per GPU per month for a year${s.neo?', including hosting':''}.`));
     case 'buy': {
       const pipeline = r.pendingUnits ? say(`Уже заказано ${r.pendingUnits} GPU. `,`You have ${r.pendingUnits} GPUs on order. `)
         : arrived ? say(`Получено ${arrived} GPU. `,`${arrived} GPUs just arrived. `) : '';
@@ -146,7 +151,7 @@ export function operatingCase(s,base,key,title,detail) {
 
 // Both tabs address the same operating question. Historical facts are
 // dated, while live quantities follow all edits to this month's plan.
-export function sharedCase(s,agenda,r,fallback) {
+export function sharedCase(s,agenda,r,fallback,prior) {
   const {issue,primary,secondary}=agenda, n=r.month;
   const last=s.history.at(-1);
   const answer=(headline,reason)=>({headline,reason});
@@ -156,6 +161,30 @@ export function sharedCase(s,agenda,r,fallback) {
   const timing=say(`Покупка с поставкой в М${n+2}. Аренда на год с этого месяца.`,
     `Buy now for delivery in M${n+2}, or lease for a year starting today.`);
   switch(issue) {
+    case 'salesReturn': {
+      const actual = prior && prior.month === last.month - 1
+        ? last.profit - step(prior, {...last.d, sales:0}).report.profit : null;
+      const effect = actual == null ? '' : say(` Вклад в прибыль ${signed(actual)} по сравнению с тем же месяцем без отдела.`,
+        ` Net income impact vs. the same month without the team · ${signed(actual)}.`);
+      return answer(say('Окупается ли отдел продаж?', 'Is the sales team paying for itself?'),
+        say(`М${last.month} · расходы на продажи ${usd(last.commercial)}.`,`M${last.month} · sales payroll ${usd(last.commercial)}.`) + effect);
+    }
+    case 'outcomes':
+      return answer(say('За что выставлять счёт?', 'What should you bill for?'),
+        say(`За два месяца выручка снизилась с ${usd(s.history.at(-3).revenue)} до ${usd(last.revenue)}. Какая модель выгоднее, если клиент платит за результат?`,
+          `Sales fell from ${usd(s.history.at(-3).revenue)} to ${usd(last.revenue)} in two months. Which model earns more if you bill per successful task?`));
+    case 'returned':
+      return answer(say(`Вернули ${agenda.returned} GPU из аренды`,`A lease on ${agenda.returned} GPUs just ended`),
+        say(`Облако · ${usd(cloudBill(last))} в М${n-1}, прогноз ${bill}. Упущенная выручка при этом лимите — ${lost}.`,
+          `Cloud bill · ${usd(cloudBill(last))} in M${n-1}, ${bill} forecast. At this cap, lost sales total ${lost}.`));
+    case 'yield':
+      return answer(say('GPU заняты, а час приносит меньше','Busy GPUs, lower margins'),
+        say(`Маржа за GPU·ч снизилась с ${usd(agenda.hourly,2)} в среднем за три месяца до ${usd(last.cmHour,2)} в М${n-1}. Сравни цену и затраты на задачу.`,
+          `Contribution per GPU-hour fell from a three-month average of ${usd(agenda.hourly,2)} to ${usd(last.cmHour,2)} in M${n-1}. Check pricing and cost per job.`));
+    case 'quality':
+      return answer(t(r.segments[agenda.hot].id)+say(' · новые требования',' · new accuracy requirements'),
+        say(`С первой попытки модель проходит отбор для ${rateText(r.segments[agenda.hot].coverage,0)} заказов с порогом точности. Обычные заказы остаются.`,
+          `First-pass accuracy qualifies you for ${rateText(r.segments[agenda.hot].coverage,0)} of screened jobs. Regular orders remain open.`));
     case 'due':
       return answer(say(`В конце М${n} вернёшь ${lease(n)} GPU`,`You return ${lease(n)} GPUs after M${n}`),
         secondary==='sales'
@@ -332,7 +361,7 @@ export function continuity(s,r,key) {
   for(const x of s.fleet)if(x.start>r.month && x.start>1)jobs.push([x.start,`+${x.units} GPU`,'buy']);
   for(const x of s.leases)if(x.end>=r.month && x.end<=r.month+2)jobs.push([x.end,say(`Конец аренды ${x.units} GPU`,`${x.units} GPUs due back`),'rent']);
   if(s.deal && s.deal.end>=r.month)jobs.push([s.deal.end,say('Конец контракта','Contract ends'),'deal']);
-  const item=jobs.filter(([m,,k])=>m<=36 && (k!==key || k==='project')).sort((a,b)=>a[0]-b[0])[0];
+  const item=jobs.filter(([m,,k])=>m<=36 && (s.serviceMode || k!==key || k==='project')).sort((a,b)=>a[0]-b[0])[0];
   if(!item)return '';
   const [m,name,k]=item;
   const link = k==='rent' ? 'data-pick="rent"' : k==='deal' ? 'data-drill="unit"' : 'data-drill="investments"';

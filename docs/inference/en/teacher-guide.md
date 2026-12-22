@@ -1,5 +1,11 @@
 # INFERENCE · a 50-minute exercise
 
+**Neocloud 10.1.** Your neocloud serves developers and batch jobs. You start with eight GPUs, $802K in cash and $1.05M in equity. Set an overflow limit and compare lost sales, the cloud bill and net income.
+
+On market 2026-w52 try eight overflow GPUs in M1 and a 15% overnight discount in M2. In M3 compare a lease for eight GPUs with a hardware order. When can you accept latency-sensitive traffic? Open Fleet and compare both timing and commitments. From M6, check whether the investment still pays at 18% lower demand.
+
+**Classic 9.4.1.** Choose Game → Open 9.4.1 game to reproduce the examples below. Keep scores and saved games separate.
+
 ## Opening question, 5 minutes
 
 Would you raise utilization from 70% to 80%? Two windows have ten slots each. Sell ten and four at 100, incur 20 per unit and 1,050 fixed. Ask which customers also get a discount.

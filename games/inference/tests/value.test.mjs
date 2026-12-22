@@ -41,7 +41,7 @@ test('M31. Profit favours buying, equity favours leasing. The forecast never loo
     }
   }
   assert.equal(exportRun(s),log);
-  assert.deepEqual(readRun(log.replace('9.4.1','8.0.0')),s);
+  assert.deepEqual(readRun(log.replace('10.1.0','8.0.0')),s);
 });
 
 test('Both languages distinguish interim and final equity, with a direct route to the trade-off', () => {
