@@ -46,7 +46,7 @@ To hand games out offline, download the single-file build:
 [streaming](https://ruben-deev.github.io/economics-simulators/games/cinema/dist/kinoreka-streaming-simulator-v1.47.0.html) ·
 [ticketing](https://ruben-deev.github.io/economics-simulators/games/tickets/dist/biletville-ticketing-simulator-v1.40.0.html) ·
 [ecosystem](https://ruben-deev.github.io/economics-simulators/games/ecosystem/dist/novograd-ecosystem-simulator-v1.36.0.html) ·
-[INFERENCE](https://ruben-deev.github.io/economics-simulators/games/inference/dist/inference-ai-simulator-v11.0.0.html).
+[INFERENCE](games/inference/dist/inference-ai-simulator-v11.1.0.html).
 These are self-contained HTML files: double-click and they run with no network.
 
 **For teachers** there is a ready pack in one archive — the game, the guide in both
@@ -109,13 +109,13 @@ page on someone else's machine, with no hint as to why.
 
 # ◈ INFERENCE — AI Infrastructure Economics Simulator
 
-**INFERENCE 11.0.** Run a neocloud with eight GPUs and one model. Developers pay for tokens. How many extra GPUs should you reserve with another provider for peak hours? Your latency, reliability and model quality determine which services you can offer. Decide when the extra revenue justifies the cost of a new team or a full rack. Maximize equity value over 36 months.
+**INFERENCE 11.1.** Run a neocloud with eight GPUs and one model. Developers pay for tokens. How many extra GPUs should you reserve with another provider for peak hours? Your latency, reliability and model quality determine which services you can offer. Decide when the extra revenue justifies the cost of a new team or a full rack. Maximize equity value over 36 months.
 
 Manage owned GPUs, leases and on-demand capacity from the day and night views. Use Analytics to compare demand scenarios, profit, cash flow and equity value. After each turn, check how the business performed against forecast and what your changes earned under the same market conditions. Replay a missed opportunity and compare three equity paths.
 
 In year two, benchmark your software on the same 16 GPUs. Compare throughput, accuracy and cost per thousand successful tasks. In year three, decide how to use the capacity you freed up. Cut the price of short requests, give the model more time to reason or handle full agent workflows.
 
-Try market `2026-w52`. Export your decisions as JSON or your financials as CSV. Version 11 has a separate leaderboard. Score submission is optional. Choose Game → Open 10.1 to resume an older run. [Model notes, sources and tests in Russian](games/inference/LAB.md).
+Try market `2026-w52`. Export your decisions as JSON or your financials as CSV. Version 11.1 has its own leaderboard. Choose Game → 11.0 to resume an 11.0 save. Score submission is optional. Choose Game → Open 10.1 to resume an older run. [Model notes, sources and tests in Russian](games/inference/MARKET-11.1.md).
 
 [Progression tests (RU)](games/inference/NEOCLOUD.md) · [Economics and sources](docs/inference/en/economics.md) · [Class notes](docs/inference/en/teacher-guide.md) · [Balance audit (RU)](games/inference/BALANCE.md)
 

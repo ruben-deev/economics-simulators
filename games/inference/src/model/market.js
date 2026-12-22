@@ -301,8 +301,10 @@ export function marketRows(state, m, d, tech, generation, deal) {
         Math.pow(state.prices[i] / effective, s.elastic),
         Math.pow((m.index * 1.16) / effective, s.elastic * 0.68),
       );
+    const integrated = state.lab && !state.legacy11 && m.month >= 23;
+    const contracted = i === 1 && deal ? Math.min(regular,deal.tasks) : 0;
     const demand = !serving ? 0 : Math.min(
-      regular * eligible,
+      integrated ? Math.min(regular - contracted, regular * eligible) : regular * eligible,
       Math.max(0, 0.54 * target + 0.46 * existing - (deal && i === 1 ? deal.tasks * 0.32 : 0)),
     );
     const afterHours = s.profile[0] * m.organic;
@@ -331,6 +333,7 @@ export function marketRows(state, m, d, tech, generation, deal) {
     const u = blend(resultShare);
     const loads = shiftLoad(base, moved, Math.max(0, added));
     offers.push({
+      ...(integrated && {contracted}),
       target,
       resultShare,
       tokenPerSuccess: token.perSuccess,
@@ -358,6 +361,18 @@ export function marketRows(state, m, d, tech, generation, deal) {
       },
       u,
     });
+    if (integrated && added) {
+      // Only standard calls migrate. Recompute the night price and
+      // verified fraction after retaining all incremental night buyers.
+      offers[i].reprice = x => {
+        x.mix = ratio((x.tasks - added) * regularShare + extraChecks, x.tasks);
+        x.u = blend(x.mix);
+        x.bill = tariff(x.u.bill, Math.max(discount, d.night / 100));
+        const o = offers[i];
+        o.resultShare = ratio(o.demand * regularShare + extraChecks, o.demand + added);
+        o.u = blend(o.resultShare);
+      };
+    }
     loads.forEach((tasks, w) => {
       const batch = i === 4 && discount > 0;
       const factor = workloadFactor(tech,batch);
@@ -368,6 +383,10 @@ export function marketRows(state, m, d, tech, generation, deal) {
     });
   });
   labOrders(state,m,d,tech,generation,rows,offers,workloads);
+  for (const [i,o] of offers.entries()) if (o.reprice) {
+    o.reprice(rows[4 * i]);
+    delete o.reprice;
+  }
   if (deal) {
     const u = taskUnit(
       { ...SEGMENTS[1], lab:state.lab, reuse: SEGMENTS[1].reuse * m.industry.reuse },
@@ -407,14 +426,22 @@ export function react(rivals, offers, m) {
     // order book. Retail and enterprise optimisations do not transfer.
     const efficiency = r.byClient || [1, 1];
     const workloads = [0, 0];
+    let additional = 0, checks = 0, work = 0;
     offers.forEach((x, i) => {
       const group = [1, 3].includes(i) ? 1 : 0;
+      for (const bid of x.awards || []) {
+        const orders = bid.rivals[j];
+        work += orders * bid.hours;
+        workloads[group] += orders * bid.hours / efficiency[group];
+        additional += orders * bid.bill;
+        checks += orders * bid.check;
+      }
       workloads[group] += (x.rivals[j] * x.baseline.hours) / efficiency[group];
     });
     const load = workloads[0] + workloads[1];
     const util = ratio(load, r.capacity);
-    const revenue = (totalOf(offers, (x) => x.rivals[j] * x.baseline.bill) * r.price) / Math.max(1, util);
-    const profit = revenue * 0.88 - (r.capacity * m.rent) / m.speed - 62000;
+    const revenue = ((additional + totalOf(offers, (x) => x.rivals[j] * x.baseline.bill)) * r.price) / Math.max(1, util);
+    const profit = revenue * 0.88 - checks / Math.max(1,util) - (r.capacity * m.rent) / m.speed - 62000;
     const invest = Math.min(65000, Math.max(0, profit) * 0.26);
     const cash = r.cash + profit - invest;
     const focus = workloads[1] > workloads[0] ? 1 : 0;
@@ -424,7 +451,7 @@ export function react(rivals, offers, m) {
       18000,
       r.capacity * (cash < 0 ? 0.9 : cap(0.95 + (util - 0.65) * 0.3, 0.91, 1.19)),
     );
-    const cost = ratio((r.capacity * m.rent) / m.speed + 62000, Math.max(1, revenue / r.price));
+    const cost = ratio((r.capacity * m.rent) / m.speed + 62000 + checks / Math.max(1,util), Math.max(1, revenue / r.price));
     const ask = m.index * (j ? 1.13 : 0.89) * cap(0.87 + 0.22 * util, 0.76, 1.23);
     const price = 0.65 * r.price + 0.35 * cap(Math.max(ask, cost * 1.15), 0.22, 1.7);
     return {
@@ -437,7 +464,7 @@ export function react(rivals, offers, m) {
       focus,
       efficiency:
         ratio(
-          totalOf(offers, (x) => x.rivals[j] * x.baseline.hours),
+          work + totalOf(offers, (x) => x.rivals[j] * x.baseline.hours),
           load,
         ) || 1,
       util,

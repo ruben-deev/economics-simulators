@@ -38,14 +38,15 @@ export function newCloud(seed='inference') {
   s.base=SEGMENTS.map(x=>['dev','bulk'].includes(x.id)?x.market*.105:0);
   return s;
 }
-export function newLab(seed='inference') {
+export function newLab(seed='inference', legacy11=false) {
   const s=newCloud(seed);
   s.lab=true;
+  if(legacy11) s.legacy11=true;
   s.policy.effort=0;
   return s;
 }
 export function createInitialState(seed = 'inference') {
-  if (typeof seed==='object') return seed.lab ? newLab(seed.seed) : seed.neo ? newCloud(seed.seed) : seed.serviceMode ? newService(seed.seed) : createInitialState(seed.seed);
+  if (typeof seed==='object') return seed.lab ? newLab(seed.seed,seed.legacy11) : seed.neo ? newCloud(seed.seed) : seed.serviceMode ? newService(seed.seed) : createInitialState(seed.seed);
   return {
     seed,
     month: 0,
@@ -531,6 +532,7 @@ export function step(state, input = {}, forecast = false) {
       ...(state.serviceMode && {serviceMode:true}),
       ...(state.neo && {neo:true}),
       ...(state.lab && {lab:true}),
+      ...(state.legacy11 && {legacy11:true}),
       seed: state.seed,
       month,
       cash,

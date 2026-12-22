@@ -107,6 +107,11 @@ export function cloudSignal(s, r, key, prior) {
       `М${n - 1} · первый токен за ${ms(stats.delay)}. Быстрому API нужны 480 мс и приём 95% задач.`,
       `M${n - 1} · first token in ${ms(stats.delay)}. The low-latency API needs 480 ms and 95% fill.`,
     );
+  if (key === 'buy' && !r.site.cabinets)
+    return say(
+      `Первые 8 GPU заняли все места. С первой поставкой добавится стойка на ${r.site.slots} GPU за ${usd(r.site.monthly, 0)}/мес. Аренда уже включает размещение.`,
+      `Your first 8 GPUs fill the site. Your first delivery adds a ${r.site.slots}-GPU rack for ${usd(r.site.monthly, 0)}/mo. Leases include hosting.`,
+    );
   if (key === 'buy')
     return say(
       `На площадке стойка на ${r.site.slots} GPU стоит ${usd(r.site.monthly, 0)}/мес. Свободных мест сейчас — ${r.site.spare}.`,

@@ -1,7 +1,7 @@
 import { capacityTerms } from './cloud.js';
 import { pilotIntro, pilotTurn, growthIssue, cohortCase, channelCase, channelQuote, serviceSignal } from './studio.js';
 import { labCase, labPanel, productDetails } from './lab.js';
-import { available, CHANNELS } from '../model/growth.js';
+import { available, CHANNELS, readiness } from '../model/growth.js';
 import { businessQuestion } from './attention.js';
 // The short view is a lens on the real plan, including changes made in the
 // detailed view. The only place that commits a month is advance() in app.js.
@@ -708,7 +708,7 @@ export function brief(s, prior, r, key, stored, view = {}) {
   const current = key==='project' && agenda.discovery ? {
     headline:t(agenda.discovery),reason:say('Сравни плату за внедрение и экономию после запуска.','Compare the upfront cost with savings after launch.'),
   } : CHANNELS[key] ? {headline:title,reason:context} : operatingCase(s,r,key,title,context);
-  const {headline,reason:problem} = labCase(s,r,key,agenda,view) || (paired && agenda.issue==='cohort' ? cohortCase(s,agenda.primary)
+  const {headline,reason:problem} = labCase(s,r,key,agenda,view,singleBase.rows[0]) || (paired && agenda.issue==='cohort' ? cohortCase(s,agenda.primary)
     : paired ? sharedCase(s,agenda,r,current,prior) : current);
   const choiceName = {night:t('night'), burst:say('Лимит облака','Cloud limit'),
     input:say('Входящие токены','Input price'),output:say('Исходящие токены','Output price'),
@@ -731,7 +731,13 @@ export function brief(s, prior, r, key, stored, view = {}) {
   const also = nextTopic==='rent' && expiring
     ? say(`Вернёшь ${expiring} GPU`,`Return ${expiring} GPUs`)
     : names[nextTopic];
-  const signal=!['workload','agentTrial'].includes(agenda.issue) && s.serviceMode && serviceSignal(s,r,key,agenda,prior);
+  const qualification = s.lab && s.month >= 27 && readiness(s);
+  const tested = qualification && !s.policy.agent && (qualification.agent === s.month ||
+    (!qualification.agent && (s.month === 27 || s.history.at(-2).d.portfolio !== s.policy.portfolio)));
+  const testResult = tested && (qualification.agent
+    ? `<button class="launch-note" data-pick="agent">M${s.month} · ${say('Тест агентов пройден','Agent test passed')} · ${rateText(qualification.score)} ↗</button>`
+    : `<button class="launch-note" data-pick="portfolio">M${s.month} · ${say('Тест агентов','Agent test')} · ${rateText(qualification.score)} ${qualification.score<.8 ? say('из требуемых 80%', 'vs 80% required') : say('· нужен длинный контекст','· long context required')} ↗</button>`);
+  const signal=testResult || !['workload','agentTrial','crowding','fleetBill','checkCost','yieldNow','shortMix'].includes(agenda.issue) && s.serviceMode && serviceSignal(s,r,key,agenda,prior);
   const titleLine = `<span class="stage">${t('month')} ${r.month} / 36</span>`;
   return `${guideHead(!!view.offset || !!s.serviceMode)}
     <div class="workspace${s.serviceMode?s.month===1?' studio follow':' studio':''}" data-sheet="${view.sheet || ''}">
@@ -784,7 +790,7 @@ export function brief(s, prior, r, key, stored, view = {}) {
     <div class="turn-dock${summary?' has-net':''}" data-edits="${edits.length}">
     ${s.serviceMode && s.month===1?'':`<button class="shelf" data-sheet-open="left">${say('Решения', 'Decisions')}${edits.length ? ' · ' + edits.length : ''}</button>`}
     <button class="shelf" data-sheet-open="right">${say('Аналитика', 'Analytics')}</button>
-    <button class="btn primary ${danger ? 'distress' : ''}" data-action="play">${danger ? say('Риск вынужденной продажи', 'Risk a forced sale') : say(`Завершить М${r.month}`, `End month ${r.month}`)} →</button>
+    <button class="btn primary ${danger ? 'distress' : ''}" data-action="play">${danger ? say('Риск вынужденной продажи', 'Risk a forced sale') : say(`Завершить М${r.month}`, `End month ${r.month}`)} <span class="next-arrow">→</span></button>
     ${summary}
     </div>
     </div>

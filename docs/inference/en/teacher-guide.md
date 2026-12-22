@@ -1,6 +1,6 @@
 # INFERENCE · a 50-minute exercise
 
-**Neocloud 11.0.** Your neocloud serves developers and batch jobs. You start with eight GPUs, $802K in cash and $1.05M in equity. Set an overflow limit and compare lost sales, the cloud bill and net income.
+**Neocloud 11.1.** Your neocloud serves developers and batch jobs. You start with eight GPUs, $802K in cash and $1.05M in equity. Set an overflow limit and compare lost sales, the cloud bill and net income.
 
 On market 2026-w52 try eight overflow GPUs in M1 and a 15% overnight discount in M2. In M3 compare a lease for eight GPUs with a hardware order. When can you accept latency-sensitive traffic? Open Fleet and compare both timing and commitments. From M6, check whether the investment still pays at 18% lower demand.
 
@@ -8,7 +8,9 @@ In year two, benchmark the same software on API traffic and a six-step agent wor
 
 In year three, use Combine to test three versus six agent steps under metered and outcome pricing. Who pays to reread the growing history? Who bears the cost of a failed run?
 
-**Earlier runs.** Choose Game → Open 10.1 to resume a 10.1 save. Each edition has its own leaderboard.
+Before changing the agent, note how many other jobs you serve. Keep the payment method fixed while changing the length. Repeat under the other payment method. Which part of the change in income comes from the rest of the business?
+
+**Earlier runs.** Choose Game → 11.0 to resume an 11.0 save. Choose Game → Open 10.1 to resume a 10.1 save. Each edition has its own leaderboard.
 
 **Classic 9.4.1.** Choose Game → 9.4.1 to reproduce the examples below. Keep scores and saved games separate.
 

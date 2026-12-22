@@ -91,7 +91,7 @@ try {
         () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
       );
     };
-    const saved = () => page.evaluate((k) => JSON.parse(localStorage.getItem(k)), 'inference-v11');
+    const saved = () => page.evaluate((k) => JSON.parse(localStorage.getItem(k)), 'inference-v11.1');
     await page.goto(url + '?' + 'code=2026-w52&lang=' + lang);
     await shot('intro');
     await click('[data-action=start]');
@@ -101,6 +101,23 @@ try {
       assert.equal(+current, m);
       if ([1, 2, 3, 4, 5, 6, 8, 10, 13, 16, 20, 23, 24, 25, 26, 27, 29, 30, 31, 33, 36].includes(m))
         await shot('m' + m);
+      if(m===6){
+        const mobile=page.viewportSize().width<986;
+        if(mobile)await click('[data-sheet-open="left"]');
+        const section='.left-column [data-group-name="input"]';
+        if(!await el(section).evaluate(x=>x.open))await click(section+' summary');
+        const groupNames=()=>page.locator('.control-rail [data-group-name]>summary').evaluateAll(nodes=>nodes.map(x=>x.firstChild.textContent.trim()));
+        const names=await groupNames();
+        for(const v of ['7','5'])for(const dial of ['input','output']){
+          const slider=el('[data-dial='+dial+']');
+          if(!await slider.isVisible())await click('.control-rail [data-pick='+dial+']');
+          await slider.fill(v);
+          assert.deepEqual(await groupNames(),names);
+          assert.ok(!/undefined|NaN/.test(await el('.control-rail').innerText()));
+          if(v==='7' && dial==='output')await page.screenshot(out?{path:`${out}/${lang}-two-dials.png`}:{});
+        }
+        if(mobile)await click('[data-sheet-close]');
+      }
       if(m===30){
         await click('[data-action=topics]');
         await shot('menu');
@@ -166,7 +183,7 @@ try {
     }
     const done = await saved();
     const end = readRun(done.log);
-    assert.equal(Math.round(end.history.at(-1).equityValue), 12368111);
+    assert.equal(Math.round(end.history.at(-1).equityValue), 11460676);
     await page.waitForSelector('.opportunity [data-restart]', { timeout: 65000 });
     await shot('end');
     await el('.lab-summary').scrollIntoViewIfNeeded();
