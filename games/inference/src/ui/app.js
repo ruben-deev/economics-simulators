@@ -60,7 +60,9 @@ import {
 
 import { companyRecap } from './studio.js';
 import { leversRail, purchasePanel, trialPair, pairOptions, controlNames, profitBridge, itemLabel, deskView, journal, chartLabels, chartValue, journalLegend } from './desk.js';
-import { twinHall } from './center.js';
+import { currentLab, companyProfile, rematchChoice, anotherMarket, companyStory, vsOriginal } from './journey.js';
+import { companyPoster } from './poster.js';
+import { twinHall, hallScene } from './center.js';
 import { agendaFor, brief, briefing, roomPanel, receipt, topicMenu, topicFor, topicGroups } from './guide.js';
 const JUMP_PANELS = { infra: 'group', units: 'tab', market: 'tab' };
 // Each edition has its own save and ranking. The 10.0 pilot stays offline.
@@ -74,7 +76,8 @@ const edition = s => s.legacy11?'11':s.lab?'11.1':s.neo?'10.1':s.serviceMode?'10
 const scoreTag = () => 'INFERENCE·'+edition(game);
 const rankedEdition = () => game.neo || !game.serviceMode;
 const recordKey = () => 'inference-top-v'+edition(game);
-const saveKey = () => 'inference-'+slot();
+let goal = null;
+const saveKey = () => 'inference-'+slot()+(goal==null?'':'-challenge-'+urlGameCode()+'-'+goal);
 const hasPilot = () => {try{return !!localStorage.getItem('inference-v10');}catch{return false}};
 const byId = (id) => document.getElementById(id);
 const button = (key, label = t(key), css = '') =>
@@ -87,6 +90,9 @@ let view = {};
 // Optional teaching file. It never writes to the player's save or records.
 let exercise = null;
 let retry = null;
+// A second rematch races the company it branched from. Restoration always
+// leads back to the untouched, rankable original, even after a reload.
+const rematchBaseline = () => retry?.rival || retry?.origin;
 let game,
   plan,
   other,
@@ -126,7 +132,8 @@ function saveRun() {
     localStorage.setItem(
       saveKey(),
       JSON.stringify({ log: exportRun(game), submitted, plan, guided, topic, intro,
-        retry: retry && { origin: exportRun(retry.origin), suggested: exportRun(retry.suggested),
+        retry: retry && { origin: exportRun(retry.origin), suggested: retry.suggested ? exportRun(retry.suggested) : null,
+          free:!!retry.free, rival:retry.rival ? exportRun(retry.rival) : undefined,
           month: retry.month, submitted: retry.submitted } }),
     );
     stored = true;
@@ -138,6 +145,8 @@ function saveRun() {
 // An assisted retry cannot displace the player's original score.
 function retryBanner() {
   if (!retry) return '';
+  if(retry.free)return `<div class="retry-line" data-offer="false"><span>${say('Реванш без зачёта','Unranked rematch')} · M${retry.month}</span>
+    ${button('restoreRun', say('К оригиналу','Restore original'), 'small')}</div>`;
   const next = retry.suggested.history[game.month];
   const same = next && Object.keys(next.d).every(k => next.d[k] === plan[k]);
   return `<div class="retry-line" data-offer="${!!(!game.done && next && !same)}"><span>${say('Переигровка без зачёта','Unranked replay')} · M${retry.month}
@@ -163,13 +172,16 @@ function loadPosition(state, draft, focus) {
   render();
   window.scrollTo(0,0);
 }
-function begin(seed) {
+function begin(seed, fast=false) {
+  const sameChallenge=goal!=null && game.seed===seed;
+  if(!sameChallenge)goal=null;
   retry = null;
   other = game.done && game.seed === seed ? game : null;
   game = (game.lab ? startLab : game.neo ? newCloud : game.serviceMode ? newService : createInitialState)(seed || newSeed());
   if (urlGameCode()) {
     const url = new URL(location.href);
     url.searchParams.set('code', game.seed);
+    if(!sameChallenge) url.searchParams.delete('target');
     try {
       window.history.replaceState(null, '', url);
     } catch {
@@ -180,7 +192,8 @@ function begin(seed) {
   impacts = prior = null;
   actual = submitted = false;
   showWelcome();
-  if (game.serviceMode && other) intro=false;
+  if ((game.serviceMode && other) || fast) intro=false;
+  if(fast)markRun('start');
   tab = 'load';
   decisionGroup = 'tariffs';
   modal = '';
@@ -208,7 +221,7 @@ function headerHtml(r) {
     <div><div class="brand-title">INFERENCE</div><div class="brand-sub">AI Infrastructure Economics</div></div></div>
     <div id="kpis" class="kpis">${values.map(([k, v]) => `<div class="kpi"><div class="k-label">${k}</div><div class="k-value">${v}</div></div>`).join('')}</div>
     <div class="topbar-actions">${lbEndpoint() && rankedEdition() && !exercise ? `<button type="button" class="btn trophy" data-action="records" aria-label="${t('lbTitle')}" title="${t('lbTitle')}">🏆</button>` : ''}${game.done ? `<button type="button" class="btn back-head" data-top aria-label="${say('Наверх', 'Back to top')}">↑</button>` : button('guide', say('К плану', 'Back to plan'))}${button('menu', say('Партия', 'Game'))}${button('lang', getLang() === 'ru' ? 'EN' : 'RU')}
-    ${game.done ? button('newGame', t('newGame'), 'primary') : button('play', t('play') + ' →', 'primary')}</div>`;
+    ${game.done ? currentLab(game) ? (tab==='result' && !view.analysis?'':button('endStory',say('К итогу','Back to result'))) : button('newGame', t('newGame'), 'primary') : button('play', t('play') + ' →', 'primary')}</div>`;
 }
 function summary(r, baseline) {
   const change = baseline ? r.profit - baseline.profit : 0;
@@ -511,6 +524,89 @@ function exerciseReport(start) {
 }
 
 import { labRecap } from './lab.js';
+// The link carries only a market, an unverified integer target and a locale.
+// A separate slot prevents an invitation from overwriting the regular game.
+function readGoal(seed) {
+  const raw=new URLSearchParams(location.search).get('target');
+  return seed && !exercise && slot()==='v11.1' && /^(0|[1-9]\d{0,14})$/.test(raw) ? Number(raw) : null;
+}
+function contestUrl(s) {
+  const url = new URL(webGame ? location.origin+location.pathname : 'https://ruben-deev.github.io/economics-simulators/games/inference/');
+  url.searchParams.set('lang',getLang());
+  url.searchParams.set('code',s.seed);
+  url.searchParams.set('target',String(Math.round(score(s))));
+  return url.href;
+}
+function goalCaption(final=false) {
+  if(goal==null || !currentLab(game))return '';
+  const label=say('Вызов друга','Friend challenge');
+  return `<div class="goal-line">${label} · ${game.seed} <b>${usd(goal,0)}</b>
+    ${final ? signed(Math.round(score(game))-goal) : ''}
+    <small>${say('Сумму указал друг. Рейтинг её не подтверждает.','Your friend supplied this target. It’s separate from the leaderboard.')}</small></div>`;
+}
+function closingScene(){
+  if(!impacts)impacts=debrief(game);
+  const s=game;
+  const {r,name,focus}=companyProfile(s);
+  const fork=rematchChoice(s), next=anotherMarket(s);
+  const {about,turn}=companyStory(s,impacts,retry);
+  const mark=retry ? vsOriginal(s,rematchBaseline(),retry.month):'';
+  const display=game.cash<0 ? score(game)?say('Вынужденная продажа','Forced sale'):say('Банкротство','Bankruptcy'):t('equityValue');
+  const path=equityPanel(s,0,true,rematchBaseline(),false,true);
+  const growth=openingValue(s);
+  const span=s.month===36?say('3 года','3 years'):'M'+s.month;
+  const scale=s.cash<0 ? '' : ` · ×${num(score(s)/growth,1)}`;
+  return `<div class="closing">
+    <section class="summary-story">
+      <div class="skyline"><div>
+        <div class="end-market">${span} · <span>${s.seed}</span></div>
+        <h1 class="run-story">${name}</h1>
+        <p>${focus} · ${r.owned+r.rented===8?'':'8 → '}${r.owned+r.rented} GPU</p>
+        </div>${hallScene(r,0,'finish')}</div>
+      <div class="story-core">
+        <div class="exit-price" data-exit="${game.cash<0}"><span>${display}${scale}</span><strong>${fullValue(s)}</strong></div>
+        ${path}
+        ${goalCaption(true)}
+        <p>${about}</p>
+        ${mark?`<p class="comparison-note">${mark}</p>`:''}
+        <p class="turn-line">${turn}</p>
+      </div>
+    </section>
+    <aside class="continuations">
+      <section class="again">
+        <div class="end-market">${say('Тот же рынок','Same market')} · <span>${s.seed}</span></div>
+        <p>${fork.prompt}</p>
+        ${button('rematch',say('Реванш с М','Replay from M')+fork.month+' →','primary')}
+        ${retry?button('restoreRun',say('К исходной компании','Restore original'),'small'):''}
+      </section>
+      <section class="next-opening">
+        <div class="end-market">${say('Другой рынок','New market')} · ${next.code}</div>
+        <h2>${next.idea}</h2><p>${next.terms}</p>
+        ${button('another',say('Начать с 8 GPU','Start with 8 GPUs')+' →')}
+      </section>
+      <div class="social-row">
+        ${button('challengeLink',say('Вызвать друга','Challenge a friend'))}
+        ${button('poster',say('Карточка PNG','Result card')+' ↗')}
+      </div>
+    </aside>
+    <div class="finish-actions">
+      ${button('analysis',say('Решения и упущенные возможности','Decisions and missed opportunities')+' ↗')}
+      ${button('reports',say('Отчёты и экспорт','Reports and exports')+' ↗')}
+      ${lbEndpoint() && !retry?button('world','🏆 '+say('Рейтинг','Leaderboard')):button('records')}
+    </div>
+    <div class="poster-wrap" ${view.poster?'':'hidden'}>
+      <div id="poster"></div>
+      ${button('share',say('Поделиться карточкой','Share result card')+' · PNG','primary')}
+      <div class="row"><input id="result-url" readonly aria-label="${say('Ссылка на вызов','Challenge URL')}" value="${contestUrl(s).replaceAll('&','&amp;')}">
+      ${button('challengeLink',say('Скопировать ссылку','Copy link'))}</div>
+      ${note(say('В ссылке только код рынка, язык и сумма. Твои ходы останутся при тебе.','The link includes the market, language and target. Your moves stay private.'))}
+    </div>
+    <div id="lb"></div>
+  </div>`;
+}
+const fullValue = s => usd(score(s),0);
+
+
 function resultView() {
   const offset = exercise?.moves.length || 0;
   const start = exercise && replay(exercise.seed, exercise.moves);
@@ -536,7 +632,7 @@ function resultView() {
           game,
           h.map((x) => ({ ...x.d, night: 15 })),
         );
-  return `<section class="panel final">${retryBanner()}${equityPanel(game,offset,true,retry?.origin)}<div class="between finish-total" data-exit="${game.cash<0}"><div>${title(game.cash < 0 ? score(game) ? say('Вынужденная продажа', 'Forced sale') : say('Банкротство', 'Bankruptcy') : t('equityValue'))}
+  return `<section class="panel final">${retryBanner()}${equityPanel(game,offset,true,rematchBaseline())}<div class="between finish-total" data-exit="${game.cash<0}"><div>${title(game.cash < 0 ? score(game) ? say('Вынужденная продажа', 'Forced sale') : say('Банкротство', 'Bankruptcy') : t('equityValue'))}
     <strong class="big">${usd(score(game),0)}</strong></div>
     ${lbEndpoint() && rankedEdition() && !exercise && !retry ? button('world', '🏆 ' + say('Рейтинг','Leaderboard'), 'small') : ''}
     ${button('replay')}</div>
@@ -610,7 +706,7 @@ function resultView() {
     <section class="revisit" id="decision-review"></section>
     ${exercise ? '' : revisitPanel()}
     <div id="poster"></div><div class="row">${button('share', t('share'), 'primary')}${button('download')}${button('csv', 'CSV')}${button('records')}</div>
-    <div class="row"><input id="result-url" readonly aria-label="${t('code')}" value="${gameUrl().replace(/&/g, '&amp;')}">${button('challengeLink', inviteText())}</div>
+    <div class="row"><input id="result-url" readonly aria-label="${t('code')}" value="${(currentLab(game)?contestUrl(game):gameUrl()).replace(/&/g, '&amp;')}">${button('challengeLink', inviteText())}</div>
     <div class="row"><input aria-label="${say('Строка результата','Result code')}" id="result-line" readonly value="${gameLine()}">${button('copy')}</div>
     ${note(say('Сравни стратегии на одном рынке во вкладке «Сравнить».', 'Open Compare to review two strategies on the same market.'))}
     <div id="lb"></div></section>`;
@@ -650,6 +746,9 @@ function cardAction(change) {
 
 function paintCard() {
   if (!byId('poster')) return;
+  if(currentLab(game) && !exercise) {
+    card=companyPoster(game,!!retry);
+  } else {
   const h = game.history.slice(exercise?.moves.length || 0);
   const winner = (k) =>
     optionsFor(k,game).map((v) => ({ v, n: h.filter((x) => x.d[k] === v).length })).sort((a, b) => b.n - a.n)[0].v;
@@ -728,6 +827,7 @@ function paintCard() {
   ctx.fillStyle = '#afc3df';
   ctx.fillText(address, x, portrait ? 1332 : 582, w);
   ctx.restore();
+  }
   byId('poster').appendChild(card);
   if (exercise || retry || !rankedEdition()) return;
   const finishedRun = game;
@@ -767,8 +867,9 @@ function revealDecision() {
 
 function render() {
   view.offset = exercise?.moves.length || 0;
-  view.origin = retry?.origin;
-  view.retryBanner = retryBanner();
+  view.origin = rematchBaseline();
+  view.fork = retry?.free ? retry.month : 0;
+  view.retryBanner = retryBanner() || (goal!=null && !game.done ? `<div class="race-goal">${say('Цель друга','Friend’s target')} · ${usd(goal,0)}</div>` : '');
   view.retryStart = game.month+1 === retry?.month;
   const prediction = game.done ? lastOf(game) : step(game, plan, true).report;
   const simple = guided && !game.done;
@@ -778,6 +879,18 @@ function render() {
   byId('header').hidden = byId('footer').hidden = simple;
   byId('game').classList.toggle('guided', simple);
   byId('game').classList.toggle('finished', game.done);
+  const showEnd=game.done && !exercise && currentLab(game) && tab==='result' && !view.analysis;
+  byId('game').classList.toggle('story-mode',showEnd);
+  byId('header').classList.toggle('closing-nav',showEnd);
+  if(showEnd){
+    byId('header').innerHTML=headerHtml(prediction);
+    byId('game').innerHTML=closingScene();
+    byId('footer').innerHTML=(stored?'':note(say('Не удалось сохранить игру.','Your game could not be saved.')))+
+      `INFERENCE v${VERSION} · ${button('rules',t('welcomeMore'),'small')}`;
+    paintCard();
+    renderModal();
+    return;
+  }
   if (simple) {
     topic = topicFor(game, prediction, topic);
     byId('header').innerHTML = byId('footer').innerHTML = '';
@@ -794,7 +907,7 @@ function render() {
     const stressOpen = document.querySelector('.stress')?.open;
     const expenseOpen = document.querySelector('.expenses')?.open;
     byId('game').innerHTML = intro
-      ? briefing(game, prediction)
+      ? briefing(game, prediction, goalCaption())
       : brief(game, prior, prediction, topic, stored, view);
     for(const group of groups){
       const expanded=document.querySelector(`.left-column details[data-group-name="${group}"]`);
@@ -874,8 +987,8 @@ function render() {
           ? trends(game)
           : reportPanel(tab, r, game.history[r.month - 2], cf);
   byId('game').innerHTML =
-    `<div id="reports">${!game.done ? retryBanner() + (last && game.month > view.offset ? equityPanel(game,view.offset,false,retry?.origin) : '') : ''}${last && !actual && game.month > view.offset && !view.retryStart ? receipt(game, prior) : ''}${['result', 'archive'].includes(tab) ? '' : summary(r, base)}
-    ${tabs(reportTabs, tab, 'tab')}${!actual && tab === 'load' ? twinHall(r, 'full') : ''}${detail}</div>${left}<div id="insights">${recap ? '<section class="panel">' + recap + '</section>' : ''}${directors(game.done ? game : before, r)}
+    `<div id="reports">${!game.done ? retryBanner() + (last && game.month > view.offset ? equityPanel(game,view.offset,false,rematchBaseline()) : '') : ''}${last && !actual && game.month > view.offset && !view.retryStart ? receipt(game, prior) : ''}${['result', 'archive'].includes(tab) ? '' : summary(r, base)}
+    ${tabs(reportTabs, tab, 'tab')}${currentLab(game)&&game.done&&tab==='archive'?`<div class="row">${button('download')}${button('csv','CSV')}</div>`:''}${!actual && tab === 'load' ? twinHall(r, 'full') : ''}${detail}</div>${left}<div id="insights">${recap ? '<section class="panel">' + recap + '</section>' : ''}${directors(game.done ? game : before, r)}
     ${!actual ? forwardPanel(budget(game, plan), budget(game, {})) : ''}
     <section class="panel">${title(say('Экономика GPU·ч', 'Per GPU-hour'))}
     ${lineItem(t('revenue'), usd(r.revenueHour, 2))}${lineItem(t('cm'), usd(r.cmHour, 2))}
@@ -903,6 +1016,7 @@ function render() {
 
 function renderModal() {
   const box = byId('overlay');
+  const versionQuery='lang='+getLang()+'&amp;code='+encodeURIComponent(game.seed);
   box.hidden = !modal;
   for (const id of ['game', 'header', 'footer']) byId(id).inert = !!modal;
   if (!modal) {
@@ -931,10 +1045,10 @@ function renderModal() {
       ) +
       `<div class="row"><input id="seed" maxlength="64" aria-label="${t('code')}" placeholder="${t('code')}" value="${game.month ? '' : game.seed}">${button('newGame', t('newGame'), 'primary')}</div>
       <div class="row">${button('weekly', say('Рынок недели', 'Weekly challenge') + ' · ' + challengeCode())}${button('replay')}</div>
-      <div class="row"><a class="btn" href="?${game.lab&&!game.legacy11?'neo=1&amp;':''}lang=${getLang()}">${game.lab&&!game.legacy11?say('Открыть 10.1','Open 10.1'):'INFERENCE · 11.1'}</a>
-      ${game.lab && !game.legacy11?`<a class="btn" href="?lab11=1&amp;lang=${getLang()}">11.0</a>`:''}
-      ${game.neo?`<a class="btn" href="?classic=1&amp;lang=${getLang()}">9.4.1</a>`:''}
-      ${game.neo && hasPilot()?`<a class="btn" href="?pilot=1&amp;lang=${getLang()}">${say('Продолжить 10.0','Resume 10.0')}</a>`:''}</div>
+      <div class="row"><a class="btn" href="?${game.lab&&!game.legacy11?'neo=1&amp;':''}${versionQuery}">${game.lab&&!game.legacy11?say('Открыть 10.1','Open 10.1'):'INFERENCE · 11.2'}</a>
+      ${game.lab && !game.legacy11?`<a class="btn" href="?lab11=1&amp;${versionQuery}">11.0</a>`:''}
+      ${game.neo?`<a class="btn" href="?classic=1&amp;${versionQuery}">9.4.1</a>`:''}
+      ${game.neo && hasPilot()?`<a class="btn" href="?pilot=1&amp;${versionQuery}">${say('Продолжить 10.0','Resume 10.0')}</a>`:''}</div>
       <details class="practice-list"><summary>${say('Тренировки без зачёта','Practice rounds')}</summary>
         <a class="btn" target="_blank" rel="noopener" href="?practice=13&amp;lang=${getLang()}">M13 · ${say('Меньше GPU или кредит?', 'Fewer GPUs or a loan?')} ↗</a>
         <a class="btn" target="_blank" rel="noopener" href="?practice=28&amp;lang=${getLang()}">M28 · ${say('Из чего складывается счёт за облако?', 'What’s on the cloud bill?')} ↗</a>
@@ -1077,6 +1191,34 @@ async function onClick(e) {
     inspectReturn(x.retain);
     return;
   }
+  if (x.action==='rematch' && game.done && currentLab(game) && !exercise) {
+    const fork=rematchChoice(game);
+    const start=replay(game,game.history.slice(0,fork.month-1).map(x=>x.d));
+    retry={origin:retry?.origin || game, rival:retry ? game : null, month:fork.month, free:true, submitted:retry?.submitted??submitted};
+    other=rematchBaseline();
+    submitted=false;
+    loadPosition(start,decisionsFor(start),fork.key);
+    return;
+  }
+  if (x.action==='another' && game.done && currentLab(game)){
+    begin(anotherMarket(game).code,true);
+    return;
+  }
+  if (x.action==='poster' && game.done) {
+    const box=document.querySelector('.poster-wrap');
+    view.poster=box.hidden;
+    box.hidden=!view.poster;
+    if(view.poster)jumpTo('poster');
+    return;
+  }
+  if(['analysis','reports','endStory'].includes(x.action) && game.done){
+    tab=x.action==='reports'?'archive':'result';
+    view={analysis:x.action==='analysis'};
+    actual=true;
+    render();
+    window.scrollTo(0,0);
+    return;
+  }
   if (x.restart) {
     const pick = reviews.get(game)?.best.get(x.restart);
     if (!pick?.valid || !game.done) return;
@@ -1096,7 +1238,7 @@ async function onClick(e) {
     loadPosition(origin);
     return;
   }
-  if (x.action === 'suggested' && retry && !game.done) {
+  if (x.action === 'suggested' && retry?.suggested && !game.done) {
     const next = retry.suggested.history[game.month];
     if (next) {
       plan = step(game, next.d, true).report.d;
@@ -1385,7 +1527,7 @@ async function onClick(e) {
   }
   if (x.tab) {
     tab = x.tab;
-    if (tab === 'result') view.month = null;
+    if (tab === 'result') {view.month = null; view.analysis=false;window.scrollTo(0,0);}
     render();
     if (tab === 'compare') jumpTo('reports');
     return;
@@ -1517,11 +1659,29 @@ async function onClick(e) {
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
-  if (action === 'share') await shareCardImage(card, 'inference-' + game.seed + '.png', gameUrl());
+  if (action === 'share') {
+    const link=currentLab(game)?contestUrl(game):gameUrl();
+    const challenge = currentLab(game) ? say(
+      `Моя компания в INFERENCE · ${fullValue(game)}. Сможешь обойти меня на этом рынке?`,
+      `My INFERENCE company finished at ${fullValue(game)}. Can you beat me on the same market?`)+'\n'+link : link;
+    const status=await shareCardImage(card,'inference-'+game.seed+'.png',challenge);
+    if(status==='saved')b.textContent=say('PNG сохранён','PNG saved');
+  }
   if (action === 'copy' || action === 'invite' || action === 'challengeLink') {
     const field = byId(
       action === 'copy' ? 'result-line' : action === 'challengeLink' ? 'result-url' : 'invite',
     );
+    if (action==='challengeLink' && currentLab(game) && !exercise) {
+      try {
+        await navigator.clipboard.writeText(contestUrl(game));
+        b.textContent=say('Ссылка скопирована','Link copied');
+        return;
+      } catch {
+        const panel=document.querySelector('.poster-wrap');
+        if(panel){panel.hidden=false;view.poster=true;}
+        field.scrollIntoView({block:'center'});
+      }
+    }
     field.select();
     try {
       await navigator.clipboard.writeText(field.value);
@@ -1547,6 +1707,7 @@ function fitForecast(plan) {
   for (const style of ['tight','defer-plant','short-receipt','path-after']) {
     if (!crowded()) break;
     if (style==='path-after') {
+      if(plan.dataset.race==='true')break;
       // Only move the full chart below the decision if the four main
       // figures themselves would be outside the usable viewport.
       const strip=plan.querySelector('.outlook');
@@ -1574,6 +1735,7 @@ export function init(lesson = null) {
   setStrings(STRINGS);
   setLang(detectLang());
   const seed = urlGameCode();
+  goal=readGoal(seed);
   let saved = null;
   try {
     const data = exercise ? null : JSON.parse(localStorage.getItem(saveKey()));
@@ -1583,11 +1745,15 @@ export function init(lesson = null) {
       if (data.retry) {
         const {origin, suggested, month, submitted: sent} = data.retry;
         const original = readRun(origin,saved.seed);
-        const recommendation = readRun(suggested,saved.seed);
-        if (edition(original)!==edition(saved) || edition(recommendation)!==edition(saved) || !original.done || !Number.isInteger(month) || month < 1 ||
-            month > saved.month+1 || month > recommendation.month) throw Error('Invalid retry');
-        retry = { origin:original, suggested:recommendation, month, submitted:!!sent };
-        other = original;
+        const free=data.retry.free===true;
+        const recommendation = free ? null : readRun(suggested,saved.seed);
+        if (edition(original)!==edition(saved) || !original.done || !Number.isInteger(month) ||
+            month<1 || month>saved.month+1 || (!free && (edition(recommendation)!==edition(saved) ||
+            month>recommendation.month))) throw Error('Invalid retry');
+        const rival=free && data.retry.rival ? readRun(data.retry.rival,saved.seed) : null;
+        if(rival && (!rival.done || edition(rival)!==edition(saved) || month>rival.month)) throw Error('Invalid comparison');
+        retry = { origin:original, rival, suggested:recommendation, free, month, submitted:!!sent };
+        other = rematchBaseline();
       }
       submitted = !!data.submitted;
       guided = data.guided !== false;
@@ -1781,7 +1947,7 @@ function enableLoadDrag() {
       const month = Number(slider.value);
       const panel = slider.closest('.retry-diff');
       const readout = panel.querySelector('[data-gap-readout]');
-      readout.innerHTML = replayReadout(game,retry.origin,month);
+      readout.innerHTML = replayReadout(game,rematchBaseline(),month);
       slider.setAttribute('aria-valuetext',readout.textContent);
       for (const bar of panel.querySelectorAll('[data-gap-month]'))
         bar.classList.toggle('selected',Number(bar.dataset.gapMonth) === month);
@@ -1889,7 +2055,7 @@ function showReview(state) {
     const stats = { best:new Map(), count:0, month:0, complete:false };
     reviews.set(state, stats);
     const slice = () => {
-      if (state !== game) return;
+      if (state !== game) {reviews.delete(state);return;}
       const end = performance.now() + 10;
       do {
         const { value:x, done } = scan.next();

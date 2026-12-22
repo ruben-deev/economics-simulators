@@ -1657,3 +1657,155 @@ body:not(.is-planning) .guide {padding-top:env(safe-area-inset-top);padding-bott
 @media(max-width:365px) {
   .guide .studio .turn-dock .next-arrow {display:none}
 }
+
+/* INFERENCE · company and market */
+.guide .first-cloud .brief-text {padding:clamp(15px,2.4vh,24px)}
+.guide .first-cloud h1 {margin:0 0 10px;line-height:1.14;font-size:clamp(22px,3.8vw,30px);letter-spacing:-.03em}
+.first-cloud .resources {display:flex;justify-content:space-between;margin:12px 0}
+.first-cloud .mission p {margin:0}
+.first-cloud .brief-text .primary {min-height:45px}
+.goal-line {padding:9px 12px;margin:0 0 12px;border:1px solid #536594;border-radius:10px;background:#1a3055;color:#d7e5ff;overflow-wrap:anywhere}
+.goal-line b {color:#81ffdd;white-space:nowrap}
+.goal-line small {display:block;font-size:12px;margin-top:3px}
+.race-goal {color:#b4d7ff;font-size:13px;margin:3px 0 6px}
+.chapter span {letter-spacing:.025em}
+.chapter[data-year="2"] {color:#93b9ff}
+.chapter[data-year="3"] {color:#ccb0ff}
+.quiet-month {font-size:13px;line-height:1.35;color:#c5d6ef}
+.quiet-month>b {color:#fff;margin-right:8px}
+.guide [data-zoom=true] .path-key>.idle-path {display:none}
+.guide .plan-scroll[data-race=true] .path-gap {color:#ffdc95}
+.guide .decision-column .path-figure .fleet-caption small {display:inline;color:#bed3ef;font-size:11px}
+.guide .fleet-profile {margin:6px 0 0;padding-top:6px}
+.fleet-image {display:block;width:100%;text-align:left;background:none;border:0;padding:2px 0;cursor:pointer;font:inherit;color:#e3f0ff}
+.fleet-image b,.fleet-image>span {display:flex;justify-content:space-between}
+.fleet-image b span {color:#abd2ff;font-weight:500}
+.fleet-image i {color:#6af4db;font-style:normal}
+.fleet-image i+i {color:#90beff}
+.fleet-drawing {display:block;width:100%;background:linear-gradient(180deg,#0e182d,#172f4a);margin:5px 0;border-radius:6px}
+.fleet-profile>b {display:block;margin:10px 0 2px}
+.mix-row {background:linear-gradient(90deg,#4ec8b7 var(--width),transparent 0) bottom left/100% 2px no-repeat}
+#game.finished.story-mode {display:block;max-width:1060px;padding:clamp(12px,3.5vh,38px) 16px}
+.closing {display:grid;grid-template-columns:minmax(0,1.67fr) minmax(0,1fr);gap:14px;align-items:start}
+.closing>*,.closing * {min-width:0}
+.closing {font-size:15px;line-height:1.45;color:#d1e1f6}
+.closing p {margin:9px 0}
+.closing b,.closing h2,.closing h1 {color:#f5faff}
+.summary-story,.continuations>section,.poster-wrap {border-radius:16px;border:1px solid #33496a;background:#132039;overflow:hidden}
+.skyline {display:flex;align-items:stretch;position:relative;background:linear-gradient(115deg,#183958,#152946);border-bottom:1px solid #365075}
+.skyline>div {padding:19px 22px 14px;position:relative;z-index:1;max-width:72%;text-shadow:0 2px 6px #0e162a}
+.skyline .hall-view {position:absolute;width:46%;right:0;top:0;height:100%;mask-image:linear-gradient(90deg,transparent 0%,black 37%);opacity:.85}
+.skyline .run-story {margin:5px 0;font-size:clamp(22px,2.1vw,30px);letter-spacing:-.025em;line-height:1.13}
+.skyline p {margin:0;font-size:14px}
+.end-market,.exit-price>span {font-size:12px;font-weight:700;letter-spacing:.07em;color:#9be7d7;text-transform:uppercase;overflow-wrap:anywhere}
+.exit-price>span {color:#b6cadd}
+.exit-price strong {display:block;color:#70f5cd;font-size:clamp(32px,3.6vw,48px);letter-spacing:-.035em;line-height:1.1;margin:1px 0 14px}
+.exit-price[data-exit=true] strong {color:#ffab8b}
+.story-core {padding:15px 22px 18px}
+.story-core .equity-path {display:grid;grid-template-columns:minmax(0,1fr);gap:7px;background:none;border:0;padding:0;margin:0 0 14px}
+.story-core .path-figure svg {height:87px}
+.story-core .path-figure .year-values {margin-top:5px}
+.story-core .year-values small {font-size:12px;color:#99b2d8}
+.year-values b {margin-left:5px;font-weight:600}
+.story-core .path-key {display:flex;justify-content:space-between;flex-wrap:wrap;gap:3px 10px}
+.story-core .path-key span {font-size:13px;line-height:1.3}
+.story-core .path-key .own-path {display:none}
+.story-core .path-key b {color:inherit}
+.story-core .path-gap {border:0;margin:0;padding:0}
+.story-core .path-gap:only-child {display:none}
+.story-core .turn-line {border-top:1px solid #344d6a;padding-top:11px;margin:12px 0 0}
+.turn-line b {display:block;color:#9ec8ff}
+.comparison-note {padding-left:12px;border-left:3px solid #ffce7e}
+.continuations {display:grid;gap:14px}
+.continuations>section {padding:18px 20px}
+.continuations .again {background:linear-gradient(140deg,#183b44,#14283c);border-color:#33685f}
+.continuations .again p {font-size:18px;color:#f4fffe;font-weight:550;line-height:1.35}
+.continuations .next-opening .end-market {color:#a7c7ff}
+.next-opening h2 {font-size:19px;line-height:1.27;margin:8px 0}
+.continuations section .btn {width:100%;margin-top:6px}
+.closing .btn {min-height:44px;font-size:14px;padding:8px 12px;line-height:1.25;white-space:normal}
+.closing .primary {background:#6cf0cc;color:#0b1c2a;border:none;text-shadow:none;font-weight:750}
+.closing .btn:hover {filter:brightness(1.12)}
+.finish-actions,.poster-wrap,.closing #lb {grid-column:1/-1}
+.finish-actions,.social-row {display:flex;gap:8px;flex-wrap:wrap}
+.finish-actions .btn {flex:1 1 auto}
+.social-row .btn {flex:1 1 auto;padding-inline:8px}
+.poster-wrap {max-width:570px;justify-self:center;width:100%;padding:0 14px 12px;scroll-margin-top:85px}
+.poster-wrap .primary {width:100%;margin-top:8px}
+#game.story-mode #poster {scroll-margin-top:86px}
+.closing #lb {scroll-margin-top:90px}
+.closing #lb:empty {display:none}
+@media(max-width:850px){
+  #game.finished.story-mode {padding:10px;max-width:620px}
+  .closing {grid-template-columns:minmax(0,1fr);gap:10px;font-size:14px;line-height:1.36}
+  .skyline>div {padding:13px 15px}
+  .skyline p {font-size:13px}
+  .story-core,.continuations>section {padding:12px 15px}
+  .story-core .path-figure svg {height:65px}
+  .story-core .path-key {gap:4px}
+  .story-core .equity-path {margin-bottom:8px}
+  .exit-price strong {margin:3px 0 6px}
+  .closing p {margin:6px 0}
+  .story-core .turn-line {padding-top:8px;margin-bottom:0}
+  .continuations {gap:10px}
+  .continuations .again p {font-size:16px}
+  .story-core .year-values small {font-size:11px}
+  .year-values b {display:block;margin:1px 0}
+  .closing .btn {font-size:14px}
+}
+@media(max-width:600px){
+  .guide .agenda .chapter span {display:none}
+  .guide .agenda .chapter:before {content:'I  /  ';padding-right:3px}
+  .guide .agenda .chapter[data-year="2"]:before {content:'II  /  '}
+  .guide .agenda .chapter[data-year="3"]:before {content:'III  /  '}
+  .guide .decision-column .path-figure .fleet-caption small:last-child {display:none}
+  .guide .decision-column .path-figure .fleet-caption small:first-child {white-space:nowrap;font-size:10px}
+  .guide .first-cloud .brief-text {padding:12px 14px;line-height:1.3}
+  .guide .first-cloud p {font-size:14px;margin:6px 0}
+  .guide .first-cloud .resources {margin:8px 0}
+  .guide .first-cloud .mission {margin:7px 0;padding:6px 10px}
+  .guide .first-cloud .brief-text .primary {margin-top:5px}
+  .guide .plan-scroll[data-race=true] .path-key>span {font-size:12px}
+  .guide .plan-scroll[data-race=true] .path-gap {padding-top:1px}
+  .guide .plan-scroll[data-race=true] .retry-line {margin-bottom:3px}
+}
+@media(max-width:359px){
+ #game.finished.story-mode {padding:6px}
+ .story-core,.continuations>section,.skyline>div {padding:10px 11px}
+ .story-core .path-figure svg {height:51px}
+ .story-core .path-key span {font-size:12px}
+ .skyline .run-story {font-size:20px}
+ .skyline>div {max-width:81%}
+ .closing .skyline p {font-size:12px}
+ .closing .social-row .btn {font-size:13px}
+}
+.end-market span {text-transform:none}
+.guide .decision-column .equity-path .path-figure .fleet-caption small:nth-child(2) {display:block}
+.plan-scroll[data-race=true] .path-key .original-path {color:#ffd184}
+.comparison-note b {display:block}
+@media (max-width:900px){
+ #header.closing-nav {display:flex;flex-direction:row;align-items:center;padding:6px 10px;gap:6px}
+ #header.closing-nav .topbar-actions {position:static;background:none;border:0;padding:0;gap:6px}
+ #header.closing-nav .brand-sub,#header.closing-nav .back-head {display:none}
+ #header.closing-nav .brand {min-width:0;gap:6px}
+ #header.closing-nav .brand-title {font-size:13px;letter-spacing:.07em}
+ #header.closing-nav .chip {grid-template-columns:repeat(3,5px);gap:2px}
+ #header.closing-nav .chip i {height:5px}
+ .closing .skyline .hall-view {width:39%;height:auto;top:50%;transform:translateY(-50%)}
+ .closing .skyline>div {max-width:70%}
+ .closing .skyline .run-story {overflow-wrap:anywhere}
+}
+@media(max-width:600px){
+ .guide .decision-column .equity-path .path-figure .fleet-caption small:nth-child(2) {display:none}
+ .guide .decision-column .equity-path .path-figure .fleet-caption small:first-child {font-size:10px;white-space:normal;line-height:1.13}
+}
+@media(max-width:359px){
+ #header.closing-nav .trophy {display:none}
+ .guide .first-cloud .goal-line {margin-bottom:5px;padding:5px 8px;font-size:13px}
+}
+.quote-bars {padding:4px 0 10px;margin-bottom:12px;border-bottom:1px solid #33496a;font-size:13px}
+.quote-bars>div {display:grid;grid-template-columns:6.4em 1fr 3em;gap:8px;align-items:center;margin-top:5px;font-variant-numeric:tabular-nums}
+.quote-bars i {color:#81affc;height:6px;border-radius:4px;background:linear-gradient(to right,currentColor var(--width),#283c59 var(--width))}
+.quote-bars>div:nth-of-type(-n+2) i {color:#5ce6c5}
+.quote-bars>div:last-child i {color:#ffd47d}
+.quote-bars>div b {text-align:right}

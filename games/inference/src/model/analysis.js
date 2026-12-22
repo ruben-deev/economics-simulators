@@ -301,7 +301,7 @@ export function readRun(raw, seed) {
   if (
     !x ||
     x.game !== 'INFERENCE' ||
-    ![VERSION, '11.0.0', '10.1.0', '10.0.0', '9.4.1', '9.4.0', '9.3.0', '9.2.1', '9.2.0', '9.1.0', '9.0.0', '8.0.0', '7.0.0', '6.0.0', '5.0.0', '4.0.0', '3.0.0', '2.0.0', '1.1.0', '1.0.0'].includes(x.version) ||
+    ![VERSION, '11.1.0', '11.0.0', '10.1.0', '10.0.0', '9.4.1', '9.4.0', '9.3.0', '9.2.1', '9.2.0', '9.1.0', '9.0.0', '8.0.0', '7.0.0', '6.0.0', '5.0.0', '4.0.0', '3.0.0', '2.0.0', '1.1.0', '1.0.0'].includes(x.version) ||
     typeof x.seed !== 'string' ||
     x.seed !== safeGameCode(x.seed) ||
     !x.seed ||
@@ -311,10 +311,10 @@ export function readRun(raw, seed) {
     x.moves.some((d) => !d || typeof d !== 'object')
   )
     throw new Error('Invalid run');
-  if (![VERSION, '11.0.0', '10.1.0', '10.0.0', '9.4.1', '9.4.0', '9.3.0', '9.2.1', '9.2.0', '9.1.0', '9.0.0', '8.0.0', '7.0.0', '6.0.0', '5.0.0'].includes(x.version)) {
+  if (![VERSION, '11.1.0', '11.0.0', '10.1.0', '10.0.0', '9.4.1', '9.4.0', '9.3.0', '9.2.1', '9.2.0', '9.1.0', '9.0.0', '8.0.0', '7.0.0', '6.0.0', '5.0.0'].includes(x.version)) {
     x.moves = x.moves.map((d) => ({ caching: 1, compression: 1, ...d }));
   }
-  if (x.mode !== undefined && !(x.mode==='service' && ['10.0.0','10.1.0','11.0.0',VERSION].includes(x.version) || x.mode==='neo' && ['10.1.0','11.0.0',VERSION].includes(x.version) || x.mode==='lab' && ['11.0.0',VERSION].includes(x.version))) throw Error('Invalid rules');
+  if (x.mode !== undefined && !(x.mode==='service' && ['10.0.0','10.1.0','11.0.0','11.1.0',VERSION].includes(x.version) || x.mode==='neo' && ['10.1.0','11.0.0','11.1.0',VERSION].includes(x.version) || x.mode==='lab' && ['11.0.0','11.1.0',VERSION].includes(x.version))) throw Error('Invalid rules');
   const s = replay({seed:x.seed,serviceMode:x.mode==='service',neo:x.mode==='neo',lab:x.mode==='lab',legacy11:x.version==='11.0.0'}, x.moves);
   // Do not trust supplied scores, descriptions or numbers. Only allowed moves.
   if (

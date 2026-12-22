@@ -735,6 +735,21 @@ export function relativeValue(s,r,view) {
     </details></section>`;
 }
 
+// Only the quotes standing at the beginning of the month are comparable.
+// The closing report already contains next month's rival bids.
+function quoteBars(start,r){
+  if(!start.lab || start.legacy11)return '';
+  const rates=[
+    [say('Входящие','Your input'),r.d.input/100],
+    [say('Исходящие','Your output'),r.d.output/100],
+    ['Flux',start.rivals[0].price],['Meridian',start.rivals[1].price],
+    [say('Рынок','Market'),r.market.index],
+  ];
+  const top=Math.max(1,...rates.map(x=>x[1]));
+  return `<div class="quote-bars"><b>${say('Тарифы в М','Rates in M')}${r.month} · ${say('к стартовым','vs launch')}</b>
+    ${rates.map(([name,v])=>`<div><span>${name}</span><i style="--width:${v/top*100}%"></i><b>${rateText(v,0)}</b></div>`).join('')}</div>`;
+}
+
 export function reportReady(s,k) {
   if(k==='fleet') return s.neo && s.month>=2;
   if(k==='clients')return s.neo?s.month>=3:s.serviceMode && available(s,'dev');
@@ -790,7 +805,7 @@ export function deskView(s, prior, pred, key, view) {
       view.horizon,
       view.measure,
     );
-  else if (pane === 'outlook') body = industryPanel(r, !s.done && !fact && (!s.serviceMode || ['portfolio','billing','sales','batchDeal'].every(k=>available(s,k))));
+  else if (pane === 'outlook') body = quoteBars(start,r) + industryPanel(r, !s.done && !fact && (!s.serviceMode || ['portfolio','billing','sales','batchDeal'].every(k=>available(s,k))));
   else if (pane === 'investments') body = investmentTrail(s, fact ? month : s.month, view.investment);
   else if (pane === 'history') body = timeline(s, view.metric);
   else if (pane === 'pnl') body = ledgerTable(r, 'total') +
@@ -1073,7 +1088,7 @@ export function leversRail(s, r, key, nextTopic) {
         const keys=group.filter(k=>available(s,k));
         if(!keys.length) return '';
         const selected=keys.includes(key),count=edits.filter(x=>keys.includes(x.key)).length;
-        return `<details data-group-name="${group[0]}" ${selected||count?'open':''}><summary>${name} <small>${count ? '✓ '+count : keys.length}</small></summary>${keys.map(row).join('')}${selected && s.lab?`<button class="row-cue" data-review>◆ ${reason} ↗</button>`:''}${s.lab && s.month>=12 && group[0]==='project'?`<button class="impact-strip" data-pick="portfolio" data-testlab>${say('Бенчмарк','Benchmark')} · 16 GPU ↗</button>`:''}</details>`;
+        return `<details data-group-name="${group[0]}" ${selected||count?'open':''}><summary>${name} <small>${count ? '✓ '+count : keys.length}</small></summary>${keys.map(row).join('')}${selected && s.lab?`<button class="row-cue" data-review>◆ ${reason} ↗</button>`:''}${s.legacy11 && s.month>=12 && group[0]==='project'?`<button class="impact-strip" data-pick="portfolio" data-testlab>${say('Бенчмарк','Benchmark')} · 16 GPU ↗</button>`:''}</details>`;
       }).join('')}
       <div class="fine">${[...leases.slice(0,1),...pending,...payment,...tech].join(' · ')}</div>
       ${leases.length>1 ? `<details><summary>${say('График возврата GPU','Lease schedule')}</summary>${leases.join('<br>')}</details>`:''}${growingBook(s,r)}

@@ -7,9 +7,9 @@ import { say, usd, rateText } from './render.js';
 
 const drawN = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('');
 
-function rackTower(x, y, load, night) {
-  const edge = night ? '#889dff' : '#ffce98';
-  const neon = night ? '#66f8e0' : '#ffdb77';
+function rackTower(x, y, load, night, leased=false) {
+  const edge = leased ? '#83acff' : night ? '#889dff' : '#ffce98';
+  const neon = leased ? '#87baff' : night ? '#66f8e0' : '#ffdb77';
   return `<g transform="translate(${x} ${y})">
     <path d="M-8 84l23 10h39l9-13-24-9z" fill="#030f22" opacity=".8"/>
     <path d="M0 72v10l40 6 14-8V68" fill="#070f1e" stroke="${edge}" stroke-width="1"/>
@@ -80,7 +80,7 @@ export function hallScene(r, i, id) {
       const x = 35 + j * 57,
         y = 24 + j * 7.5 * scale,
         n = Math.max(0, Math.min(16, on - j * 16));
-      return rackTower(x, y, n, night);
+      return rackTower(x, y, n, night, r.lab && r.rented && j>=Math.ceil(racks*r.owned/(r.owned+r.rented)));
     })}
     </g>
     ${drawN(racks, (j) => {
@@ -95,6 +95,10 @@ export function hallScene(r, i, id) {
             : ''
         }`;
     })}
+    ${r.lab && w.cloudHours>0 ? `<g transform="translate(214 10)">
+      <rect x="0" y="0" width="79" height="23" fill="#142849" rx="7" stroke="#92bbfc"/>
+      <path d="M9 15h13a4 4 0 0 0 -1 -8a6 6 0 0 0 -11 2a3 3 0 0 0 -1 6" fill="none" stroke="#c1dcff" stroke-width="1.5"/>
+      <text x="29" y="15" font-size="11.5" font-weight="700" fill="#f3f7ff">+${Math.ceil(w.cloudHours/HOURS-1e-8)} GPU</text></g>`:''}
     </svg>`;
 }
 
@@ -153,4 +157,20 @@ export function roomDetails(r, i) {
     <div class="fine">${num(w.paidHours,1)} ${say('ч','h')} × $${num(m.spot,2)} · ${say('Готовность за месяц','Monthly standby fee')} ${usd(r.standby)}</div>
   </div>
   <div class="fine">${say(`Свои GPU — ${r.owned}, в аренде — ${r.rented}.`, `${r.owned} owned GPUs, ${r.rented} leased.`)}</div>`;
+}
+
+// A physical rack holds eight cards at launch. Later blocks are scaled
+// together so the two ownership types stay visually distinct.
+export function fleetDrawing(r) {
+  const size=Math.max(8,8*Math.ceil((r.owned+r.rented)/80));
+  const owned=Math.ceil(r.owned/size), count=owned+Math.ceil(r.rented/size);
+  const n=drawN(count,i=>{
+    const j=i<owned?i:i-owned;
+    const capacity=i<owned?r.owned:r.rented;
+    const active=Math.ceil(Math.min(size,capacity-j*size)*16/size);
+    return rackTower(i*59,0,active,true,i>=owned);
+  });
+  return `<svg class="fleet-drawing" viewBox="0 0 270 58" aria-hidden="true">
+    <g transform="translate(6 7) scale(${Math.min(.5,254/(count*59))} .49)">${n}</g>
+    <path d="M3 56H267" stroke="#435676" stroke-dasharray="3 4"/></svg>`;
 }

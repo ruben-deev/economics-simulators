@@ -333,6 +333,17 @@ export function valueLabels() {
   };
 }
 
+export function gapLabel(s,origin){
+  const n=s.month;
+  if(n>origin.month)return say(`В первой партии продажа в М${origin.month}`,`First run ended in M${origin.month}`);
+  const gap=i=>s.history[i-1].equityValue-origin.history[i-1].equityValue;
+  const d=n?gap(n):0, prev=n>1?gap(n-1):0;
+  if(d>.5 && prev<-.5)return say('Обгон в М','Took the lead in M')+n;
+  if(d<-.5 && prev>.5)return say('Снова позади · М','Fell behind · M')+n;
+  if(prev<d && d<-.5)return say('Сократил отставание','Closing the gap');
+  return say('К исходной партии','Vs original')+' M'+n;
+}
+
 export function replayReadout(s,origin,month) {
   const before = origin.history[month-1]?.equityValue ?? openingValue(s);
   const now = s.history[month-1]?.equityValue ?? openingValue(s);
@@ -358,16 +369,23 @@ function replayBars(s,origin,path) {
 
 // All series share the same scale and time axis. Stop the
 // comparison line at the sale month instead of inventing later earnings.
-export function equityPanel(s, offset = 0, final = false, origin = null, showCash = false) {
+export function equityPanel(s, offset = 0, final = false, origin = null, showCash = false, compact = false, fork = 0) {
   const { player, idle, high, passive, delta, peak, drawdown } = equityPath(s,offset);
   const path = replayPath(s,origin,offset);
   const original = path?.original || [];
-  const max = Math.max(1, high, ...idle, ...original);
-  const min = Math.min(...player,...idle,...original, max * .92);
+  // Focus the small in-game chart on the contested months. The report
+  // and final still use the full three paths, including the passive case.
+  const racing=!!(fork && path && !final && s.month>=fork);
+  const zoom=racing?Math.max(0,fork-1-offset):0;
+  const curves=racing?[...player.slice(zoom),...original.slice(zoom)]:[...player,...idle,...original];
+  const max = Math.max(1,...curves);
+  const min = Math.min(...curves,max*.92);
   const floor = Math.max(0, min - (max-min)*.12);
-  const x = i => 5 + i * 230 / Math.max(1,player.length-1);
+  const x = i => 5 + i * 230 / Math.max(1,player.length-1-zoom);
   const y = v => 55 - 49*(v-floor)/(max-floor);
   const line = (values, css) => {
+    values=values.slice(zoom);
+    if(!values.length)return '';
     const points = values.map((v,i)=>x(i).toFixed(2)+','+y(v).toFixed(2)).join(' ');
     return `<g class="${css}"><polyline points="${points}"/>
       <circle cx="${x(values.length-1)}" cy="${y(values.at(-1))}" r="2.7"/></g>`;
@@ -375,7 +393,7 @@ export function equityPanel(s, offset = 0, final = false, origin = null, showCas
   const sold = passive.cash < 0;
   const caption = say('Без вмешательства','No changes') + (sold ? say(' · продажа М',' · exit M')+passive.month : '');
   const exit = s.cash < 0;
-  const hero = !final ? '' : exit
+  const hero = !final || compact ? '' : exit
     ? say(`В М${s.month} компании не хватило ${usd(-s.cash,0)}. Бизнес пришлось продать.`,
       `A ${usd(-s.cash,0)} cash shortfall forced a sale in M${s.month}.`)
     : drawdown < .15 && player.at(-1) > player[0] * 1.1 && player[0]>0
@@ -386,20 +404,23 @@ export function equityPanel(s, offset = 0, final = false, origin = null, showCas
       `Equity peaked at ${usd(high)} ${peak?'in M'+peak:'at launch'} and fell ${rateText(drawdown,1)} by M${s.month}.`)
     : say(`В М${s.month} стоимость компании достигла максимума за партию.`,`You finished at peak equity value in M${s.month}.`);
   const tag = final ? 'div' : 'button';
+  const ticks=compact?[0,12,24,s.month].filter((n,i,a)=>n<=s.month&&a.indexOf(n)===i):[];
+  const closed=s.history.at(-1);
+  const mini=showCash && s.lab && !s.legacy11 && !!closed;
   return `${hero ? `<h2 class="run-story">${hero}</h2>` : ''}
-    <${tag} class="equity-path" ${final ? '' : 'type="button" data-drill="value"'}>
+    <${tag} class="equity-path" data-zoom="${racing}" ${final ? '' : 'type="button" data-drill="value"'}>
       <span class="path-figure"><svg viewBox="0 0 240 60" aria-hidden="true" preserveAspectRatio="none">
       <path d="M5 6H235M5 31H235M5 55H235" stroke="#394e67" stroke-dasharray="2 4"/>
-      ${line(player,'own-path')}${path ? line(original,'original-path') : ''}${line(idle,'idle-path')}</svg>
-      <span><small>M${offset}</small><small>${usd(player[0])} →</small><small>M${s.month}</small></span></span>
+      ${line(player,'own-path')}${path ? line(original,'original-path') : ''}${racing?'':line(idle,'idle-path')}</svg>
+      ${compact ? `<span class="year-values">${ticks.map(n=>`<small>M${n}<b>${usd(player[n])}</b></small>`).join('')}</span>` : mini?`<span class="fleet-caption"><small>${racing?'M'+(zoom+offset)+' → M'+s.month:'M'+s.month+' · '+(closed.owned+closed.rented)+' GPU'}</small><small>${racing?(closed.owned+closed.rented)+' GPU':'V'+(closed.generation+1)}</small></span>`:`<span><small>M${offset}</small><small>${usd(player[0])} →</small><small>M${s.month}</small></span>`}</span>
       <span class="path-key">
         ${showCash ? `<span class="path-cash">${t('cash')} <b>${usd(s.cash,0)}</b></span>` : ''}
         <span class="own-path">${path ? say('Переигровка','Replay') : say('Стоимость','Equity value')} <b>${usd(player.at(-1))}</b></span>
         ${path ? `<span class="original-path">${say('Исходная партия','Original run')}${origin.cash < 0 && origin.month<=s.month ? say(' · продажа М',' · exit M')+origin.month : ''} <b>${usd(original.at(-1))}</b></span>` : ''}
         <span class="idle-path">${caption} <b>${usd(idle.at(-1))}</b></span>
-        <span class="path-gap">${path ? say('К исходной партии','Vs original')+' M'+path.through : say('Вклад решений','Value added')} ${signed(path ? path.gaps.at(-1) : delta)}${final ? '' : ' ↗'}</span>
+        <span class="path-gap">${path ? gapLabel(s,origin) : say('Вклад решений','Value added')} ${path && s.month>origin.month ? '' : signed(path ? path.gaps.at(-1) : delta)}${final ? '' : ' ↗'}</span>
       </span>
-    </${tag}>${path && final ? replayBars(s,origin,path) : ''}`;
+    </${tag}>${path && final && !compact ? replayBars(s,origin,path) : ''}`;
 }
 
 export function marketPosition(r, start = r) {
