@@ -46,7 +46,7 @@ To hand games out offline, download the single-file build:
 [streaming](https://ruben-deev.github.io/economics-simulators/games/cinema/dist/kinoreka-streaming-simulator-v1.47.0.html) ·
 [ticketing](https://ruben-deev.github.io/economics-simulators/games/tickets/dist/biletville-ticketing-simulator-v1.40.0.html) ·
 [ecosystem](https://ruben-deev.github.io/economics-simulators/games/ecosystem/dist/novograd-ecosystem-simulator-v1.36.0.html) ·
-[INFERENCE](https://ruben-deev.github.io/economics-simulators/games/inference/dist/inference-ai-simulator-v9.4.1.html).
+[INFERENCE](https://ruben-deev.github.io/economics-simulators/games/inference/dist/inference-ai-simulator-v10.1.0.html).
 These are self-contained HTML files: double-click and they run with no network.
 
 **For teachers** there is a ready pack in one archive — the game, the guide in both
@@ -109,13 +109,13 @@ page on someone else's machine, with no hint as to why.
 
 # ◈ INFERENCE — AI Infrastructure Economics Simulator
 
-Run an AI inference API for 36 months. Customers pay for the text they send and receive. You pay for GPUs even when they sit idle. Start by estimating how many orders you could lose at peak times. Would you rent more GPUs in the cloud, shift work overnight or keep your current plan? Your goal is to maximize equity value.
+**Neocloud 10.1.** Run a neocloud with eight GPUs and one model. Developers pay for tokens. How many extra GPUs should you reserve with another provider for peak hours? Your latency, reliability and model quality determine which services you can offer. Decide when the extra revenue justifies the cost of a new team or a full rack. Maximize equity value over 36 months.
 
 Manage owned GPUs, leases and on-demand capacity from the day and night views. Use Analytics to compare demand scenarios, profit, cash flow and equity value. After each turn, check how the business performed against forecast and what your changes earned under the same market conditions. Replay a missed opportunity and compare three equity paths.
 
-Try market code `NIGHT`. Export monthly results as CSV or compare JSON decision logs from the same market. Versions 9.0–9.4.1 share a leaderboard. Assisted replays are unranked.
+Try market `2026-w52`. Export results as CSV or compare JSON logs from the same market and starting conditions. The neocloud has a separate leaderboard. Submitting a score is optional. Choose Game → Open 9.4.1 game for previous saves and the original competition. Assisted replays are unranked.
 
-[Economics and sources](docs/inference/en/economics.md) · [Class notes](docs/inference/en/teacher-guide.md) · [Balance audit (RU)](games/inference/BALANCE.md)
+[Progression tests (RU)](games/inference/NEOCLOUD.md) · [Economics and sources](docs/inference/en/economics.md) · [Class notes](docs/inference/en/teacher-guide.md) · [Balance audit (RU)](games/inference/BALANCE.md)
 
 # 🛵 NOVOEDA — food delivery
 

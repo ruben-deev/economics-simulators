@@ -61,7 +61,7 @@ try {
         await p.reload();
         await p.waitForSelector(selector);
       };
-      const url = site+'/games/inference/?lang='+lang+'&code=';
+      const url = site+'/games/inference/?classic=1&lang='+lang+'&code=';
       await p.goto(url+seed);
       await p.waitForSelector('.briefing');
       await snap('intro');
@@ -237,10 +237,10 @@ try {
         await snap('m'+m);
       }
       if(width===360 || width===1366 || width===390 || width===320){
-        await p.goto(site+'/games/inference/?lang='+lang+'&code=inference');
+        await p.goto(site+'/games/inference/?classic=1&lang='+lang+'&code=inference');
         await load(saved(replay('inference',[{night:30}])));
         await snap('loss');
-        await p.goto(site+'/games/inference/?lang='+lang+'&code='+seed);
+        await p.goto(site+'/games/inference/?classic=1&lang='+lang+'&code='+seed);
       }
       if (width===320) {
         const stress=[{burst:24},{night:15},{project:2},{},{rent:32},{sales:1},{},{burst:64},{},{project:1},{buy:8}];
@@ -256,7 +256,7 @@ try {
         assert.equal(await p.inputValue('[data-pair-value="1"]'),'80');
         await snap('pair-small');
         const first=[{night:15,burst:24}];
-        await p.goto(site+'/games/inference/?lang='+lang+'&code=inference');
+        await p.goto(site+'/games/inference/?classic=1&lang='+lang+'&code=inference');
         await load(saved(replay('inference',first)));
         await p.tap('[data-action=topics]');
         await p.tap('[data-topic=input]');
@@ -275,7 +275,7 @@ try {
         const comparison=(await p.innerText('.value-comparison')).replace(/\D/g,'');
         for (const n of ['180181','271194','417939']) assert.ok(comparison.includes(n));
         await snap('value-gap');
-        await p.goto(site+'/games/inference/?lang='+lang+'&code='+seed);
+        await p.goto(site+'/games/inference/?classic=1&lang='+lang+'&code='+seed);
       }
       await load(end,'.run-story');
       if(width===360||width===1366) await p.waitForSelector('[data-restart]',{timeout:50000});

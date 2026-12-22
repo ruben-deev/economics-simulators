@@ -26,7 +26,7 @@ test('The opening explains flexible orders and prices the actual 8 GPU reserve u
   for(const lang of languages) {
     setLang(lang);
     const opening=briefing(s,intro);
-    assert.match(opening,/отзывы за день|day’s reviews/);
+    assert.match(opening,/разбор документов|document processing/);
     assert.match(opening,/несколько решений|several decisions/);
     const header=r=>brief(s,null,r,'burst',true).match(/class="current-case">([\s\S]*?)<\/div>/)[1];
     assert.ok(opening.includes(usd(intro.loss)));

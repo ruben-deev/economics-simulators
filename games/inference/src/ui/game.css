@@ -1507,3 +1507,91 @@ body:not(.is-planning) .guide {padding-top:env(safe-area-inset-top);padding-bott
 .profit-contrast .discovery {margin-top:4px;padding-left:9px;border-left:2px solid #6ccaba}
 .profit-contrast .discovery .up,.profit-contrast .discovery .down,.lease-timing span,.lease-timing b {white-space:nowrap}
 .lease-timing {margin-block:5px;font-size:13px;line-height:1.4;color:#d9e7fa;font-variant-numeric:tabular-nums}
+
+/* The first month has one working surface, even on a wide monitor. */
+.guide .workspace.pilot {display:grid;grid-template-columns:minmax(0,660px);justify-content:center;align-content:start}
+.guide .pilot .turn-dock {grid-template-columns:1fr}
+.pilot .turn-dock .btn.primary {grid-column:1/-1}
+.guide .pilot .choice {padding:clamp(10px,2vh,24px)}
+.guide .pilot .choice .agenda {color:#b4c8dd}
+.guide .pilot .choice .answers {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
+.guide .pilot .choice .answers button {padding:3px;white-space:normal}
+.pilot-math {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0 6px;padding-top:10px;border-top:1px solid #364666}
+.pilot-math>div {display:flex;flex-direction:column;justify-content:space-between;font-size:13px;color:#c0d0e4}
+.pilot-math b {display:block;color:white;font-size:clamp(15px,2vw,21px);margin-top:5px;white-space:nowrap}
+.pilot-effect,.service-signal {color:#8fddcd;padding:6px 0;line-height:1.35;font-size:14px}
+.book {border-top:1px solid #33425c;margin-top:12px;padding:12px 4px;color:#aec6e4;font-size:13px}
+.book>b {color:#eaf3ff}
+.book progress {width:100%;height:7px;accent-color:#59eccc;margin:5px 0 8px}
+.control-rail details>summary {padding:12px 5px;min-height:44px;cursor:pointer;color:#d9ecff;font-weight:650;border-bottom:1px solid #31435b}
+.control-rail summary small {color:#81dccc;float:right}
+@media(min-height:740px) and (min-width:720px){
+  .guide .workspace.pilot {grid-template-rows:minmax(0,auto)}
+  .pilot .turn-dock {margin-top:10px}
+  .guide .pilot .choice .current-case p {font-size:16px;margin-block:10px}
+  .guide .pilot .choice .answers button {min-height:48px}
+}
+@media(max-width:420px) {
+  .guide .pilot .choice .answers button {font-size:13px;padding:3px 1px}
+  .guide .pilot .choice .answers {gap:3px}
+  .pilot-math {gap:4px}
+  .studio .service-signal {font-size:13px;padding:1px 0}
+}
+
+.guide .follow .turn-dock {grid-template-columns:auto minmax(0,1fr)}
+.pilot-bridge {margin:8px 0;padding-bottom:8px;border-bottom:1px solid #395372}
+@media(min-width:986px){
+ .guide .workspace.follow {grid-template-columns:minmax(430px,620px) minmax(310px,360px);justify-content:center}
+ .guide .follow .turn-dock {grid-template-columns:1fr}
+}
+@media(max-width:985px){
+ .guide .follow .turn-dock .btn.primary {grid-column:2}
+}
+
+.compact-value,.small-nav {display:none}
+.studio .path-after .compact-value {display:block;text-align:left;background:none;border:0;color:#c5e1ff;min-height:32px;cursor:pointer;font-size:13px}
+.book-table {margin-block:12px}
+.book-row {display:grid;grid-template-columns:1.55fr repeat(var(--years),1fr);align-items:center;font-size:12px;gap:3px;padding:8px 0;border-bottom:1px solid #293d59}
+.book-row>span:not(:first-child) {text-align:right}
+.book-row>span {overflow-wrap:anywhere}
+@media(max-width:985px) {
+  .guide .studio .ledger .desk-nav[data-compact=true] {display:none}
+  .guide .studio .ledger .small-nav {display:block;padding:4px 0;background:transparent;color:#9ac8fc;border:none;cursor:pointer}
+  .studio .ledger .scenario.linehead {position:sticky;top:0;background:#142039;z-index:2}
+  .guide .studio .ledger[data-joint=true] .small-nav {display:none}
+  .guide .studio .path-after .receipt .company-result {font-size:13px}
+  .guide .studio .path-after .receipt+.choice .service-signal {margin-bottom:2px}
+}
+
+/* Keep the actual cloud commitment in view when several settings change. */
+.guide .studio .turn-dock.has-net {display:grid}
+.guide .studio .plan-net {grid-column:1/-1;grid-row:1;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px;color:#c5e1ff;font-variant-numeric:tabular-nums}
+.guide .studio .plan-net span {white-space:nowrap}
+@media(min-width:986px) {
+  .guide .studio .turn-dock.has-net {grid-template-columns:1fr}
+}
+@media(max-width:985px),(pointer:coarse) {
+  #game :is(.studio,#decisions) .setting input[data-dial="burst"] {display:none}
+}
+
+/* Total deployed capacity in first-generation equivalents and peak work. */
+.fleet-panel,.plant-path,.fleet-test {font-size:13px;line-height:1.42}
+.fleet-panel .impact-strip,.book .impact-strip {width:100%;margin:2px 0;min-height:40px}
+.plant-path,.fleet-test {margin-top:10px;padding:10px;background:#0d192e;border:1px solid #293f5e;border-radius:10px}
+.fleet-test p {margin:5px 0;color:#ccdef4}
+.plant-bar {display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:7px;align-items:center;margin-top:8px;font-size:12px;font-variant-numeric:tabular-nums}
+.plant-bar .track {height:10px;display:flex;position:relative;background:#253750;border-radius:2px}
+.plant-bar i {background:#65e8c1}
+.plant-bar i+i {background:#79aafa}
+.plant-bar em {position:absolute;width:3px;height:16px;top:-3px;background:#ffd294;box-shadow:0 0 0 1px #102035}
+.plant-bar b {text-align:right;min-width:94px;font-weight:500}
+.fleet-key {color:#65e8c1;font-size:12px;margin-top:7px}
+.fleet-key span {margin-left:10px;color:#8ab9ff}
+.guide .capacity-clue {min-height:40px;width:100%;white-space:normal;line-height:1.4;margin-top:7px;background:#102e3e;color:#a6f3dd}
+.rack-terms {font-size:13px;line-height:1.4;color:#c2d7f0;margin-top:7px}
+.plant-bar .cloud-band {background:repeating-linear-gradient(120deg,#8394ae 0 2px,#354861 2px 5px)}
+.fleet-key b {margin-left:10px;font-weight:400;color:#bccbe1}
+.guide .service-signal .launch-note {min-height:40px;padding:2px 8px;cursor:pointer;background:#143337;border:1px solid #2b7069;border-radius:8px;color:#83f0d7;font:inherit}
+.fleet-impact {background:#0b192e;border:1px solid #365372;border-radius:8px;padding:8px;margin:6px 0}
+.fleet-impact .stress-grid {grid-template-columns:1.1fr repeat(3,minmax(0,1fr));font-size:12px;line-height:1.25;gap:8px 3px}
+.fleet-impact .stress-grid span {white-space:normal;overflow-wrap:anywhere;min-width:0}

@@ -20,7 +20,7 @@ export function businessQuestion(s,r,regular,available) {
   if(r.cash<150000 && s.debt<2400000)
     return question('cash','loan',r.d.sales?'sales':'billing');
   if (n<=5) return question('opening',regular,...(n===2?['burst','night']:[]));
-  if (due) return question('due','rent',spare?'sales':'burst');
+  if (due && !s.serviceMode) return question('due','rent',spare?'sales':'burst');
   if (event && last.filled<s.history.at(-2).filled*.8 && spare)
     return question('lost',price,'project','portfolio');
   if (r.market.models.includes(n) && r.generation<r.market.version && n<=34)
@@ -33,7 +33,11 @@ export function businessQuestion(s,r,regular,available) {
   const transit = r.pendingUnits>0;
   if (transit && (exposed(r) || expensive(r)) && last.d.buy)
     return question('transit','burst','night');
-  if (s.leases.some(x=>x.end===n+1) && !transit && n<=34)
+  // A ladder of small leases must not drown out a price shock or a model launch.
+  // Show the deadline in the plan even when it isn't the central decision.
+  const expiring = totalOf(s.leases,x=>x.end===n+1?x.units:0);
+  if (expiring && !transit && n<=34 && (!s.serviceMode ||
+      (expiring>=.25*(r.owned+r.rented) && !due && !r.market.releases.includes(n))))
     return question('lead','buy','rent');
   // A large recurring cloud invoice exposes the duration of a commitment.
   if (expensive(r) && !transit && n<=34 &&

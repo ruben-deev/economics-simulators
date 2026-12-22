@@ -17,8 +17,9 @@ import { drawShareCard, shareCardImage } from '../../../../shared/sharecard.js';
 import { mountScrollTop, relabelScrollTop } from '../../../../shared/scrolltop.js';
 import { lessons } from '../model/practice.js';
 import { STRINGS } from '../strings.js';
-import { VERSION, START, OPTIONS, decisionsFor, totalOf, ratio } from '../model/config.js';
-import { createInitialState, step, finalScore } from '../model/engine.js';
+import { openingValue, available } from '../model/growth.js';
+import { VERSION, optionsFor, decisionsFor, totalOf, ratio } from '../model/config.js';
+import { createInitialState, newService, newCloud, step, finalScore } from '../model/engine.js';
 import {
   budget,
   pairedBudget,
@@ -57,13 +58,21 @@ import {
   directors,
 } from './render.js';
 
-import { purchasePanel, trialPair, pairOptions, controlNames, profitBridge, itemLabel, deskView, journal, chartLabels, chartValue, journalLegend } from './desk.js';
+import { companyRecap } from './studio.js';
+import { leversRail, purchasePanel, trialPair, pairOptions, controlNames, profitBridge, itemLabel, deskView, journal, chartLabels, chartValue, journalLegend } from './desk.js';
 import { twinHall } from './center.js';
 import { agendaFor, brief, briefing, roomPanel, receipt, topicMenu, topicFor, topicGroups } from './guide.js';
 const JUMP_PANELS = { infra: 'group', units: 'tab', market: 'tab' };
-const SAVE = 'inference-v9',
-  TOP = 'inference-top-v9',
-  TAG = 'INFERENCE·9';
+// Each edition has its own save and ranking. The 10.0 pilot stays offline.
+const classicMode = () => new URLSearchParams(location.search).has('classic');
+const pilotMode = () => !classicMode() && new URLSearchParams(location.search).has('pilot');
+const slot = () => classicMode()?'v9':pilotMode()?'v10':'v10.1';
+const edition = s => s.neo?'10.1':s.serviceMode?'10':'9';
+const scoreTag = () => 'INFERENCE·'+edition(game);
+const rankedEdition = () => game.neo || !game.serviceMode;
+const recordKey = () => 'inference-top-v'+edition(game);
+const saveKey = () => 'inference-'+slot();
+const hasPilot = () => {try{return !!localStorage.getItem('inference-v10');}catch{return false}};
 const byId = (id) => document.getElementById(id);
 const button = (key, label = t(key), css = '') =>
   `<button class="btn ${css}" data-action="${key}">${label}</button>`;
@@ -94,7 +103,7 @@ let impacts = null,
   prior,
   stored = true;
 const gameLine = () =>
-  resultString({ tag: retry ? TAG + '·R' : exercise ? TAG + '·M' + (exercise.moves.length + 1) : TAG, version: VERSION, seed: game.seed, score: score(game), turns: game.month });
+  resultString({ tag: retry ? scoreTag() + '·R' : exercise ? scoreTag() + '·M' + (exercise.moves.length + 1) : scoreTag(), version: VERSION, seed: game.seed, score: score(game), turns: game.month });
 // Local files have no public URL. Use a portable seed instead of linking
 // players to a different release or sharing a local filesystem path.
 const webGame = /^https?:$/.test(location.protocol);
@@ -102,7 +111,7 @@ const gameUrl = () =>
   exercise && webGame
     ? location.origin + location.pathname + '?lang=' + getLang() + '&practice=' + (exercise.moves.length + 1)
     : webGame
-    ? location.origin + location.pathname + '?lang=' + getLang() + '&code=' + encodeURIComponent(game.seed)
+    ? location.origin + location.pathname + (game.neo?'?lang=':game.serviceMode?'?pilot=1&lang=':'?classic=1&lang=') + getLang() + '&code=' + encodeURIComponent(game.seed)
     : game.seed;
 const inviteText = () =>
   webGame ? say('Скопировать ссылку', 'Copy link') : say('Скопировать код партии', 'Copy game code');
@@ -111,7 +120,7 @@ function saveRun() {
   if (exercise) return;
   try {
     localStorage.setItem(
-      SAVE,
+      saveKey(),
       JSON.stringify({ log: exportRun(game), submitted, plan, guided, topic, intro,
         retry: retry && { origin: exportRun(retry.origin), suggested: exportRun(retry.suggested),
           month: retry.month, submitted: retry.submitted } }),
@@ -135,7 +144,7 @@ function retryBanner() {
 }
 function loadPosition(state, draft, focus) {
   game = state;
-  prior = game.month ? replay(game.seed, game.history.slice(0,-1).map(r=>r.d)) : null;
+  prior = game.month ? replay(game, game.history.slice(0,-1).map(r=>r.d)) : null;
   plan = draft || decisionsFor(game);
   impacts = null;
   view = {};
@@ -153,7 +162,7 @@ function loadPosition(state, draft, focus) {
 function begin(seed) {
   retry = null;
   other = game.done && game.seed === seed ? game : null;
-  game = createInitialState(seed || newSeed());
+  game = (game.neo ? newCloud : game.serviceMode ? newService : createInitialState)(seed || newSeed());
   if (urlGameCode()) {
     const url = new URL(location.href);
     url.searchParams.set('code', game.seed);
@@ -167,6 +176,7 @@ function begin(seed) {
   impacts = prior = null;
   actual = submitted = false;
   showWelcome();
+  if (game.serviceMode && other) intro=false;
   tab = 'load';
   decisionGroup = 'tariffs';
   modal = '';
@@ -193,7 +203,7 @@ function headerHtml(r) {
   return `<div class="brand"><div class="chip"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
     <div><div class="brand-title">INFERENCE</div><div class="brand-sub">AI Infrastructure Economics</div></div></div>
     <div id="kpis" class="kpis">${values.map(([k, v]) => `<div class="kpi"><div class="k-label">${k}</div><div class="k-value">${v}</div></div>`).join('')}</div>
-    <div class="topbar-actions">${lbEndpoint() && !exercise ? `<button type="button" class="btn trophy" data-action="records" aria-label="${t('lbTitle')}" title="${t('lbTitle')}">🏆</button>` : ''}${game.done ? `<button type="button" class="btn back-head" data-top aria-label="${say('Наверх', 'Back to top')}">↑</button>` : button('guide', say('К плану', 'Back to plan'))}${button('menu', say('Партия', 'Game'))}${button('lang', getLang() === 'ru' ? 'EN' : 'RU')}
+    <div class="topbar-actions">${lbEndpoint() && rankedEdition() && !exercise ? `<button type="button" class="btn trophy" data-action="records" aria-label="${t('lbTitle')}" title="${t('lbTitle')}">🏆</button>` : ''}${game.done ? `<button type="button" class="btn back-head" data-top aria-label="${say('Наверх', 'Back to top')}">↑</button>` : button('guide', say('К плану', 'Back to plan'))}${button('menu', say('Партия', 'Game'))}${button('lang', getLang() === 'ru' ? 'EN' : 'RU')}
     ${game.done ? button('newGame', t('newGame'), 'primary') : button('play', t('play') + ' →', 'primary')}</div>`;
 }
 function summary(r, baseline) {
@@ -513,20 +523,21 @@ function resultView() {
     : '';
   const low = h.reduce((a, b) => (a.cash < b.cash ? a : b));
   const clean =
-    selected.length || game.cash < 0 || exercise
+    selected.length || game.cash < 0 || exercise || game.serviceMode
       ? null
       : replay(
-          game.seed,
+          game,
           h.map((x) => ({ ...x.d, night: 15 })),
         );
   return `<section class="panel final">${retryBanner()}${equityPanel(game,offset,true,retry?.origin)}<div class="between finish-total" data-exit="${game.cash<0}"><div>${title(game.cash < 0 ? score(game) ? say('Вынужденная продажа', 'Forced sale') : say('Банкротство', 'Bankruptcy') : t('equityValue'))}
     <strong class="big">${usd(score(game),0)}</strong></div>
-    ${lbEndpoint() && !exercise && !retry ? button('world', '🏆 ' + say('Рейтинг','Leaderboard'), 'small') : ''}
+    ${lbEndpoint() && rankedEdition() && !exercise && !retry ? button('world', '🏆 ' + say('Рейтинг','Leaderboard'), 'small') : ''}
     ${button('replay')}</div>
     ${exercise ? `<p>${say('Тренировка','Practice')} · M${offset+1}–M${game.month}</p>` : ''}
     <section class="revisit" id="best-replay"></section>
+    ${game.serviceMode?note(companyRecap(game)):''}
     ${turningPoint ? note(turningPoint) : ''}
-    ${lineItem(say('Изменение к старту', 'Change since start'), signed(score(game) - (start ? score(start) : START)))}
+    ${lineItem(say('Изменение к старту', 'Change since start'), signed(score(game) - (start ? score(start) : openingValue(game))))}
     ${lineItem(say('Минимальный остаток', 'Lowest cash balance') + ' · M' + low.month, usd(low.cash))}
     ${lineItem(say('Свободный денежный поток (FCF)', 'Total free cash flow (FCF)'), signed(totalOf(h, (x) => x.fcf)))}
     ${lineItem(say('Месяцев с прибылью', 'Profitable months'), h.filter((x) => x.profit > 0).length + ' / ' + h.length)}
@@ -610,6 +621,7 @@ function cardAction(change) {
       say('Новая модель', 'Model update'),
     ][after];
   const labels = {
+    live:t('live'),dev:t('dev'),corp:t('corp'),agent:t('agent'),
     rent: say('Аренда', 'Lease'),
     buy: say('Покупка', 'Buy'),
     batchDeal: say('Пакетная скидка', 'Batch discount'),
@@ -633,7 +645,7 @@ function paintCard() {
   if (!byId('poster')) return;
   const h = game.history.slice(exercise?.moves.length || 0);
   const winner = (k) =>
-    OPTIONS[k].map((v) => ({ v, n: h.filter((x) => x.d[k] === v).length })).sort((a, b) => b.n - a.n)[0].v;
+    optionsFor(k,game).map((v) => ({ v, n: h.filter((x) => x.d[k] === v).length })).sort((a, b) => b.n - a.n)[0].v;
   const change = impacts.slice().sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))[0];
   const tip = change ? change.month - 1 - (exercise?.moves.length || 0) : null;
   const share = ratio(
@@ -710,13 +722,13 @@ function paintCard() {
   ctx.fillText(address, x, portrait ? 1332 : 582, w);
   ctx.restore();
   byId('poster').appendChild(card);
-  if (exercise || retry) return;
+  if (exercise || retry || !rankedEdition()) return;
   const finishedRun = game;
   lbMount({
     root: byId('lb'),
     t,
     money: (n) => usd(n,0),
-    game: TAG,
+    game: scoreTag(),
     line: gameLine(),
     myScore: score(game),
     submitted,
@@ -788,7 +800,7 @@ function render() {
     if (updated) {
       if (receiptOpen && updated.querySelector('.receipt details')) updated.querySelector('.receipt details').open = true;
       // Keep the row under the player's finger during consecutive +/- taps.
-      if (sameTopic && updated.querySelector('.quick-steps')) {
+      if (sameTopic && (updated.querySelector('.quick-steps') || game.serviceMode && game.month===1)) {
         for (const style of ['tight','defer-plant','short-receipt','path-after'])
           updated.classList.toggle(style,scroller.classList.contains(style));
       } else fitForecast(updated);
@@ -813,7 +825,7 @@ function render() {
     ? selected === game.month
       ? prior
       : replay(
-          game.seed,
+          game,
           game.history.slice(0, selected - 1).map((x) => x.d),
         )
     : game;
@@ -838,6 +850,7 @@ function render() {
     : '';
   const left = game.done
     ? ''
+    : game.serviceMode ? `<aside id="decisions">${leversRail(game,prediction,topic)}</aside>`
     : `<aside id="decisions" class="panel"><div class="between">${title(t('decision') + ' · M' + prediction.month)}${button('reset', t('reset'), 'small ghost')}</div>
     ${tabs(groupKeys, decisionGroup, 'group')}${levers(decisionGroup, game, prediction)}<div class="phone">${button('toReport', t('next') + ' ↓')}</div></aside>`;
   const detail =
@@ -859,7 +872,7 @@ function render() {
     ${note(say('За аренду платишь круглосуточно, даже в простое.', 'Lease payments continue when GPUs sit idle.'))}</section></div>`;
   for (const node of document.querySelectorAll('[data-policy]')) {
     const key = node.dataset.policy;
-    syncPolicy(document, { key, policy: OPTIONS[key].map((v) => ({ v, note: '' })) }, plan[key], tx);
+    syncPolicy(document, { key, policy: optionsFor(key,game).map((v) => ({ v, note: '' })) }, plan[key], tx);
     node
       .querySelectorAll('button')
       .forEach((b) => b.setAttribute('aria-pressed', String(b.classList.contains('active'))));
@@ -886,7 +899,7 @@ function renderModal() {
   }
   let body = '';
   if (modal === 'room') {
-    body = roomPanel(step(game, draftPlant, true).report, hall);
+    body = roomPanel(step(game, draftPlant, true).report, hall, game);
   } else if (modal === 'funding') {
     body = purchasePanel(game, plan, fundSize);
   } else if (modal === 'topics') {
@@ -906,6 +919,8 @@ function renderModal() {
       ) +
       `<div class="row"><input id="seed" maxlength="64" aria-label="${t('code')}" placeholder="${t('code')}" value="${game.month ? '' : game.seed}">${button('newGame', t('newGame'), 'primary')}</div>
       <div class="row">${button('weekly', say('Рынок недели', 'Weekly challenge') + ' · ' + challengeCode())}${button('replay')}</div>
+      <div class="row"><a class="btn" href="?${game.neo?'classic=1&amp;':''}lang=${getLang()}">${game.neo?say('Открыть партию 9.4.1','Open 9.4.1 game'):say('Неоклауд · 10.1','Neocloud · 10.1')}</a>
+      ${game.neo && hasPilot()?`<a class="btn" href="?pilot=1&amp;lang=${getLang()}">${say('Продолжить 10.0','Resume 10.0')}</a>`:''}</div>
       <details class="practice-list"><summary>${say('Тренировки без зачёта','Practice rounds')}</summary>
         <a class="btn" target="_blank" rel="noopener" href="?practice=13&amp;lang=${getLang()}">M13 · ${say('Меньше GPU или кредит?', 'Fewer GPUs or a loan?')} ↗</a>
         <a class="btn" target="_blank" rel="noopener" href="?practice=28&amp;lang=${getLang()}">M28 · ${say('Из чего складывается счёт за облако?', 'What’s on the cloud bill?')} ↗</a>
@@ -916,9 +931,9 @@ function renderModal() {
       <div class="row">${button('records')}${button('rules', t('welcomeMore'))}${button('lang', langName())}
       ${window.__homeUrl ? `<a class="btn" href="../../index.html">${say('Все игры', 'All games')}</a>` : ''}</div>`;
   } else if (modal === 'records') {
-    const rows = loadRecords(TOP);
+    const rows = loadRecords(recordKey());
     body =
-      (lbEndpoint() && !exercise ? title(t('lbTitle')) + '<div id="top"></div>' : '') +
+      (lbEndpoint() && rankedEdition() && !exercise ? title(t('lbTitle')) + '<div id="top"></div>' : '') +
       title(say('Рекорды на устройстве','On this device')) +
       (rows.length
         ? gridTable(
@@ -927,10 +942,17 @@ function renderModal() {
           )
         : note(say('Заверши первую партию.', 'Finish a run to set a record.')));
   } else {
-    body =
+    body = game.serviceMode && game.month<6 ?
+      title(t('welcomeMore')) + note(t('welcomeGoal')) +
+      note(say('GPU выполняют заказы. Их свободное время сгорает. За лимит облака платишь даже при простое, за работу — по часам. Сравни, сколько выручки спасёшь и что останется от неё после расходов.',
+        'Unused GPU time expires. You pay to keep cloud GPUs available, plus an hourly rate for use. Compare recovered sales with what you keep after costs.')) +
+      note(game.neo?say('Твой неоклауд продаёт доступ к модели через API. При перегрузке можно докупить часы в другом облаке. Скорость ответа, надёжность и качество модели определяют, какие ещё услуги можно предложить.', 'Your cloud serves model requests over an API. When traffic peaks, you can buy GPU hours from another provider. Latency, reliability and model quality determine which services you can offer.'):say('Клиенты судят о сервисе по числу успешно решённых задач. Когда у тебя появится спрос от нового сегмента, решишь, стоит ли содержать команду для него.',
+        'Customers look at how many tasks you’ve solved. When a new market opens up, you decide whether to pay for a team to support it.')) +
+      (game.month ? note(say('Цены и лимиты действуют, пока ты их не изменишь. В месяц можно принять несколько решений.', 'Prices and caps stay in effect until changed. You can combine decisions each month.')) : '') :
       title(t('welcomeMore')) +
       [
         t('welcomeRole') + ' ' + t('welcomeGoal'),
+        ...(game.neo?[say('В «Парке» видны свободные места, сроки аренды и условия запуска новых услуг. Сверх первых восьми собственных GPU оплачиваешь стойки на 16 мест с момента поставки. Даже за неполную стойку платишь целиком.', 'Open Fleet to check rack space, lease expirations and service requirements. Beyond your first eight GPUs, you pay for entire 16-GPU racks from delivery, even if some slots are empty.')]:[]),
         say('Время GPU нельзя накопить. За свои и арендованные GPU платишь даже ночью. В облаке оплачиваешь готовность и часы использования, в том числе резерв от очередей. На графиках G1 — мощность одного GPU первого поколения.',
           'Unused GPU time expires. Owned and leased GPUs cost money even when idle. In the cloud, you pay a standby fee and an hourly rate, including capacity held to prevent queues. G1 is the capacity of one first-generation GPU.'),
         say(
@@ -966,24 +988,24 @@ function renderModal() {
         : '');
   }
   box.innerHTML = `<section class="panel dialog${modal === 'funding' ? ' funding-dialog' : ''}" role="dialog" aria-modal="true" aria-label="INFERENCE"><div class="between"><b>INFERENCE</b>${button('close', t('close') + ' ×', 'small')}</div>${body}</section>`;
-  if (!exercise && modal === 'records' && lbEndpoint())
-    lbMount({ root: byId('top'), game: TAG, t, money: (n) => usd(n,0), viewOnly: true, seed: game.seed });
+  if (rankedEdition() && !exercise && modal === 'records' && lbEndpoint())
+    lbMount({ root: byId('top'), game: scoreTag(), t, money: (n) => usd(n,0), viewOnly: true, seed: game.seed });
   box.querySelector('button').focus();
 }
 
 // Same anonymous funnel as the other four games. The seed only deduplicates
 // locally. A restored save, practice round or assisted run adds no new start.
 function markRun(milestone) {
-  if (retry || exercise || !lbEndpoint() || !webGame ||
+  if (!rankedEdition() || retry || exercise || !lbEndpoint() || !webGame ||
       ['localhost','127.0.0.1','[::1]'].includes(location.hostname)) return;
-  markMilestone('INFERENCE', milestone, game.seed);
+  markMilestone('INFERENCE', milestone, game.neo ? '10.1:'+game.seed : game.seed);
 }
 
 function advance() {
   if (game.done) return;
   prior = game;
   game = step(game, plan).state;
-  if (!exercise && !retry && game.month === 1) markWeeklyPlayed(TAG, game.seed);
+  if (!exercise && !retry && game.month === 1) markWeeklyPlayed(scoreTag(), game.seed);
   if (game.month === 5) markRun('turn5');
   if (game.done) markRun('finale');
   plan = decisionsFor(game);
@@ -991,13 +1013,13 @@ function advance() {
   view = { unit: view.unit, segment: view.segment, pane: view.pane, metric: view.metric, measure: view.measure, horizon: view.horizon };
   actual = game.done;
   tab = game.done ? 'result' : 'load';
-  if (!exercise && !retry && game.done) addRecord(TOP, { seed: game.seed, score: score(game), turns: game.month, line: gameLine() });
+  if (!exercise && !retry && game.done) addRecord(recordKey(), { seed: game.seed, score: score(game), turns: game.month, line: gameLine() });
   saveRun();
   render();
   window.scrollTo(0, 0);
 }
 function revise(key, v) {
-  if (game.done) return;
+  if (game.done || !available(game,key)) return;
   if (view.pane === 'investments') view.pane = 'scenarios';
   view.fact = false;
   view.comparison = null;
@@ -1022,6 +1044,10 @@ async function onClick(e) {
   const b = e.target.closest('button');
   if (!b) return;
   const x = b.dataset;
+  if (x.terminal !== undefined) {
+    Object.assign(view,{horizon:6,measure:'value'});
+    x.drill='scenarios';
+  }
   if (x.top !== undefined) {
     document.querySelector('.plan-scroll')?.scrollTo(0,0);
     window.scrollTo(0, 0);
@@ -1277,6 +1303,7 @@ async function onClick(e) {
     revise(k, game.policy[k] ?? 0);
     return;
   }
+  if (x.pick && game.serviceMode && !guided && !game.done) { guided=true; actual=false; }
   if (x.pick) {
     if (view.pane === 'investments') view.pane = 'scenarios';
     topic = x.pick;
@@ -1395,6 +1422,11 @@ async function onClick(e) {
     render();
     jumpTo('reports');
   }
+  if (action==='inspect' && game.serviceMode && !game.done) {
+    Object.assign(view,{pane:'effect',fact:true,sheet:'right',month:null,comparison:null,pair:null});
+    render();
+    return;
+  }
   if (['full', 'guide', 'inspect'].includes(action) && !game.done) {
     view.sheet = '';
     guided = action === 'guide';
@@ -1486,7 +1518,7 @@ function fitForecast(plan) {
   const forecast = plan?.querySelector('.profit-explain[data-drivers=plan]') || plan?.querySelector('.outlook');
   const receipt = plan?.querySelector('.receipt');
   if (!forecast || !receipt || receipt.querySelector('details[open]')) return;
-  const reserve = plan.querySelector('.quick-steps') && !plan.querySelector('.profit-explain[data-drivers=plan]') ? 45 : 0;
+  const reserve = (plan.querySelector('.quick-steps') || plan.closest('.follow')) && !plan.querySelector('.profit-explain[data-drivers=plan]') ? 45 : 0;
   const crowded = () => forecast.getBoundingClientRect().bottom + 4 + reserve >
     plan.getBoundingClientRect().top + plan.clientHeight + plan.scrollTop;
   plan.classList.remove('tight','defer-plant','short-receipt','path-after');
@@ -1522,14 +1554,15 @@ export function init(lesson = null) {
   const seed = urlGameCode();
   let saved = null;
   try {
-    const data = exercise ? null : JSON.parse(localStorage.getItem(SAVE));
+    const data = exercise ? null : JSON.parse(localStorage.getItem(saveKey()));
     if (data) {
       saved = readRun(data.log, seed);
+      if ('v'+edition(saved)!==slot()) throw Error('Wrong save slot');
       if (data.retry) {
         const {origin, suggested, month, submitted: sent} = data.retry;
         const original = readRun(origin,saved.seed);
         const recommendation = readRun(suggested,saved.seed);
-        if (!original.done || !Number.isInteger(month) || month < 1 ||
+        if (edition(original)!==edition(saved) || edition(recommendation)!==edition(saved) || !original.done || !Number.isInteger(month) || month < 1 ||
             month > saved.month+1 || month > recommendation.month) throw Error('Invalid retry');
         retry = { origin:original, suggested:recommendation, month, submitted:!!sent };
         other = original;
@@ -1545,13 +1578,13 @@ export function init(lesson = null) {
     retry = other = null;
   }
   game = exercise ? replay(exercise.seed, exercise.moves) :
-    saved || createInitialState(seed || weeklySeedToPlay(TAG) || newSeed());
+    saved || (classicMode()?createInitialState:pilotMode()?newService:newCloud)(seed || weeklySeedToPlay('INFERENCE·'+slot().slice(1)) || newSeed());
   if (!saved) plan = decisionsFor(game);
   if (!saved) showWelcome();
   if (exercise) topic = exercise.topic || exercise.pair[0][0];
   if (game.month)
     prior = replay(
-      game.seed,
+      game,
       game.history.slice(0, -1).map((x) => x.d),
     );
   if (game.done) {
@@ -1673,6 +1706,7 @@ export function init(lesson = null) {
         if (f.files[0].size > 100000) throw new Error('Size');
         const raw = await f.files[0].text();
         const parsed = readRun(raw, game.seed);
+        if (edition(parsed)!==edition(game)) throw Error('Incompatible start');
         parsed.sourceVersion = JSON.parse(raw).version;
         if (!parsed.month) throw new Error('Empty');
         view.alternative = false;
@@ -1735,9 +1769,14 @@ function enableLoadDrag() {
       return;
     }
     const dial = slider.dataset.dial;
+    if (dial && !guided) {
+      topic=dial;
+      revise(dial,optionsFor(dial,game)[Number(slider.value)]);
+      return;
+    }
     if (!dial && slider.id !== 'shift-work') return;
     const k = dial || 'night';
-    const value = dial ? OPTIONS[k][Number(slider.value)] : Number(slider.value);
+    const value = dial ? optionsFor(k,game)[Number(slider.value)] : Number(slider.value);
     plan[k] = value;
     topic = k;
     view.optionKey = null;
@@ -1770,6 +1809,10 @@ function enableLoadDrag() {
         'aria-valuetext',
         next.querySelector(`[data-dial="${k}"]`).getAttribute('aria-valuetext'),
       );
+      if(game.serviceMode) {
+        rail.querySelector('.book')?.replaceWith(next.querySelector('.book'));
+        rail.querySelectorAll('summary').forEach((el,i)=>el.replaceWith(next.querySelectorAll('summary')[i]));
+      }
       if (live.dataset.current !== k) live.closest('.plan-scroll').scrollTop = 0;
       live.replaceWith(fresh);
     } else {
@@ -1793,12 +1836,13 @@ function enableLoadDrag() {
         '.fleet-strip',
         '.control-rail',
       ])
-        root.querySelector(sel).replaceWith(preview.querySelector(sel));
+        root.querySelector(sel)?.replaceWith(preview.querySelector(sel));
     }
     if (root.querySelector('.expenses')?.open && preview.querySelector('.expenses'))
       preview.querySelector('.expenses').open = true;
     for (const sel of ['.ledger', '.sheet-return', '.turn-dock'])
-      root.querySelector(sel).replaceWith(preview.querySelector(sel));
+      root.querySelector(sel)?.replaceWith(preview.querySelector(sel));
+    fitForecast(root.querySelector('.plan-scroll'));
     paintTrends();
     saveRun();
   });

@@ -60,7 +60,7 @@ export function hallScene(r, i, id) {
   const load = ratio(w.base, w.capacity);
   // Six racks fit on a small screen. Beyond that point each light
   // represents a larger share of capacity. The labels use actual GPU counts.
-  const racks = Math.min(6, Math.ceil((r.owned + r.rented) / 16));
+  const racks = Math.min(6, r.neo ? 1+r.site.cabinets+Math.ceil(r.rented/16) : Math.ceil((r.owned + r.rented) / 16));
   const scale = Math.min(1, 4 / racks);
   const on = Math.ceil(16 * racks * load - 1e-8);
   const sky = night ? ['#172354', '#4453a2', '#f192b1'] : ['#ec8764', '#ffb76c', '#fbe1a0'];
@@ -103,8 +103,9 @@ export function hallStatus(r, i) {
     count = r.owned + r.rented;
   const extra = Math.ceil(w.cloudHours / HOURS - 1e-8);
   const free = Math.floor(Math.max(0, 1 - ratio(w.base + w.held, w.capacity)) * count + 1e-8);
+  if (w.loss >= 1 && r.serviceMode && r.month===1) return say(`Потери ${usd(w.loss)}`,`Lost ${usd(w.loss)}`);
   if (w.loss >= 1) return say(`Упущено $${num(w.loss)}`, `$${num(w.loss)} in lost revenue`);
-  if (extra > 0) return say(`+${extra} GPU из облака`, `+${extra} cloud GPUs`);
+  if (extra > 0) return say(`+${extra} GPU из облака`, `+${extra} cloud GPU${extra===1?'':'s'}`);
   if (free > 0) return say(`Свободно ${free} из ${count}`, `${free} of ${count} free`);
   if (w.held > 0) return say('Остальное в резерве', 'Rest reserved');
   return say('Все GPU заняты', 'All GPUs busy');

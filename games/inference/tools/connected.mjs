@@ -56,7 +56,16 @@ try {
   p.on('pageerror',err=>failures.push(err.message));
   const move=action=>p.click('[data-action='+action+']');
   const fit=async()=>assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
-  const dest=url+'?lang=ru&code=2026-w52';
+  // The retired 10.0 pilot is local only.
+  await p.goto(url+'?pilot=1&lang=ru&code=2026-w52');
+  await move('start');
+  for(let m=1;m<=36;m++) await move('play');
+  await p.waitForSelector('.run-story');
+  assert.equal(await p.locator('#lb-send').count(),0);
+  assert.deepEqual(posts,[]);
+  assert.deepEqual(milestoneRows(),[]);
+  assert.deepEqual(scores(),[]);
+  const dest=url+'?classic=1&lang=ru&code=2026-w52';
   await p.goto(dest);
   await p.click('.trophy');
   await p.waitForSelector('#top #lb-tab-world');
@@ -108,5 +117,29 @@ try {
   await fit();
   assert.equal(posts.length,4);
   assert.deepEqual(failures,[]);
-  console.log('OK: shared endpoint, metrics x3, opt-in score x1, weekly and market views, restore, practice and retry');
+  // A new ranking on the same endpoint, even for the same market code.
+  await p.goto(url+'?lang=en&code=2026-w52');
+  await p.click('.trophy');
+  await p.waitForSelector('#top #lb-tab-world');
+  assert.equal(await p.locator('#top').getByText('Local QA',{exact:false}).count(),0);
+  await move('close');
+  await move('start');
+  for(let m=1;m<=36;m++) await move('play');
+  await p.waitForSelector('#lb-send');
+  assert.equal(scores().length,1);
+  assert.deepEqual(milestoneRows().slice(3),['start','turn5','finale'].map(x=>['INFERENCE',x]));
+  await move('world');
+  await p.fill('#lb-name','Neo QA');
+  await p.click('#lb-send');
+  await p.locator('#lb-table').getByText('Neo QA',{exact:false}).first().waitFor();
+  assert.equal(scores().length,2);
+  assert.equal(scores()[1][1],'INFERENCE·10.1');
+  assert.equal(await p.locator('#lb-table').getByText('Local QA',{exact:false}).count(),0);
+  await p.reload();
+  await p.waitForSelector('#lb-tab-world');
+  assert.equal(await p.locator('#lb-send').count(),0);
+  await fit();
+  assert.equal(posts.length,8);
+  assert.deepEqual(failures,[]);
+  console.log('OK: 10.1 and classic scores separated, 3 milestones each, weekly and market views, restore, practice, pilot and retry');
 } finally { await browser.close(); }

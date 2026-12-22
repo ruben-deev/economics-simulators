@@ -247,7 +247,7 @@
       if (!lbEndpoint()) return;
       const ru = getLang() === 'ru';
       for (const [id, game] of Object.entries({
-        food: 'НОВОЕДА', cinema: 'КИНОРЕКА', tickets: 'БИЛЕТВИЛЬ', eco: 'НОВОГРАД', ai: 'INFERENCE·9',
+        food: 'НОВОЕДА', cinema: 'КИНОРЕКА', tickets: 'БИЛЕТВИЛЬ', eco: 'НОВОГРАД', ai: 'INFERENCE·10.1',
       })) {
         const node = document.getElementById(`${id}-top`);
         if (!node) continue;
@@ -358,8 +358,8 @@
       },
       aiSub: { ru: 'Инфраструктура ИИ · 36 месяцев · независимая партия', en: 'AI infrastructure · 36 months · standalone game' },
       aiText: {
-        ru: 'Днём очередь, ночью дорогие GPU простаивают. Ты продаёшь доступ к языковым моделям. Пойдёшь на скидку или сохранишь маржу?',
-        en: 'Queues at noon, idle GPUs at night. You sell language model access. Cut the overnight price or protect margin?',
+        ru: 'У тебя восемь GPU и одна языковая модель. Разработчики платят за токены. В пик мощности не хватает. Сколько GPU взять у другого провайдера?',
+        en: 'Your GPU cloud starts with eight GPUs and one language model. Developers pay per token. When demand peaks, how much extra capacity should you buy from another provider?',
       },
       aiList: {
         ru: 'Покупка, аренда и облако по требованию|Оплата за токены или за решённую задачу|Одинаковый рынок для всех по коду партии и сравнение ходов',
