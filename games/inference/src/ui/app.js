@@ -177,7 +177,7 @@ function begin(seed) {
 function showWelcome() {
   view = {};
   guided = intro = true;
-  topic = 'night';
+  topic = null;
 }
 function headerHtml(r) {
   const values = [
@@ -409,7 +409,7 @@ function revisitPanel() {
   const period = `M${x.month}–${x.month + 2}`;
   const range = `M${x.month}–${x.end}`;
   return `<section class="revisit">
-    <b>${say('Когда стоило сменить план', 'When to change course')} · M${x.month}</b>
+    <b>${say('Что было бы при другом плане', 'What if you changed the plan?')} · M${x.month}</b>
     <p>${label}</p>
     ${replayImpact(x, period)}
     <b>${say('Вклад в прибыль по месяцам', 'Monthly profit impact')}</b>
@@ -506,6 +506,11 @@ function resultView() {
       .find((x) => x.delta < -1);
   const largest = h.reduce((a, b) => (a.loss > b.loss ? a : b));
   const selected = [best, worst].filter(Boolean);
+  const rescue = impacts.find(x=>x.sold && x.delta>0);
+  const turningPoint = rescue && game.cash>=0 ? say(
+    `Без решения «${t(rescue.key)}» в М${rescue.month} при тех же дальнейших ходах денег не хватило бы в М${rescue.months}.`,
+    `Without your M${rescue.month} decision on ${t(rescue.key).toLowerCase()}, cash would have run out in M${rescue.months} with the same later moves.`)
+    : '';
   const low = h.reduce((a, b) => (a.cash < b.cash ? a : b));
   const clean =
     selected.length || game.cash < 0 || exercise
@@ -519,15 +524,17 @@ function resultView() {
     ${lbEndpoint() && !exercise && !retry ? button('world', '🏆 ' + say('Рейтинг','Leaderboard'), 'small') : ''}
     ${button('replay')}</div>
     ${exercise ? `<p>${say('Тренировка','Practice')} · M${offset+1}–M${game.month}</p>` : ''}
-    <section class="revisit" id="decision-review"></section>
+    <section class="revisit" id="best-replay"></section>
+    ${turningPoint ? note(turningPoint) : ''}
     ${lineItem(say('Изменение к старту', 'Change since start'), signed(score(game) - (start ? score(start) : START)))}
     ${lineItem(say('Минимальный остаток', 'Lowest cash balance') + ' · M' + low.month, usd(low.cash))}
-    ${lineItem(say('Суммарный FCF', 'Total FCF'), signed(totalOf(h, (x) => x.fcf)))}
+    ${lineItem(say('Свободный денежный поток (FCF)', 'Total free cash flow (FCF)'), signed(totalOf(h, (x) => x.fcf)))}
     ${lineItem(say('Месяцев с прибылью', 'Profitable months'), h.filter((x) => x.profit > 0).length + ' / ' + h.length)}
     ${lineItem(say('Максимум упущенной выручки', 'Peak revenue lost to capacity limits') + ' · M' + largest.month, usd(largest.loss))}
     ${
       selected.length
         ? title(say('Какие решения изменили стоимость компании', 'What changed your equity value')) +
+          note(say('Разница с итогом без этого решения. Остальные ходы те же.', 'Final equity compared with a replay that omits that decision. All other moves stay the same.')) +
           selected
             .map(
               (x) =>
@@ -569,8 +576,8 @@ function resultView() {
             .join('') +
           note(
             say(
-              'Разница в стоимости компании с этим решением и без него. Настройку отменяем до следующей её смены, остальные ходы сохраняем. Эффекты могут пересекаться, их нельзя складывать.',
-              'Each figure shows how much the decision added to final equity. We remove it until your next change and keep the other moves fixed. The effects can overlap, so don’t add them up.',
+              'Прежняя настройка действует до следующей правки. Эффекты могут пересекаться, их нельзя складывать.',
+              'The old setting stays in place until your next edit. Effects can overlap, so don’t add them up.',
             ),
           )
         : clean
@@ -582,6 +589,7 @@ function resultView() {
     }
     ${h.some((x) => x.capex || x.research) ? `<button class="btn" data-payback>${say('Окупаемость вложений', 'Investment payback')} ↗</button>` : ''}
     ${exercise ? exerciseReport(start) : ''}
+    <section class="revisit" id="decision-review"></section>
     ${exercise ? '' : revisitPanel()}
     <div id="poster"></div><div class="row">${button('share', t('share'), 'primary')}${button('download')}${button('csv', 'CSV')}${button('records')}</div>
     <div class="row"><input id="result-url" readonly aria-label="${t('code')}" value="${gameUrl().replace(/&/g, '&amp;')}">${button('challengeLink', inviteText())}</div>
@@ -770,7 +778,7 @@ function render() {
     if (whyOpen && document.querySelector('.why-now')) document.querySelector('.why-now').open = true;
     slots.forEach((k, i) => {
       const a = document.querySelector(k);
-      if (a) a.scrollTop = offsets[i];
+      if (a) a.scrollTop = i === 1 && !sameMonth ? 0 : offsets[i];
     });
     revealDecision();
     if (stressOpen && document.querySelector('.stress')) document.querySelector('.stress').open = true;
@@ -778,6 +786,11 @@ function render() {
     const updated = document.querySelector('.plan-scroll');
     if (updated) {
       if (receiptOpen && updated.querySelector('.receipt details')) updated.querySelector('.receipt details').open = true;
+      // Keep the row under the player's finger during consecutive +/- taps.
+      if (sameTopic && updated.querySelector('.quick-steps')) {
+        for (const style of ['tight','defer-plant','short-receipt'])
+          updated.classList.toggle(style,scroller.classList.contains(style));
+      } else fitForecast(updated);
       updated.scrollTop = scroll;
     }
     renderModal();
@@ -828,7 +841,7 @@ function render() {
           : reportPanel(tab, r, game.history[r.month - 2], cf);
   byId('game').innerHTML =
     `<div id="reports">${!game.done ? retryBanner() + (last && game.month > view.offset ? equityPanel(game,view.offset,false,retry?.origin) : '') : ''}${last && !actual && game.month > view.offset && !view.retryStart ? receipt(game, prior) : ''}${['result', 'archive'].includes(tab) ? '' : summary(r, base)}
-    ${tabs(reportTabs, tab, 'tab')}${!actual && tab === 'load' ? twinHall(r, 'full') : ''}${detail}</div>${left}<div id="insights">${recap ? '<section class="panel">' + recap + '</section>' : ''}${directors(before, r)}
+    ${tabs(reportTabs, tab, 'tab')}${!actual && tab === 'load' ? twinHall(r, 'full') : ''}${detail}</div>${left}<div id="insights">${recap ? '<section class="panel">' + recap + '</section>' : ''}${directors(game.done ? game : before, r)}
     ${!actual ? forwardPanel(budget(game, plan), budget(game, {})) : ''}
     <section class="panel">${title(say('Экономика GPU·ч', 'Per GPU-hour'))}
     ${lineItem(t('revenue'), usd(r.revenueHour, 2))}${lineItem(t('cm'), usd(r.cmHour, 2))}
@@ -909,6 +922,8 @@ function renderModal() {
       title(t('welcomeMore')) +
       [
         t('welcomeRole') + ' ' + t('welcomeGoal'),
+        say('Время GPU нельзя накопить. За свои и арендованные GPU платишь даже ночью. В облаке оплачиваешь готовность и часы использования, в том числе резерв от очередей. На графиках G1 — мощность одного GPU первого поколения.',
+          'Unused GPU time expires. Owned and leased GPUs cost money even when idle. In the cloud, you pay a standby fee and an hourly rate, including capacity held to prevent queues. G1 is the capacity of one first-generation GPU.'),
         say(
           'Один ход — месяц. В «Решениях» можно менять несколько параметров за ход. Синий цвет отмечает открытый вопрос, жёлтый ромб — риск или возможность, зелёный — твои изменения.',
           'Each turn covers one month. Edit as many settings as you like in Decisions. Blue marks the active choice, amber flags a risk or opportunity, and green shows your edits.',
@@ -964,7 +979,7 @@ function advance() {
   if (game.done) markRun('finale');
   plan = decisionsFor(game);
   topic = null;
-  view = { unit: view.unit, segment: view.segment, pane: view.pane, metric: view.metric };
+  view = { unit: view.unit, segment: view.segment, pane: view.pane, metric: view.metric, measure: view.measure, horizon: view.horizon };
   actual = game.done;
   tab = game.done ? 'result' : 'load';
   if (!exercise && !retry && game.done) addRecord(TOP, { seed: game.seed, score: score(game), turns: game.month, line: gameLine() });
@@ -1214,7 +1229,7 @@ async function onClick(e) {
       view.investment = x.investment;
       view.sheet = 'right';
       view.month = null;
-      view.fact = ['value', 'investments'].includes(x.drill) && !!game.month;
+      view.fact = (['value', 'investments'].includes(x.drill) || x.closed !== undefined) && !!game.month;
       view.comparison = null;
     }
     if (x.period) {
@@ -1452,11 +1467,28 @@ async function onClick(e) {
 
 // Track the usable height as browser controls move, including in older WebKit.
 // Pinch zoom should magnify the page without resizing the decision layout.
+// Fit the decision before the dock. On shorter screens, move secondary
+// information below the forecast or into the existing receipt details.
+function fitForecast(plan) {
+  const forecast = plan?.querySelector('.profit-explain[data-drivers=plan]') || plan?.querySelector('.outlook');
+  const receipt = plan?.querySelector('.receipt');
+  if (!forecast || !receipt || receipt.querySelector('details[open]')) return;
+  const reserve = plan.querySelector('.quick-steps') && !plan.querySelector('.profit-explain[data-drivers=plan]') ? 45 : 0;
+  const crowded = () => forecast.getBoundingClientRect().bottom + 4 + reserve >
+    plan.getBoundingClientRect().top + plan.clientHeight + plan.scrollTop;
+  plan.classList.remove('tight','defer-plant','short-receipt');
+  for (const style of ['tight','defer-plant','short-receipt']) {
+    if (!crowded()) break;
+    plan.classList.add(style);
+  }
+}
+
 function syncViewportHeight() {
   const visual = window.visualViewport;
   if (visual && Math.abs(visual.scale - 1) > 0.01) return;
   const height = Math.floor(visual?.height || window.innerHeight);
   if (height > 0) document.documentElement.style.setProperty('--screen-height', height + 'px');
+  fitForecast(document.querySelector('.plan-scroll'));
 }
 
 export function init(lesson = null) {
@@ -1733,6 +1765,8 @@ function enableLoadDrag() {
       }
       for (const sel of [
         ...(live.querySelector('.why-now') ? ['.why-now'] : []),
+        ...(live.querySelector('.peak-tools') ? ['.peak-tools'] : []),
+        '.current-case',
         '.outlook',
         '.feedback',
         '.pair-prompt',
@@ -1755,6 +1789,7 @@ function enableLoadDrag() {
 const reviews = new WeakMap();
 function showReview(state) {
   const panel = byId('decision-review');
+  const lead = byId('best-replay');
   if (game !== state || !panel) return;
   if (!reviews.has(state)) {
     const scan = reviewDecisions(state, (exercise?.moves.length || 0) + 1);
@@ -1784,13 +1819,13 @@ function showReview(state) {
   }
   const stats = reviews.get(state);
   if (!stats.complete) {
-    panel.innerHTML = `<b>${say('Проверяем, какие решения могли изменить итог…','Testing alternative decisions…')}</b>
+    lead.innerHTML = `<b>${say('Сравниваем с другими решениями…','Replaying your alternatives…')}</b>
       <progress id="review-progress" value="${stats.month}" max="${state.month}"></progress>`;
     return;
   }
   const ranked = [...stats.best.values()].sort((a,b) => b.delta-a.delta);
   if (!ranked.length) {
-    panel.innerHTML = say('Нет сопоставимых вариантов.', 'No comparable alternatives.');
+    lead.innerHTML = say('Нет сопоставимых вариантов.', 'No comparable alternatives.');
     return;
   }
   const x = stats.best.get(stats.selected) || ranked[0];
@@ -1811,15 +1846,15 @@ function showReview(state) {
   const bestMove = opportunity.delayed ? say('Отложить на месяц','Defer one month') :
     valueName(opportunity.key,opportunity.before)+' → '+valueName(opportunity.key,opportunity.after);
   const win = opportunity.delta >= .5;
-  panel.innerHTML = `<div class="opportunity">
+  lead.innerHTML = `<div class="opportunity">
     <strong>${win ? say('Самая дорогая упущенная возможность','Biggest missed opportunity') :
       say('Ни одна из проверенных замен не повысила стоимость','None of the alternatives increased equity value')}</strong>
     ${win ? `<p>M${opportunity.month} · ${names[opportunity.key]} · ${bestMove}</p>
       <p>${result} <b>${usd(score(state))} → ${usd(score(opportunity.run))}</b> · ${signed(opportunity.delta)}</p>
       ${playFrom(opportunity)}
       <small>${say('Расчёт сохраняет остальные ходы. В переигровке ты можешь их изменить.','The estimate holds all other decisions fixed. You can change them in the replay.')}</small>` : ''}
-    </div>
-    <b>${say('Если изменить одно решение','Change one decision')}</b>
+    </div>`;
+  panel.innerHTML = `<b>${say('Если изменить одно решение','Change one decision')}</b>
     <p class="fine">${say(`Проверено вариантов — ${num(stats.count)}. Для каждого решения показана замена с наибольшей итоговой стоимостью.`,`We tested ${num(stats.count)} alternatives. Each row shows the option with the highest final equity for that decision.`)}</p>
     <select data-review-select aria-label="${say('Сравнить решения','Explore decisions')}">${picker}</select>
     <p>${timeline} · ${names[x.key]} · <strong>${decision}</strong></p>

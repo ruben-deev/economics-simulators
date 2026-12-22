@@ -11,7 +11,7 @@ const lines = [];
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN });
   const url = (process.env.AUDIT_ROOT || 'http://127.0.0.1:8080') + '/games/inference/';
-  const offline = pathToFileURL(path.resolve('games/inference/dist/inference-ai-simulator-v9.2.1.html')).href;
+  const offline = pathToFileURL(path.resolve('games/inference/dist/inference-ai-simulator-v9.3.0.html')).href;
   const errors = [];
   for (const [width, lang, target] of [
     [1440, 'ru', url],
@@ -49,6 +49,7 @@ const lines = [];
     await tap('lang');
     await tap('start');
     await check('start');
+    await p.click('.peak-tools [data-pick=night]');
     await frame('[data-action=play]');
     const mobile = width < 986;
     const sheet = async (side) => {
@@ -88,13 +89,14 @@ const lines = [];
     await back();
     await sheet('left');
     await p.click('[data-undo=night]');
+    if (!mobile) await p.click('.setting [data-pick=input]');
     const dial = p.locator('[data-dial=input]');
     await dial.press('ArrowRight');
     assert.equal(await dial.getAttribute('aria-valuetext'), '110%');
     await p.locator('[data-setting=input].planned.opened').waitFor();
     assert.equal(await p.locator('.expenses').getAttribute('open'), '');
     await p.click('[data-undo=input]');
-    await p.click('[data-pick=night]');
+    await p.click('.setting [data-pick=night]');
     await p.click('[data-drill=pnl]');
     assert.ok((await p.locator('.moneyline').count()) > 14);
     await pane('flow');
@@ -217,7 +219,7 @@ const lines = [];
       await p.click('[data-tab=result]');
       await check('review');
       lines.push(await p.locator('#result-line').inputValue());
-      assert.match(lines[lines.length - 1], /^INFERENCE·9\|v9\.2\.1\|.+\|36\|#/);
+      assert.match(lines[lines.length - 1], /^INFERENCE·9\|v9\.3\.0\|.+\|36\|#/);
 
       const invite = await p.locator('#result-url').inputValue();
       assert.equal(invite, target === offline ? '2026-w52' : url + '?lang=' + lang + '&code=2026-w52');
@@ -312,7 +314,7 @@ const lines = [];
         if (i === 28) {
           await sheet('left');
           assert.equal(await p.locator('[data-dial=night]').getAttribute('aria-valuetext'), '30%');
-          await p.click('[data-pick=night]');
+          await p.click('.setting [data-pick=night]');
           await pricing(15);
           await p.reload();
           assert.equal(await p.locator('#shift-work').inputValue(), '15');
@@ -376,7 +378,7 @@ const lines = [];
       await p.reload();
       await p.locator('[data-policy=compression] [data-policy-value="2"][aria-pressed=true]').waitFor();
       await p.click('.why-now summary');
-      await p.locator('.why-now[open] p').waitFor();
+      await p.locator('.why-now[open] p').first().waitFor();
       await p.click('[data-policy=compression] [data-policy-value="0"]');
       await p.reload();
       await p.locator('[data-policy=compression] [data-policy-value="0"][aria-pressed=true]').waitFor();

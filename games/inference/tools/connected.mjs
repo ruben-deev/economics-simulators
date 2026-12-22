@@ -64,6 +64,7 @@ try {
   await move('close');
   assert.equal(posts.length,0);
   await move('start');
+  await p.click('.peak-tools [data-pick=night]');
   await p.click('[data-policy=night] [data-policy-value="30"]');
   await move('play');
   await p.reload();

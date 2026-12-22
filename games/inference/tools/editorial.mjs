@@ -98,6 +98,28 @@ try {
           else await p.tap(`[data-policy="${key}"] [data-policy-value="${value}"]`);
         };
         const read=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('inference-v9')));
+        // A new player follows the suggested topics. Preserve the time
+        // horizon when the player opens Options in the following month.
+        await choose('burst',24);
+        await p.tap('[data-drill=scenarios]');
+        await p.tap('[data-measure=value]');
+        await p.tap('[data-horizon="1"]');
+        await p.tap('[data-sheet-close]');
+        for (const [k,v] of [['burst',24],['night',15],['project',2],['billing',0],['rent',0]]) {
+          assert.equal(await p.getAttribute('.choice','data-current'),k);
+          if(k==='night') {
+            await p.tap('[data-drill=scenarios]');
+            for (const selector of ['[data-horizon="1"]','[data-measure=value]'])
+              assert.equal(await p.getAttribute(selector,'aria-pressed'),'true');
+            await p.tap('[data-sheet-close]');
+          }
+          if (v && k!=='burst') await choose(k,v);
+          await snap('opening-'+k);
+          await tap('play');
+        }
+        await p.tap('.receipt [data-investment=project3]');
+        await p.waitForSelector('.right-column [data-pane=investments][aria-pressed=true]');
+        await load(saved(prefix(0)));
         for(let i=0;i<36;i++) {
           for(const [key,val] of Object.entries(moves[i])) await choose(key,val);
           if(i===1){
@@ -109,7 +131,7 @@ try {
           }
           if(i===23) {
             const log = await read();
-            const old = {...log,log:JSON.stringify({...JSON.parse(log.log),version:'9.2.0'})};
+            const old = {...log,log:JSON.stringify({...JSON.parse(log.log),version:'9.2.1'})};
             await load(old);
             assert.equal(JSON.parse((await read()).log).moves.length,23);
             const mobile=await p.context().newCDPSession(p);
@@ -174,7 +196,7 @@ try {
         await p.goto(url+seed);
         console.log('Verified control, M10 replay, save upgrade, safe area and exits',lang);
       }
-      for(const m of [2,6,10,23,24,29,36]) {
+      for(const m of [2,3,4,5,6,10,23,24,29,36]) {
         await load(saved(prefix(m-1)));
         await snap('m'+m);
       }
@@ -182,6 +204,29 @@ try {
         await p.goto(site+'/games/inference/?lang='+lang+'&code=inference');
         await load(saved(replay('inference',[{night:30}])));
         await snap('loss');
+        await p.goto(site+'/games/inference/?lang='+lang+'&code='+seed);
+      }
+      if (width===320) {
+        const first=[{night:15,burst:24}];
+        await p.goto(site+'/games/inference/?lang='+lang+'&code=inference');
+        await load(saved(replay('inference',first)));
+        await p.tap('[data-action=topics]');
+        await p.tap('[data-topic=input]');
+        const minus=p.locator('.quick-steps [data-adjust="-1"]');
+        const y=(await minus.boundingBox()).y;
+        await minus.tap();
+        assert.ok(Math.abs((await minus.boundingBox()).y-y)<2,'Price control moved during a tap');
+        await load(saved(replay('inference',[...first,{}])));
+        await p.tap('[data-action=topics]');
+        await p.tap('[data-topic=project]');
+        await p.selectOption('#guide-choice','2');
+        await snap('project-quote');
+        await p.tap('[data-action=play]');
+        await p.tap('.equity-path');
+        await p.waitForSelector('.value-comparison');
+        const comparison=(await p.innerText('.value-comparison')).replace(/\D/g,'');
+        for (const n of ['180181','271194','417939']) assert.ok(comparison.includes(n));
+        await snap('value-gap');
         await p.goto(site+'/games/inference/?lang='+lang+'&code='+seed);
       }
       await load(end,'.run-story');
@@ -205,7 +250,8 @@ try {
   }
   assert.deepEqual(errors,[]);
   assert.deepEqual(report.filter(row=>row.over>1),[]);
+  assert.deepEqual(report.filter(row=>row.start && row.start[1]>row.height),[]);
   assert.deepEqual(report.filter(row=>row.bar&&row.play[1]>row.viewport[1]+1),[]);
   assert.deepEqual(report.filter(row=>row.minTarget && row.minTarget<39.9 && row.width<986).map(({width,label,small})=>[width,label,small]),[]);
-  assert.deepEqual(report.filter(row=>/^m\d+$/.test(row.label) && row.forecast[1]>row.bar[0]+1),[]);
+  assert.deepEqual(report.filter(row=>/^(m\d+|loss|opening-.+)$/.test(row.label) && row.forecast[1]>row.bar[0]+1),[]);
 } finally { await browser.close(); }

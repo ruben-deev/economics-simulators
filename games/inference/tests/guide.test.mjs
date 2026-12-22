@@ -22,9 +22,10 @@ test('The briefing precedes decisions and the same forecast powers both windows'
     assert.match(start, /data-action="start"/);
     assert.doesNotMatch(start, /data-action="play"|data-policy/);
     const topic = topicFor(s, r);
-    assert.equal(topic, 'night');
+    assert.equal(topic, 'burst');
     const page = brief(s, null, r, topic, true);
-    assert.match(page, /id="shift-work"/);
+    assert.match(page, /data-policy="burst"/);
+    assert.match(brief(s,null,r,'night',true), /id="shift-work"/);
     assert.ok(page.includes(twinHall(r, 'guide')));
     assert.equal((page.match(/data-policy="/g) || []).length, 1);
     assert.equal(s.month, 0);
@@ -125,7 +126,7 @@ test('Приоритеты зависят от рынка, все постоян
     return topics;
   };
   const names = questions('NIGHT');
-  assert.deepEqual(names.slice(0,2),['night','burst']);
+  assert.deepEqual(names.slice(0,2),['burst','night']);
   assert.ok(new Set(names.slice(5)).size >= 3);
   assert.notDeepEqual(names, questions('замер-1'));
   assert.deepEqual(names, questions('NIGHT'));

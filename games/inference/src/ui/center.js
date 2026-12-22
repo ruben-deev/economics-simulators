@@ -107,7 +107,7 @@ export function hallStatus(r, i) {
   if (extra > 0) return say(`+${extra} GPU из облака`, `+${extra} cloud GPUs`);
   if (free > 0) return say(`Свободно ${free} из ${count}`, `${free} of ${count} free`);
   if (w.held > 0) return say('Остальное в резерве', 'Rest reserved');
-  return say('Все карты заняты', 'All GPUs busy');
+  return say('Все GPU заняты', 'All GPUs busy');
 }
 
 function cloudLabel(r, i) {
@@ -145,11 +145,11 @@ export function roomDetails(r, i) {
   <div class="row">${[0, 1, 2, 3].map((j) => `<button type="button" class="btn small ${j === i ? 'primary' : ''}" data-hall="${j}">${['00–06', '06–12', '12–18', '18–24'][j]}</button>`).join('')}</div>
   <div class="between"><b>${hallStatus(r, i)}</b><span>${say('Занято', 'Busy')} ${rateText(ratio(w.base, w.capacity), 0)}</span></div>
   <div class="cloud-detail">
-    <div class="between"><b>${say('Облако за месяц в эти часы', 'Monthly cloud costs in this window')}</b><b>${usd(w.paidHours*m.spot)}</b></div>
+    <div class="between"><b>${say('Облако · сумма за месяц в этом окне', 'Monthly cloud cost for this time slot')}</b><b>${usd(w.paidHours*m.spot)}</b></div>
     ${split(say('Вычисления','Compute'),w.cloudHours)}
     ${split(say('Защита от очередей','Queue buffer'),w.cloudBuffer)}
     ${w.cloudHeld > 0 ? split(say('Резерв по контракту','Unused contract capacity'),w.cloudHeld) : ''}
-    <div class="fine">${num(w.paidHours,1)} ${say('ч','h')} × $${num(m.spot,2)} · ${say('Плата за лимит за весь месяц','Monthly standby fee')} ${usd(r.standby)}</div>
+    <div class="fine">${num(w.paidHours,1)} ${say('ч','h')} × $${num(m.spot,2)} · ${say('Готовность за месяц','Monthly standby fee')} ${usd(r.standby)}</div>
   </div>
   <div class="fine">${say(`Свои GPU — ${r.owned}, в аренде — ${r.rented}.`, `${r.owned} owned GPUs, ${r.rented} leased.`)}</div>`;
 }

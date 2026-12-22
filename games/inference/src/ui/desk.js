@@ -13,14 +13,14 @@ import {
 } from '../model/config.js';
 import { contractOffer } from '../model/market.js';
 import { projectAvailable, step } from '../model/engine.js';
-import { factors, purchaseQuotes, investmentEffect, differences, decisionGap, materialChange, compareMonth, replay, budget, pairedBudget, valueBridge } from '../model/analysis.js';
+import { factors, purchaseQuotes, investmentEffect, differences, decisionGap, materialChange, compareMonth, replay, budget, pairedBudget, valueBridge, equityPath } from '../model/analysis.js';
 import { rateText, say, usd, valueName, marketPosition, marketStory, explainValue, valueLabels, firstPassGate, industryPanel } from './render.js';
 
 export const itemLabel = (key) =>
   ({
     ebitda: 'EBITDA',
     ebit: 'EBIT',
-    fcf: 'FCF',
+    fcf: say('Свободный денежный поток (FCF)', 'Free cash flow (FCF)'),
     promptBill: say('Входящие токены', 'Input tokens'),
     outputBill: say('Исходящие токены', 'Output tokens'),
     contractBill: say('Договоры', 'Contracts'),
@@ -138,10 +138,12 @@ function moneyFlow(r) {
         ),
       )
       .join('') +
-    `<p class="fine">${say('Дебиторская задолженность растёт, когда выручка уже признана, а клиент ещё не заплатил. Покупка GPU сразу уменьшает остаток денег, амортизация снижает прибыль постепенно.', 'Receivables grow when customers pay after you recognize revenue. A GPU purchase uses cash upfront. Depreciation reduces income over time.')}</p>` +
+    `<p class="fine">${say('Агенты приносят выручку сейчас, а деньги поступят через месяц. Компании платят через два месяца. Резерв оплачивают сразу.', 'You book revenue as you serve requests. Customers pay one month later for agent workloads and two months later for enterprise work. They prepay for reserved capacity.')}</p>` +
     message(say('Клиенты должны', 'Receivables'), dollarsExact(r.ar)) +
+    message(say('Клиенты заплатят в М','Customers pay in M')+(r.month+1),dollarsExact(r.ar-Math.max(0,r.segments[1].revenue-r.reserveCash))) +
+    message(say('Клиенты заплатят в М','Customers pay in M')+(r.month+2),dollarsExact(Math.max(0,r.segments[1].revenue-r.reserveCash))) +
     message(t('debt'), dollarsExact(r.debt)) +
-    message('ROIC', rateText(r.roic, 1)) +
+    message(say('Доходность капитала за год (ROIC)','Annualized ROIC'), rateText(r.roic, 1)) +
     `<button class="impact-strip" data-pane="value">${t('equityValue')} <strong>${dollarsExact(r.equityValue)} ↗</strong></button>`
   );
 }
@@ -302,12 +304,16 @@ function scenarioTable(start, r, key, fact, horizon, measure = 'profit') {
       const delta = picked
         ? say('В плане', 'Selected')
         : mid.stop || baseline.stop
-          ? say('Риск продажи различается', 'Sale risk differs')
+          ? mid.stop ? say('Вынужденная продажа','Forced sale') : say('Без продажи','Avoids forced sale')
           : 'Δ ' + colored(mid[measure] - baseline[measure]);
       const floor = Math.min(low.minCash, mid.minCash, high.minCash);
+      const divergence = !picked && !baseline.stop && !mid.stop && n>1 &&
+        (mid.profit-baseline.profit)*(mid.value-baseline.value)<0;
+      const other = measure==='value'?'profit':'value';
+      const tradeoff = divergence ? `<small>${say('При этом','Meanwhile')} · ${other==='profit'?t('profit'):say('стоимость','equity')} ${colored(mid[other]-baseline[other])}</small>` : '';
       return `<button class="scenario" data-try="${key}" data-option="${v}" aria-pressed="${picked}">
       ${label}${cellFor(low)}${cellFor(mid)}${cellFor(high)}
-      <small><span>${delta}</span><span>${say('Мин. остаток', 'Min. cash')} ${cell(floor)}</span></small></button>`;
+      <small><span>${delta}</span><span>${say('Мин. остаток', 'Min. cash')} ${cell(floor)}</span></small>${tradeoff}</button>`;
     })
     .join('');
   const period = fact
@@ -357,7 +363,7 @@ export function investmentTrail(s, through, focus) {
     return `<p class="fine">${say('После оплаты здесь появятся проекты и покупки GPU. До оплаты смотри прогноз в «Вариантах».', 'Projects and GPU purchases appear here after payment. For forecasts, open Options.')}</p>`;
   const time = (x) => (x.sold ? say(`Продажа в М${x.sold}`, `Sold in M${x.sold}`) : '');
   return (
-    `<p class="fine">${say('По очереди исключаем каждое вложение. Рынок и остальные решения сохраняем. Эффекты могут пересекаться.', 'Each replay removes one investment and keeps the same market and later decisions. Effects can overlap.')}${through} · ${say('Каждый раз убираем одно вложение. Рынок и остальные решения те же. Эффекты пересекаются.', 'Each replay omits one investment. Same market and later decisions. Effects overlap.')}</p>` +
+    `<p class="fine">M${through} · ${say('В каждом расчёте отменяем одно вложение и повторяем остальные ходы. Эффекты могут пересекаться.', 'Each comparison removes one investment and keeps your later moves. Effects can overlap.')}</p>` +
     effects
       .sort((a, b) => {
         const rank = (x) => (focus === x.key + x.month ? 2 : Number(x.launch === through));
@@ -423,7 +429,10 @@ function monthlyHeadline(start, r) {
   const facts = [sales, volume];
   if (driver.key !== 'revenue' && Math.abs(driver.delta) >= 5000)
     facts.push(say('Вклад в изменение прибыли','Profit driver')+' · '+t(driver.key)+' '+colored(driver.delta));
-  if (revenue <= -.1 || filled <= -.1) facts.push(marketPosition(r));
+  if (filled <= -.1 && revenue >= 0 && prev.filled && r.filled) {
+    const unit = x => usd(1000*x.revenue/x.filled,2);
+    facts.push(say('Выручка за 1 000 задач','Revenue per 1,000 tasks') + ' ' + unit(prev) + ' → ' + unit(r));
+  } else if (revenue <= -.1 || filled <= -.1) facts.push(marketPosition(r));
   return { kind, lead:`<b>${reason[kind]}</b> · ${comparison}<br>${t('profit')} ${usd(prev.profit)} → ${usd(r.profit)}`,
     why:facts.join('<br>') };
 }
@@ -435,7 +444,8 @@ export function gapExplanation(start, r) {
   const night = edits.some(x => x.key === 'night') || keptNight;
   const topic = keptNight ? say('Полная цена против скидки 30%', 'Full price vs 30% off')
     : !edits.length ? t('profit')
-    : edits.length > 1 ? say('Все изменения плана', 'Combined changes')
+    : edits.length > 1 ? say('Все изменения', 'Combined changes')
+    : edits[0].key === 'project' ? readSetting('project',edits[0].after)
     : controlNames()[edits[0].key] + ' · ' + readSetting(edits[0].key, edits[0].after);
   const labels = {
     revenue: t('revenue'), cloud: say('Экономия на облаке', 'Cloud savings'),
@@ -463,8 +473,10 @@ export function gapExplanation(start, r) {
     <span>${say('Прогноз','Forecast')} ${colored(a.r.profit)} → ${say('факт','actual')} ${colored(r.profit)}</span></div>`;
   const comparison = singleNight || keptNight
     ? say(`Скидка ${r.d.night}% против ${against}%`, `${r.d.night}% off vs ${against}%`)
-    : topic + say(' к плану',' vs plan');
-  const lead = effect ? `<b>${comparison}</b> · ${say('Δ прибыли','Δ net income')}<br>
+    : edits.length===1 && edits[0].key in start.policy
+      ? controlNames()[edits[0].key] + ' · ' + readSetting(edits[0].key,edits[0].before) + ' → ' + readSetting(edits[0].key,edits[0].after)
+      : topic;
+  const lead = keptNight ? `<b>${say('План без изменений','Plan unchanged')}</b>` : effect ? `<b>${comparison}</b> · ${say('Δ прибыли','Δ net income')}<br>
     ${say('Прогноз','Forecast')} ${colored(a.profit)} → ${say('факт','actual')} ${colored(b.profit)}` : company;
   const why = [];
   if (singleNight && a.added >= .005) {
@@ -504,7 +516,13 @@ export function gapExplanation(start, r) {
   const row = (name,left,right,format=colored) =>
     `<div><span>${name}</span><span>${format(left)}</span><span>${format(right)}</span></div>`;
   const heading = effect ? say('Влияние на прибыль','Net income impact') : t('profit');
-  const detail = `<div class="gap-table">
+  const separate = edits.length < 2 ? '' : `<section class="income-bridge"><b>${say('Вклад каждого решения в прибыль', 'Net income by decision')}</b>
+    ${edits.map(x => {
+      const without = step(start,{...r.d,[x.key]:x.before}).report;
+      return message(controlNames()[x.key]+' · '+readSetting(x.key,x.after),colored(r.profit-without.profit));
+    }).join('')}
+    <p>${say('Каждая строка сравнивает факт с тем же месяцем без одного изменения. Эффекты пересекаются, складывать их нельзя.', 'Each row compares actual results with the same month without that change. Effects can overlap, so the rows may not add up.')}</p></section>`;
+  const detail = `${separate}<div class="gap-table">
     ${row(say('Компания','Company'),t('next'),t('actual'),v=>v)}
     ${row(t('revenue'),a.r.revenue,r.revenue,v=>dollarsExact(v))}
     ${row(t('profit'),a.r.profit,r.profit)}
@@ -531,6 +549,58 @@ export function gapExplanation(start, r) {
   return { lead, why: why.join(' '), detail, company, reason, effect, surprise, planNote, relief, edits, keptNight, base: b.b, headline };
 }
 
+// A condensed statement for the unopened ledger. Every line reconciles
+// to the same revenue and profit as the full P&L, including prepaid work.
+function businessSummary(r) {
+  const cloud = r.standby + r.cloudCost;
+  const charges = r.revenue - cloud - r.rentCost - r.payroll - r.ebit;
+  return `<section class="summary-pnl">
+    ${message(t('revenue'),dollarsExact(r.revenue))}
+    ${message(say('Облако с резервом','Cloud incl. standby'),dollarsExact(-cloud))}
+    ${message(say('Аренда GPU','GPU leases'),dollarsExact(-r.rentCost))}
+    ${message(itemLabel('payroll'),dollarsExact(-r.payroll))}
+    ${message(say('Прочие расходы и амортизация','Other expenses incl. depreciation'),dollarsExact(-charges))}
+    ${message(say('Проценты и налог','Interest and tax'),dollarsExact(-r.interest-r.tax))}
+    <button class="impact-strip" data-pane="pnl">${t('profit')} · P&L ↗ ${colored(r.profit)}</button>
+    <button class="impact-strip" data-pane="cash">${say('Изменение остатка','Change in cash')} ↗ ${colored(r.fcf+r.loan)}</button>
+    <button class="impact-strip" data-pane="value">${say('Оценка компании','Equity value')} ↗ <b>${dollarsExact(r.equityValue)}</b></button>
+    <p class="fine">${say('В первые полгода оценка всё меньше зависит от стоимости GPU и всё больше от прибыли. Деньги на счёте и долги клиентов повышают оценку, кредиты снижают.', 'Over six months, earnings gradually replace the book value of your GPUs in the valuation. Add cash and receivables to enterprise value, then subtract debt.')}</p>
+  </section>`;
+}
+
+// This compares the two lines on the chart within the same month.
+// The existing bridge below it compares the player's two successive months.
+export function relativeValue(s,r,view) {
+  const offset = view.offset || 0;
+  if (r.month<=offset) return '';
+  const other = view.origin || equityPath(s,offset).passive;
+  const ref = other.history[r.month-1];
+  if (!ref) return ''; // no made-up reports after an early sale
+  const gap = r.equityValue - ref.equityValue;
+  const prev = s.history[r.month-2], before = other.history[r.month-2];
+  const old = prev && before ? prev.equityValue - before.equityValue : 0;
+  if (Math.abs(gap)<.5 && Math.abs(old)<.5) return '';
+  const then = prev && before ? valueBridge(before,prev) : {};
+  const drivers = Object.entries(valueBridge(ref,r)).map(([k,v])=>[k,v-(then[k]||0)])
+    .sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]));
+  const labels = valueLabels();
+  const heading = view.origin ? say('К исходной партии','Vs. original run') :
+    say('Разница с игрой без вмешательства','Value added vs. no changes');
+  const profit = drivers[0][0]==='earnings';
+  const baseline = view.origin ? say('в исходной партии','in the original run') : say('без вмешательства','with no changes');
+  const explanation = profit ? say(
+    `Средняя операционная прибыль за месяц у тебя ${usd(r.margin)}, ${baseline} — ${usd(ref.margin)}. В М${r.month} вес прибыли в оценке составляет ${rateText(r.evidence,0)}.`,
+    `Your monthly operating profit averages ${usd(r.margin)} vs. ${usd(ref.margin)} ${baseline}. Earnings carry ${rateText(r.evidence,0)} of the weight in M${r.month}.`) : '';
+  return `<section class="income-bridge value-comparison">
+    <b>${heading} · M${r.month-1} → M${r.month}</b>
+    <div>${colored(old)} → ${colored(gap)}</div>
+    ${Math.abs(drivers[0][1])>=.5 ? message(labels[drivers[0][0]],colored(drivers[0][1])) : ''}
+    ${explanation?`<p>${explanation}</p>`:''}
+    <details><summary>${say('Как изменилась разница','Change in the gap')} · ${colored(gap-old)}</summary>
+      ${drivers.filter(([,v])=>Math.abs(v)>=.5).map(([k,v])=>message(labels[k],colored(v))).join('')}
+    </details></section>`;
+}
+
 export function deskView(s, prior, pred, key, view) {
   const fact = (view.fact || view.pane === 'investments') && s.month > 0;
   const month = fact ? Math.min(view.month || s.month, s.month) : pred.month;
@@ -543,7 +613,7 @@ export function deskView(s, prior, pred, key, view) {
           s.seed,
           s.history.slice(0, month - 1).map((x) => x.d),
         );
-  const pane = view.pane || 'unit',
+  const pane = view.pane || (fact ? 'pnl' : 'summary'),
     unit = view.unit || 'success';
   const changes = differences(start, r);
   const old = step(start, {}, !fact).report;
@@ -551,7 +621,8 @@ export function deskView(s, prior, pred, key, view) {
   const cmp =
     base !== old ? say('К прошлому месяцу', 'Vs last month') : say('Без изменений плана', 'Unchanged plan');
   let body = '';
-  if (pane === 'unit') {
+  if (pane === 'summary') body = businessSummary(r);
+  else if (pane === 'unit') {
     const cover = r.cm > 0 ? (r.filled * (r.cm - r.profit - r.tax)) / r.cm : null;
     body =
       `<select aria-label="${say('Единица расчёта', 'Unit')}" data-desk-unit>${Object.entries(unitKeys())
@@ -583,14 +654,14 @@ export function deskView(s, prior, pred, key, view) {
       ${message(say('Вычисления', 'Compute'),usd(r.cloudWorkCost))}
       ${message(say('Защита от очередей', 'Queue buffer'),usd(r.cloudBufferCost))}
       ${message(say('Резерв по контракту', 'Unused contract capacity'),usd(r.cloudHeldCost))}
-      ${message(say('Плата за лимит', 'Standby fee'),usd(r.standby))}
+      ${message(say('Готовность', 'Standby fee'),usd(r.standby))}
     </details>`;
   else if (pane === 'cash') body = moneyFlow(r);
   else if (pane === 'value') {
     body =
       (changes.length
-        ? message(say('К прежнему плану', 'Vs unchanged plan'), colored(r.equityValue - old.equityValue))
-        : '') + (fact ? marketStory(s,month,view.offset,true) : '') + explainValue(r, s.history[month - 2]);
+        ? message(say('К плану на начало М', 'Vs. plan at start of M')+r.month, colored(r.equityValue - old.equityValue))
+        : '') + (fact ? relativeValue(s,r,view) + marketStory(s,month,view.offset,true) : '') + explainValue(r, s.history[month - 2]);
   } else if (pane === 'flow') body = volumeTable(start, r, !fact);
   else {
     const comparisons = { plan: say('Если ничего не менять', 'Unchanged plan') };
@@ -640,7 +711,7 @@ export function deskView(s, prior, pred, key, view) {
       : `<span>${say('Прибыль', 'Profit')} · ${dollarsExact(r.profit)}</span><strong>${say('Сравнить варианты', 'Compare plans')} ↗</strong>`;
   const history = fact
     ? `<div class="history-nav"><button data-month="${month - 1}" ${month <= 1 ? 'disabled' : ''}>‹</button>
-    <select aria-label="${say('Месяц отчёта', 'Report month')}" data-history>${s.history.map((x) => `<option value="${x.month}" ${x.month === month ? 'selected' : ''}>M${x.month} · ${pane === 'value' ? say('Стоимость', 'Value') : say('Прибыль', 'Profit')} ${dollarsExact(pane === 'value' ? x.equityValue : x.profit)}</option>`).join('')}</select>
+    <select aria-label="${say('Месяц отчёта', 'Report month')}" data-history>${s.history.map((x) => `<option value="${x.month}" ${x.month === month ? 'selected' : ''}>M${x.month} · ${pane === 'value' ? say('Стоимость', 'Value') : say('Прибыль', 'Profit')} ${usd(pane === 'value' ? x.equityValue : x.profit)}</option>`).join('')}</select>
     <button data-month="${month + 1}" ${month >= s.month ? 'disabled' : ''}>›</button></div>`
     : '';
   return `<aside class="ledger" data-joint="${!!(view.pair && !fact && pane === 'scenarios')}"><div class="desk-heading"><b>${say('Аналитика', 'Analytics')}</b>
@@ -648,7 +719,7 @@ export function deskView(s, prior, pred, key, view) {
     ${history}<div class="desk-nav">${Object.entries(deskKeys())
       .map(([k, v]) => `<button data-pane="${k}" aria-pressed="${pane === k}">${v}</button>`)
       .join('')}</div>
-    ${!['effect', 'scenarios', 'history', 'value', 'investments', 'outlook'].includes(pane) ? `<button class="impact-strip" data-pane="${changes.length || base !== old ? 'effect' : 'scenarios'}">${compareLabel}</button>` : ''}
+    ${(pane !== 'summary' || changes.length) && !['effect', 'scenarios', 'history', 'value', 'investments', 'outlook'].includes(pane) ? `<button class="impact-strip" data-pane="${changes.length || base !== old ? 'effect' : 'scenarios'}">${compareLabel}</button>` : ''}
     ${fact && ['effect', 'value'].includes(pane) && (r.research || r.capex || s.projects.some((x) => x.start === month) || s.fleet.some((x) => x.start === month && month > 1)) ? `<button class="impact-strip" data-pane="investments">${say('Запуск и окупаемость', 'Launch and payback')} ↗</button>` : ''}
     ${body}
     ${s.done ? '' : `<button class="quiet" data-action="full">${say('Все отчёты и графики', 'All reports and charts')} · M${month} →</button>`}</aside>`;
@@ -673,7 +744,7 @@ export const controlNames = () => ({
   project: say('Разработка', 'Engineering'),
 });
 const readSetting = (k, v) => {
-  if (k === 'billing') return v ? say('За результат и токены', 'Outcome + token fees') : say('Токены', 'Tokens');
+  if (k === 'billing') return v ? say('За проверенный результат', 'Per verified success') : say('Токены', 'Tokens');
   if (k === 'portfolio') return ['Lite', 'Lite → Pro', 'Pro', say('По сегменту', 'By segment')][v];
   return valueName(k, v);
 };
@@ -777,8 +848,8 @@ export function cueFor(s, r, key) {
           `${dealLabel} · ${usd(r.reserveCash)} now. Idle reserve ${num(r.held)} G1 h.`,
         )
       : say(
-          `${dealLabel} · ${bid} рынка. Резерв стоит ${rateText(r.market.reserveRate, 0)} от фиксированной ставки.`,
-          `${dealLabel} · ${bid} of market. Reserve rate is ${rateText(r.market.reserveRate, 0)} of fixed.`,
+          `Цена ${dealLabel} — ${bid} от рыночной. При резервировании клиент платит ${rateText(r.market.reserveRate, 0)} от фиксированной ставки.`,
+          `The ${dealLabel} contract pays ${bid} of the market price. The reserved rate is ${rateText(r.market.reserveRate,0)} of the fixed rate.`,
         ),
   }[key];
 }
@@ -832,7 +903,7 @@ export function leversRail(s, r, key, nextTopic) {
   });
   return `<aside class="control-rail"><div class="desk-heading"><b>${say('Решения', 'Decisions')}</b>${edits.length ? `<button data-action="reset">↶ ${t('reset')}</button>` : `<span>M${r.month}</span>`}</div>
    <div class="keycode"><span>● ${say('Выбрано', 'Selected')}</span><span>◆ ${say('Внимание', 'Review')}</span><span>● ${say('Изменено', 'Edited')}</span></div>
-   ${['night', 'input', 'output', 'batchDeal', 'burst', 'billing', 'portfolio', 'service', 'sales'].map(row).join('')}
+   ${['burst', 'night', 'input', 'output', 'batchDeal', 'billing', 'portfolio', 'service', 'sales'].map(row).join('')}
    ${Object.keys(SWITCHES)
      .filter((k) => switchReady(s, k))
      .map(row)
@@ -888,7 +959,7 @@ function routeLab(r, segment) {
    <div class="dual"><span>${say('1 000 запросов', '1,000 requests')} <b>${rate(u.perRequest)}</b></span>
    <span>${say('1 000 успехов', '1,000 successes')} <b>${rate(u.perSuccess)}</b></span></div>
    ${message(say('Из них за повторы на 1 000 решённых задач', 'Retry fees per 1,000 successful tasks'), rate(u.retryBill / u.success))}
-   ${message(say('Проверяемые задачи на рынке', 'Verifiable market share'), rateText(x.verifiable, 0))}
+   ${message(say('В этом сегменте можно проверить', 'Verifiable in this segment'), rateText(x.verifiable, 0))}
    <details class="bill-split"><summary>${say('Что выгодно клиенту?', 'Which costs the customer less?')}</summary>
    <div class="fine">${say('Для сравнения взяты 1 000 решённых задач с проверкой. Цена учитывает повторы и попадания в кеш.', 'Both prices cover 1,000 verified successes, including retries and cache hits.')}</div>
    ${message(say('За токены', 'Metered'), rate(x.tokenPerSuccess))}
@@ -1000,7 +1071,7 @@ export function decisionScene(s, r, key, view, alt, future, without) {
       const usage = (x) => ratio(x.prefill + x.decode, x.success);
       impact = `<div class="launch-impact"><b>${say('После запуска', 'After launch')} · M${b.month}</b>
       ${message(say('Часы G1 на 1 млн решённых задач', 'G1 hours per 1M successful tasks'), num(usage(a), 1) + ' → ' + num(usage(b), 1))}
-      ${message(say('Изменение расходов на облако', 'Cloud usage cost change'), dollarsExact(b.cloudCost - a.cloudCost))}
+      ${message(say('Изменение затрат на часы в облаке', 'Change in cloud usage charges'), dollarsExact(b.cloudCost - a.cloudCost))}
       ${message(say('Изменение выручки', 'Revenue change'), colored(b.revenue - a.revenue))}
       ${message(say('Влияние на прибыль в месяце запуска', 'Net income impact at launch'), colored(b.profit - a.profit))}
       <p class="fine">${say('Сравнение с тем же планом без этой заявки.', 'Compared with the same plan without this order.')}</p></div>`;
@@ -1016,30 +1087,26 @@ export function decisionScene(s, r, key, view, alt, future, without) {
             `Order ${usd(r.contractRevenue)} · other sales change ${usd(r.revenue - r.contractRevenue - alt.revenue)}`,
           )
         : say(
-            `Минимальный остаток — ${usd(future.minCash)} при текущих настройках.`,
-            `Minimum cash balance of ${usd(future.minCash)} at current settings.`,
+            `В базовом сценарии на счёте не меньше ${usd(future.minCash)}.`,
+            `Base case cash low of ${usd(future.minCash)}.`,
           )
     }</div>${key === 'deal' && r.d.deal ? message(say('Мин. остаток', 'Min. cash'), usd(future.minCash)) + message(say('Простой резерва · ч G1', 'Idle reserve · G1 h'), num(r.held)) : ''}${wait}${impact}</div>`;
   }
   return '';
 }
 
-export function linkExplanation(s, r, alt, key, future, without, alert, stress) {
+export function linkExplanation(s, r, alt, key, future, without, alert, stress, preview = '') {
   const diff = r.profit - alt.profit;
   const gain = future.profit - without.profit;
   const running = future.rows.length;
   const next = running > 1 && running === without.rows.length && !future.stop && !without.stop;
   const active = r.d[key] !== alt.d[key];
-  const more =
-    key === 'night' && active
-      ? `<div class="request-split"><span>${say('Перенос', 'Moved')} <b>${num(r.moved, 1)}${say(' млн', 'M')}</b></span><span>${say('Новые', 'New')} <b>${num(r.added, 1)}${say(' млн', 'M')}</b></span><span>${say('Скидки', 'Discounts')} <b>${usd(r.nightRebate)}</b></span></div>`
-      : '';
   const multi = differences(s, r).length > 1;
   const base = multi
-    ? say('Δ прибыли по плану', 'Plan Δ net income')
+    ? say('Прибыль по всем изменениям', 'Combined profit impact')
     : key === 'night' && active
       ? say(`Скидка ${alt.d.night}% → ${r.d.night}%`, `Discount ${alt.d.night}% → ${r.d.night}%`)
-      : say('Δ прибыли к плану', 'Δ net income vs plan');
+      : say('Изменение прибыли', 'Net income change');
   const individual =
     multi && active
       ? `<button class="profit-explain single-impact" data-drivers="${key}">${say('Влияние на прибыль', 'Net income impact')} · ${controlNames()[key]} ${colored(r.profit - step(s, { ...r.d, [key]: s.policy[key] ?? 0 }, true).report.profit)} ↗</button>`
@@ -1087,7 +1154,7 @@ export function linkExplanation(s, r, alt, key, future, without, alert, stress) 
       ? `<span class="down">${say('Продажа', 'Sale')} M${f.rows[f.rows.length - 1].month}</span>`
       : usd(f.profit);
   const cashLow = Math.min(future.minCash, ...stress.map((x) => x.minCash));
-  const stressLine = `<details class="stress"><summary class="${cashLow < 0 ? 'down' : ''}">${cashLow < 0 ? say('Риск вынужденной продажи · ', 'Forced sale risk · ') : ''}${say('Спрос', 'Demand')} ${num(stress[0].rows[0].tasks, 1)}–${num(stress[1].rows[0].tasks, 1)}${say(' млн', 'M')} · ${say('мин. остаток', 'min. cash')} ${usd(cashLow)}</summary>
+  const stressLine = `<details class="stress"><summary class="${cashLow < 0 ? 'down' : ''}">${cashLow < 0 ? say('Риск вынужденной продажи · ', 'Forced sale risk · ') : ''}${say('Спрос', 'Demand')} ${num(stress[0].rows[0].tasks, 1)}–${num(stress[1].rows[0].tasks, 1)}${say(' млн', 'M')} · ${say('минимум по 3 сценариям', 'low across 3 scenarios')} ${usd(cashLow)}</summary>
   <div class="stress-grid"><b>${n} ${say('мес.', 'mo')}</b><b>−18%</b><b>${say('План', 'Plan')}</b><b>+18%</b>
   <span>${t('profit')}</span>${[stress[0], future, stress[1]].map((f) => `<span>${payoff(f)}</span>`).join('')}
   <span>${say('Мин. остаток', 'Min. cash')}</span>${[stress[0], future, stress[1]].map((f) => `<span class="${f.minCash < 0 ? 'down' : ''}">${usd(f.minCash)}</span>`).join('')}</div>
@@ -1098,7 +1165,7 @@ export function linkExplanation(s, r, alt, key, future, without, alert, stress) 
       ? say('Меньше GPU или кредит?', 'Fewer GPUs or a loan?')
       : say('Сравнить варианты финансирования', 'Compare financing options')} ↗</button>`
     : '';
-  return sums + risk + compare + individual + warning + notice + late + order + more + stressLine;
+  return sums + risk + individual + warning + late + preview + order + compare + notice + stressLine;
 }
 
 export function pairOptions(s, r, key) {

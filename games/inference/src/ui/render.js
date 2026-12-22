@@ -57,9 +57,9 @@ export function valueName(k, v) {
     portfolio: ['Lite', 'Lite → Pro', 'Pro', say('По сегменту', 'By segment')],
     caching: [say('Без кеша', 'Bypass'), say('С кешем', 'Use cache')],
     compression: [say('Без сжатия', 'Off'), say('Обе модели', 'Both'), say('Только Lite', 'Lite only')],
-    billing: [say('Токены', 'Tokens'), say('За результат и токены', 'Outcome + token fees')],
+    billing: [say('Токены', 'Tokens'), say('За проверенный результат', 'Per verified success')],
     service: ['0%', say('5,5%', '5.5%'), '16%'],
-    sales: [say('Органические', 'Organic'), say('Массовый рынок', 'Broad outreach'), say('Бизнес', 'Enterprise')],
+    sales: [say('Органические', 'Organic'), say('Разработчики и чаты', 'Developers & chat'), say('Компании и агенты', 'Enterprise & agents')],
     deal: [t('none'), 'S', 'XL', say('Резерв S', 'Reserved S'), say('Резерв XL', 'Reserved XL')],
     project: [t('none'), ...projectKeys.map((x) => t(x))],
   };
@@ -104,7 +104,7 @@ export function levers(group, s, r) {
         d.billing
           ? say(
               'Цена за результат — 132% стоимости первой попытки. Для Lite → Pro добавляется ожидаемая стоимость вызова Pro. Задачи без проверки оплачиваются за токены.',
-              'A verified success costs 132% of the first attempt plus the expected cost of Pro on the fallback route. Unverified tasks are billed per token.',
+              'Customers pay 132% of the first attempt’s price for a verified success. With Lite → Pro, you also charge for the expected cost of calling Pro. Other tasks still bill by the token.',
             )
           : say('Клиент платит за токены при каждой попытке.', 'Customers pay for tokens on every attempt.'),
       )
@@ -181,7 +181,7 @@ export function levers(group, s, r) {
         usd(r.commercial) +
           say(
             ' в месяц. Массовый охват привлекает разработчиков, чаты и пакетные задачи.',
-            ' per month. Broad outreach targets developers, chat apps and batch users.',
+            ' per month. The first sales team targets developers, chat apps and batch users.',
           ),
       )
     );
@@ -373,6 +373,9 @@ export function equityPanel(s, offset = 0, final = false, origin = null, showCas
   const hero = !final ? '' : exit
     ? say(`В М${s.month} компании не хватило ${usd(-s.cash,0)}. Бизнес пришлось продать.`,
       `A ${usd(-s.cash,0)} cash shortfall forced a sale in M${s.month}.`)
+    : drawdown < .15 && player.at(-1) > player[0] * 1.1 && player[0]>0
+      ? say(`Стоимость компании выросла с ${usd(player[0])} до ${usd(player.at(-1))}.`,
+        `Equity grew from ${usd(player[0])} to ${usd(player.at(-1))}.`)
     : drawdown >= .0005 ? say(
       `Пик — ${usd(high)} ${peak ? 'в М'+peak : 'на старте'}. К М${s.month} стоимость упала на ${rateText(drawdown,1)}.`,
       `Equity peaked at ${usd(high)} ${peak?'in M'+peak:'at launch'} and fell ${rateText(drawdown,1)} by M${s.month}.`)
@@ -465,7 +468,7 @@ export function explainValue(r, prev) {
     ${lineItem(say('В пути · оплачено', 'In transit · paid') + ' (' + r.pendingUnits + ')', usd(r.pendingCost, 0))}
     ${lineItem(say('Стоимость передачи заказа', 'Order transfer value'), usd(r.pendingValue, 0))}
     ${lineItem(titles.leases, usd(-r.overhang, 0))}
-    ${note(say('Средние EBIT за 6 и 12 месяцев имеют равный вес. Переводим результат в годовой, умножаем на 79% после налога и делим на стоимость капитала 16%. За первые полгода оценка по прибыли постепенно заменяет балансовую стоимость парка. Для новых GPU отдельно учитываем часть стоимости, ещё не отражённую в прибыли. Сравниваем результат с ценой перепродажи парка и берём большее значение. Прибавляем стоимость заказов в пути с поправкой на срок и 6% расходов на переуступку. Вычитаем переплату по аренде. Чтобы получить стоимость собственного капитала, к EV прибавляем деньги и дебиторскую задолженность и вычитаем долг.', 'We weight the six- and twelve-month EBIT averages equally, annualize the result, multiply by 79% after tax and divide by the 16% cost of capital. Over six months, this valuation replaces fleet book value. New GPUs receive credit for the portion missing from earnings. We use the higher of operating value and resale value, add outstanding orders adjusted for delivery time and a 6% transfer fee, then deduct above-market lease costs. Equity equals EV plus cash and receivables less debt.'))}
+    ${note(say('Берём среднюю операционную прибыль (EBIT) за 6 и 12 месяцев с равным весом. Годовую прибыль после налога делим на ставку 16%. Налог составляет 21%. За первые полгода оценка по прибыли постепенно заменяет балансовую стоимость парка. Для новых GPU отдельно учитываем часть стоимости, ещё не отражённую в прибыли. Сравниваем результат с ценой перепродажи парка и берём большее значение. Прибавляем стоимость заказов в пути с поправкой на срок и 6% расходов на переуступку. Вычитаем переплату по аренде. Чтобы получить стоимость собственного капитала, к EV прибавляем деньги и дебиторскую задолженность и вычитаем долг.', 'The calculation gives equal weight to six- and twelve-month average operating profit (EBIT). It annualizes that figure, deducts 21% tax and divides by the 16% cost of capital. Over six months, this valuation replaces fleet book value. New GPUs receive credit for the portion missing from earnings. We use the higher of operating value and resale value, add outstanding orders adjusted for delivery time and a 6% transfer fee, then deduct above-market lease costs. Equity equals EV plus cash and receivables less debt.'))}
     </details></section>`;
 }
 
@@ -689,6 +692,18 @@ export function reportPanel(tab, r, prev, cf) {
 
 export function directors(s, r) {
   const m = r.month;
+  if (s.done) {
+    const gap = r.market.version > r.generation
+      ? say(`К концу партии у тебя V${r.generation+1}, у конкурентов уже V${r.market.version+1}.`,
+          `You finished on V${r.generation+1}. Competitors reached V${r.market.version+1}.`)
+      : say(`В конце партии ты работал на последней версии моделей V${r.generation+1}.`,
+          `You finished on the latest models, V${r.generation+1}.`);
+    return `<section class="panel board">${title(t('board'))}${note(gap)}
+      ${lineItem('M'+m+' · EBIT',signed(r.ebit))}${lineItem('M'+m+' · FCF',signed(r.fcf))}
+      ${lineItem('M'+m+' · ROIC',rateText(r.roic))}
+      ${note(say('ROIC показывает годовую доходность при прибыли последнего месяца. Вложенный капитал включает парк GPU и долги клиентов. Ориентир для сравнения — 16% годовых.',
+        'ROIC annualizes the last month’s operating profit after tax. Invested capital includes GPUs and receivables. The annual cost of capital is 16%.'))}</section>`;
+  }
   const expiring = totalOf(s.leases, (x) => (x.end === m ? x.units : 0));
   const items = [];
   if (r.cash < 300000)
@@ -771,7 +786,7 @@ export function forwardPanel(next, base) {
   const period = 'M' + next.rows[0].month + '–' + next.rows[next.rows.length - 1].month;
   return `<section class="panel">${title(say('План без новых решений', 'No further changes') + ' · ' + period)}
     ${lineItem(say('Минимальный остаток', 'Minimum cash balance'), usd(next.minCash))}
-    ${lineItem(say('Суммарный FCF', 'Total FCF'), signed(next.fcf))}
+    ${lineItem(say('Свободный денежный поток (FCF)', 'Total free cash flow (FCF)'), signed(next.fcf))}
     ${
       next.stop || base.stop
         ? note(

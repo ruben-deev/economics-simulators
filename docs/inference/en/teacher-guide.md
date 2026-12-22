@@ -6,7 +6,7 @@ Would you raise utilization from 70% to 80%? Two windows have ten slots each. Se
 
 ## One move, 10 minutes
 
-Enter `замер-1` in Game. Select **Set overnight pricing**, drag the night discount to 30% and select Compare options. Look at the one-month and six-month forecasts. Play the month, then choose Profit drivers. Compare with full price and then with the forecast. At actual demand, utilization rises from 82.8% to 83.1% while profit falls from $78,519 to $51,473. Repeat with `замер-5`. Profit now rises from $17,028 to $36,208.
+Enter `замер-1` in Game. Select **Plan month one**, then **Night discount** and **30%**. Open **Compare options**. Look at the one-month and six-month forecasts. Play the month, then choose Profit drivers. Compare with full price and then with the forecast. At actual demand, utilization rises from 82.8% to 83.1% while profit falls from $78,519 to $51,473. Repeat with `замер-5`. Profit now rises from $17,028 to $36,208.
 
 In Unit economics, switch between a thousand successes and a thousand requests. Discuss the cost of retries. Use Demand to identify pre-existing night orders. Reconcile profit to the change in receivables in Cash. Return to these reports after the final turn in Monthly detail.
 
