@@ -108,6 +108,26 @@ export function growthIssue(s, r, normal, can) {
   )
     return { issue: 'returned', primary: 'rent', secondary: 'burst', returned };
   if (s.deal?.end === n - 1 && can('deal')) return question('deal', 'corp');
+  if(s.lab){
+    const focus = (a,b) => ({...question(a,b),issue:'workload'});
+    const launch=s.projects.some(x=>x.start===n);
+    if(n===13 || (n>13 && n<23 && (launch || [17,21].includes(n)))) {
+      const first=can('project')?'project':'portfolio';
+      return focus(first,first==='project'?'portfolio':'compression');
+    }
+    const last=prev.products;
+    if(n===23) return focus('input','batchDeal');
+    if(n===25) return focus('effort','portfolio');
+    if(n===27 || n===30){
+      if(can('agent'))return focus('agent','effort');
+      if(n===27)return {...focus('portfolio',can('project')?'project':'effort'),issue:'agentTrial'};
+    }
+    if(n===29 && last?.reason?.tasks) return focus('effort','billing');
+    if(n===32 && last?.chain?.tasks) return focus('agent','billing');
+    if(n===32 && last?.scale?.tasks) return focus('batchDeal' in s.policy && can('batchDeal')?'batchDeal':'input','portfolio');
+    if(n===33 && last?.scale?.tasks) return focus('output','effort');
+    if(n===35 && last?.reason?.tasks) return focus('effort','output');
+  }
   if (['release', 'lost', 'lead', 'hardware'].includes(normal.issue) && normal.primary) return normal;
   const track = recordOf(s);
   if (s.neo) {
@@ -118,6 +138,7 @@ export function growthIssue(s, r, normal, can) {
     if (n === 4 && !status.live) return question('service', 'input');
     if (n === 5) return question('portfolio', 'buy');
     if (n === 6 && !status.corp) return question(status.stable < 2 ? 'burst' : 'portfolio', 'input');
+    if (s.lab && n===7 && status.live && !status.corp && can('output'))return question('output','portfolio');
     if (n === 7 && !status.live && can('service')) return question('service', 'rent');
     if (
       n >= 8 &&
@@ -234,6 +255,7 @@ export function channelCase(s, r, k) {
       'Agents send long prompts, retry failed calls and pay a month later.',
     ),
   }[k];
+  if(k==='corp' && r.lab && r.deal)return [say('Принимать новые заказы компаний?', 'Accept new enterprise work?'),say('Контракт действует до М','Contract runs through M')+r.deal.end+say('. Поддержка стоит $46 тыс. в месяц, без новых заказов — $27,6 тыс.', '. Support costs $46K a month, or $27.6K if you stop taking new orders.')];
   const lead = s.policy[k]
     ? say('Оставить в работе?', 'Keep this service?')
     : say('Запустить?', 'Launch this service?');
@@ -250,7 +272,7 @@ export function channelQuote(s, r, k) {
   return `<div class="mini-lab channel-quote"><b>${say('Эффект подключения', 'With vs. without this service')}</b>
     ${lineItem(say('Выручка направления', 'Segment sales'), usd(x.revenue - (k === 'corp' ? on.contractRevenue : 0)))}
     ${lineItem(say('Изменение прочей выручки', 'Change in other sales'), signed(on.revenue - off.revenue - x.revenue + off.segments[c.segment].revenue))}
-    ${lineItem(say('Поддержка', 'Support team'), usd(-c.cost))}
+    ${lineItem(say('Поддержка', 'Support team'), usd(off.payroll-on.payroll))}
     ${lineItem(t('profit'), signed(on.profit - off.profit))}${lineItem(t('cash'), signed(on.cash - off.cash))}
     ${k === 'corp' && r.deal ? say('Подписанный контракт действует до М', 'Signed contract runs through M') + r.deal.end : ''}</div>`;
 }
@@ -369,7 +391,7 @@ export function serviceSignal(s, r, key, agenda, prior) {
 }
 
 function channelMargin(r, k) {
-  return r.segments[CHANNELS[k].segment].cm - (r.d[k] ? CHANNELS[k].cost : 0);
+  return r.segments[CHANNELS[k].segment].cm - (r.d[k] ? CHANNELS[k].cost : k==='corp' ? r.contractSupport||0 : 0);
 }
 export function cohortCase(s, key) {
   const net = s.history.slice(-3).reduce((sum, x) => sum + channelMargin(x, key), 0);

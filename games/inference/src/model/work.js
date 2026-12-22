@@ -15,8 +15,14 @@ export function taskUnit(seg, d, tech = {}, generation = 0, context = 1) {
     // Saturation limits the full-precision model first. Quantisation
     // loses accuracy from that attainable rate, even in later generations.
     const full = cap((large ? seg.pro : seg.lite) + generation * (large ? 0.032 : 0.055), 0.1, 0.985);
-    const success = Math.max(0.1, full - (compressed ? error : 0));
-    const output = seg.output * (1 - generation * 0.075);
+    const raw = Math.max(0.1, full - (compressed ? error : 0));
+    // Deliberation precedes the first answer. A capped fraction of errors
+    // can be resolved even at a very long budget. No extra sample is drawn.
+    const think=seg.think || 0;
+    const gain= (1-raw)*(large?.74:.56)*(1-Math.exp(-think/(large?860:620)));
+    const success=raw+gain;
+    const answer=seg.output * (1 - generation * 0.075);
+    const output = answer+think;
     const tokens = prompt + output;
     const rate = ((large ? 0.96 : 0.3) * d.input) / 100;
     const outRate = ((large ? 3.5 : 1.1) * d.output) / 100;
@@ -28,12 +34,21 @@ export function taskUnit(seg, d, tech = {}, generation = 0, context = 1) {
     // than the saved prefill. The 8% factor is a simulation assumption.
     const overhead = ((1 + generation * 0.12) * (tech.cache ? 1.08 : 1)) / (compressed ? (large ? 1.2 : 1.44) : 1);
     const prefill = (((prompt * (1 - hit)) / (large ? 3500 : 13200)) * overhead * 1e6) / 3600;
+    // Long speculative runs amortize verification. Tool responses are
+    // less predictable, and a dense batch already saturates the GPU.
+    const accel = seg.lab
+      ? 1 + (.11 + .52*seg.reuse + .67*think/(think+540)) *
+        (seg.tool?.38:1)*(tech.batch?.7:1) - (tech.batch?.06:0)
+      : 1.07 + seg.reuse * .63;
     const decode =
       ((output / (large ? 710 : 2550)) * kv * overhead * 1e6) /
       3600 /
-      (tech.draft ? 1.07 + seg.reuse * 0.63 : 1);
+      (tech.draft ? accel : 1);
     return {
-      success,
+      success,raw,
+      waitForAnswer:think*(large?9:5)/(tech.draft?accel:1),
+      sequenceTime:output*(large?9:5)/(tech.draft?accel:1),
+      answerFee:answer*outRate,
       prefill,
       decode,
       output,
@@ -52,7 +67,11 @@ export function taskUnit(seg, d, tech = {}, generation = 0, context = 1) {
     decode = sum('decode');
   // A guaranteed escalation has a posted outcome fee including the
   // expected Pro call. The actual retry is never billed twice.
-  const feePart = (k) => first[k] * 1.32 + (fallback ? retry * second[k] : 0);
+  const feePart = (k) => {
+    const field=seg.think && k==='outputBill'?'answerFee':k;
+    const quotedRetry = seg.think ? 1-first.raw : retry;
+    return first[field] * 1.32 + (fallback ? quotedRetry * second[field] : 0);
+  };
   const successFee = feePart('promptBill') + feePart('outputBill');
   const bill = d.billing ? successFee * success : sum('bill');
   return {
@@ -74,7 +93,8 @@ export function taskUnit(seg, d, tech = {}, generation = 0, context = 1) {
     perSuccess: bill / success,
     perRequest: bill / (1 + retry),
     hit,
-    latency: 70 + 1.65 * prefill + (tech.draft ? 45 : 0),
+    ...(seg.tool&&{sequenceTime:sum('sequenceTime')+1.65*prefill+(70+(tech.draft?45:0))*(1+retry)}),
+    latency: 70 + 1.65 * prefill + (tech.draft ? 45 : 0) + first.waitForAnswer,
   };
 }
 

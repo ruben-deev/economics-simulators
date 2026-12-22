@@ -14,7 +14,7 @@ import {
 import { contractOffer } from '../model/market.js';
 import { projectAvailable, step } from '../model/engine.js';
 import { factors, purchaseQuotes, investmentEffect, differences, decisionGap, materialChange, compareMonth, replay, budget, delayComparison, pairedBudget, valueBridge, equityPath } from '../model/analysis.js';
-import { rateText, say, usd, valueName, marketPosition, marketStory, explainValue, valueLabels, firstPassGate, industryPanel } from './render.js';
+import { rateText, say, usd, signed, valueName, marketPosition, marketStory, explainValue, valueLabels, firstPassGate, industryPanel } from './render.js';
 
 export const itemLabel = (key) =>
   ({
@@ -403,6 +403,7 @@ export function investmentTrail(s, through, focus) {
         return `<details class="payback" ${!i ? 'open' : ''}>
         <summary>M${x.month} · ${label}<span>FCF ${colored(last.fcf)}</span></summary>
         <div class="fine">${say('Оплата', 'Paid')} ${dollarsExact(x.cost)} · ${say('Запуск', 'Live')} M${x.launch}</div>
+        ${s.lab && through>=x.launch && !x.sold?`<div class="fine">M${through} · ${say('Выручка','Revenue')} ${colored(last.revenue)} · ${say('Облако и энергия','Cloud and power cost')} ${signed(last.compute)}${x.name==='cache'?' · '+say('Скидка за кеш','Cache discounts')+' '+usd(last.discount):''}</div>`:''}
         <div class="pay-bars" aria-hidden="true">${bars}</div>
         <div class="between fine"><span>M${x.month}</span><span>${say('Накопленный FCF', 'Cumulative FCF')}</span><span>M${last.month}</span></div>
         ${message(say('Δ прибыли за М', 'Net income change in M') + last.month, colored(last.monthly))}
@@ -760,7 +761,7 @@ export function deskView(s, prior, pred, key, view) {
   let body = '';
   if (pane === 'summary') body = businessSummary(r);
   else if (pane==='fleet') body=fleetLedger(start,r,fact);
-  else if (pane==='clients') body=portfolioLedger(s,r, fact);
+  else if (pane==='clients') body=productLedger(r)+portfolioLedger(s,r, fact);
   else if (pane === 'unit') {
     const cover = r.cm > 0 ? (r.filled * (r.cm - r.profit - r.tax)) / r.cm : null;
     body =
@@ -866,9 +867,10 @@ export function deskView(s, prior, pred, key, view) {
 import { createInitialState } from '../model/engine.js';
 import { fleetLedger,capacityTerms,cloudHypothesis } from './cloud.js';
 import { growingBook, portfolioLedger } from './studio.js';
+import { productLedger } from './lab.js';
 import { available, CHANNELS } from '../model/growth.js';
 export const controlNames = () => ({
-  live:t('live'),dev:t('dev'),corp:t('corp'),agent:t('agent'),
+  live:t('live'),dev:t('dev'),corp:t('corp'),agent:t('agent'),effort:t('effort'),
   input: t('input'),
   output: t('output'),
   night: t('night'),
@@ -892,6 +894,9 @@ const readSetting = (k, v) => {
   return valueName(k, v);
 };
 export function cueFor(s, r, key) {
+  if(key==='agent'&&s.lab&&r.month>=27)return say('Каждый шаг читает растущий контекст. Сверь цену успеха и стоимость проверок.', 'Each step reads a longer context. Check billing per success and the cost of verification.');
+  if (key==='effort') return say('При оплате за токены клиент платит и за обдумывание. При оплате за успех ты берёшь эти затраты на себя.', 'Token pricing bills for reasoning. On a fixed fee per success you carry the extra cost.');
+  if (key==='corp' && r.lab && r.deal) return say('До конца контракта на поддержку уйдёт минимум $27,6 тыс. в месяц.', 'Contract support costs at least $27.6K a month until expiry.');
   if (CHANNELS[key] && !s.policy[key]) return say('Можно принимать заказы с этого месяца. Проверь, хватит ли GPU в пик.',
     'You can start this month. Check whether the extra traffic fits at peak times.');
   if (CHANNELS[key]) return say('Команда обходится в ','Support costs ')+usd(CHANNELS[key].cost)+say(' в месяц. Приостановив приём, потеряешь постоянные заказы.',' a month. Pausing erases recurring demand.');
@@ -1000,6 +1005,13 @@ export function cueFor(s, r, key) {
   }[key];
 }
 
+export const leverGroups=(s)=>[
+      [say('Мощность','Capacity'),['burst','night','buy','rent','loan']],
+      [say('Услуги API','API services'),['live','dev','corp','agent','effort','sales','deal']],
+      [say('Тарифы','Pricing'),['input','output','batchDeal','billing']],
+      [say('Технологии','Engineering'),['project','portfolio','service',...Object.keys(SWITCHES).filter(k=>switchReady(s,k))]],
+    ];
+
 export function leversRail(s, r, key, nextTopic) {
   const names = controlNames(),
     edits = differences(s, r);
@@ -1023,7 +1035,7 @@ export function leversRail(s, r, key, nextTopic) {
    <button class="pick" data-next="${k === nextTopic}" data-pick="${k}" ${lock ? 'disabled' : ''} aria-pressed="${key === k}">
     <span>${k === nextTopic ? '◆ ' : ''}${names[k]}</span><b>${value} ${lock ? '' : '›'}</b>
    </button>
-   ${key === k ? `<button class="row-cue" data-review>◆ ${reason} ↗</button>` : ''}
+   ${key === k && !s.lab ? `<button class="row-cue" data-review>◆ ${reason} ↗</button>` : ''}
    ${slider ? `<input type="range" min="0" max="${vals.length - 1}" step="1" value="${idx}" aria-label="${names[k]}" aria-valuetext="${value}" data-dial="${k}" style="--fill:${(idx / (vals.length - 1)) * 100}%">` : ''}
    ${change ? `<button class="undo" data-undo="${k}">↶ ${say('Вернуть', 'Restore')} ${readSetting(k, change.before)}</button>` : ''}</div>`;
   };
@@ -1050,19 +1062,14 @@ export function leversRail(s, r, key, nextTopic) {
     );
   });
   if (s.serviceMode) {
-    const groups=[
-      [say('Мощность','Capacity'),['burst','night','buy','rent','loan']],
-      [say('Услуги API','API services'),['live','dev','corp','agent','sales','deal']],
-      [say('Тарифы','Pricing'),['input','output','batchDeal','billing']],
-      [say('Технологии','Engineering'),['project','portfolio','service',...Object.keys(SWITCHES).filter(k=>switchReady(s,k))]],
-    ];
+    const groups=leverGroups(s);
     return `<aside class="control-rail">
       <div class="desk-heading"><b>${say('Решения','Decisions')}</b>${edits.length?`<button data-action="reset">↶ ${t('reset')}</button>`:'M'+r.month}</div>
       ${groups.map(([name,group])=>{
         const keys=group.filter(k=>available(s,k));
         if(!keys.length) return '';
         const selected=keys.includes(key),count=edits.filter(x=>keys.includes(x.key)).length;
-        return `<details data-group-name="${group[0]}" ${selected||count?'open':''}><summary>${name} <small>${count ? '✓ '+count : keys.length}</small></summary>${keys.map(row).join('')}</details>`;
+        return `<details data-group-name="${group[0]}" ${selected||count?'open':''}><summary>${name} <small>${count ? '✓ '+count : keys.length}</small></summary>${keys.map(row).join('')}${selected && s.lab?`<button class="row-cue" data-review>◆ ${reason} ↗</button>`:''}${s.lab && s.month>=12 && group[0]==='project'?`<button class="impact-strip" data-pick="portfolio" data-testlab>${say('Бенчмарк','Benchmark')} · 16 GPU ↗</button>`:''}</details>`;
       }).join('')}
       <div class="fine">${[...leases.slice(0,1),...pending,...payment,...tech].join(' · ')}</div>
       ${leases.length>1 ? `<details><summary>${say('График возврата GPU','Lease schedule')}</summary>${leases.join('<br>')}</details>`:''}${growingBook(s,r)}
@@ -1149,6 +1156,7 @@ function clientele(r) {
     ${r.segments.map((x, i) => r.serviceMode&&!x.tasks?'':`<button data-client="${i}" title="${say('Посмотреть экономику задачи', 'See task economics')}"><span>${t(x.id)}</span><i><em style="width:${(100 * Math.abs(x.cm)) / max}%;background:${x.cm < 0 ? '#ff9290' : '#59d6bb'}"></em></i><b>${usd(x.cm)} ↗</b></button>`).join('')}</section>`;
 }
 export function decisionScene(s, r, key, view, alt, future, without) {
+  if(key==='effort')return '';
   const gate = r.market.rows.findIndex(x => x.threshold);
   if (['billing', 'portfolio', 'input', 'output'].includes(key))
     return (key === 'portfolio' ? routeQuotes(s, r) : '') + routeLab(r, view.segment ?? (key === 'portfolio' && gate >= 0 ? gate : 3));

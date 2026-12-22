@@ -1,5 +1,6 @@
 import { createRng, between } from '../../../../shared/rng.js';
 import { SEGMENTS, cap, totalOf, ratio } from './config.js';
+import { labOrders, workloadFactor } from './lab.js';
 import { taskUnit, shiftLoad, tariff } from './work.js';
 
 // Public changes in the mix of customers. Structured jobs have acceptance
@@ -184,7 +185,7 @@ export function contractOffer(m, option) {
 
 export function marketRows(state, m, d, tech, generation, deal) {
   const rows = [],
-    offers = [];
+    offers = [], workloads=[];
   SEGMENTS.forEach((s, i) => {
     const { volume, context, verifiable, checkCost } = m.rows[i];
     const routine = m.rows[i].routine;
@@ -193,7 +194,8 @@ export function marketRows(state, m, d, tech, generation, deal) {
       lite: s.lite + (0.94 - s.lite) * routine,
       pro: s.pro + (0.98 - s.pro) * routine,
     } : s;
-    const workload = { ...benchmark, reuse: s.reuse * m.industry.reuse };
+    const workload = { ...benchmark, reuse: s.reuse * m.industry.reuse, lab:state.lab };
+    workloads.push(workload);
     const token = taskUnit(workload, d.billing ? { ...d, billing: 0 } : d, tech, generation, context);
     const outcome = d.billing ? taskUnit(workload, d, tech, generation, context) : token;
     const baseline = taskUnit(
@@ -358,16 +360,17 @@ export function marketRows(state, m, d, tech, generation, deal) {
     });
     loads.forEach((tasks, w) => {
       const batch = i === 4 && discount > 0;
-      const factor = (tech.batch ? (batch ? 0.67 : 0.82) : 1) * (batch ? 0.81 : 1);
+      const factor = workloadFactor(tech,batch);
       const mix = w === 0 ? ratio((tasks - added) * regularShare + extraChecks, tasks) : regularShare;
       const unit = blend(mix);
       const bill = tariff(unit.bill, w === 0 ? Math.max(discount, d.night / 100) : discount);
       rows.push({ i, w, tasks, bill, u: unit, mix, batch, factor, want: tasks * unit.hours * factor });
     });
   });
+  labOrders(state,m,d,tech,generation,rows,offers,workloads);
   if (deal) {
     const u = taskUnit(
-      { ...SEGMENTS[1], reuse: SEGMENTS[1].reuse * m.industry.reuse },
+      { ...SEGMENTS[1], lab:state.lab, reuse: SEGMENTS[1].reuse * m.industry.reuse },
       { portfolio: 2, input: 100, output: 100, billing: 0, compression: d.compression },
       tech,
       generation,

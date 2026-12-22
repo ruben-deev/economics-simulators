@@ -113,7 +113,7 @@ test('Orders, one-year leases and credit can be combined before the service scal
 test('Legacy saves and no-intervention paths stay in their own economy', () => {
   const s = service(first),
     old = replay(seed, [{ night: 30, project: 2, buy: 8 }, {}]);
-  const v9 = exportRun(old).replace('10.1.0', '9.4.1');
+  const v9 = exportRun(old).replace('11.0.0', '9.4.1');
   assert.deepEqual(readRun(v9), old);
   assert.equal(equityPath(s).player[0], 1050000);
   assert.equal(equityPath(old).player[0], 2100000);
@@ -121,7 +121,7 @@ test('Legacy saves and no-intervention paths stay in their own economy', () => {
   assert.deepEqual(equityPath(s).passive, service([{}, {}, {}]));
   assert.doesNotMatch(journal(s)[0].events.join(' '), /32/);
   assert.equal(readRun(exportRun(s)).serviceMode, true);
-  assert.throws(() => readRun(exportRun(s).replace('10.1.0', '9.4.1')));
+  assert.throws(() => readRun(exportRun(s).replace('11.0.0', '9.4.1')));
 });
 
 test('No forecast or new question consumes a future event or strands the player', () => {

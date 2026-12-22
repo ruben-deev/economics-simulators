@@ -1,11 +1,12 @@
 // node games/inference/tools/neocloud.mjs [markets]. Uses only closed history,
 // published terms and the player's one-month forecast. No browser or telemetry.
-import { newCloud, step, finalScore } from '../src/model/engine.js';
+import { newCloud as original, newLab, step, finalScore } from '../src/model/engine.js';
 import { available } from '../src/model/growth.js';
 import { agendaFor } from '../src/ui/guide.js';
 import { optionsFor } from '../src/model/config.js';
 import { median } from '../../../shared/tools/measure.js';
 
+const newCloud = process.env.LAB ? newLab : original;
 const count = Number(process.argv[2] || 100);
 const samples = Array.from({ length: count }, (_, i) => 'audit-' + (i + 1));
 const strategies = [

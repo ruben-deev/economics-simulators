@@ -118,7 +118,7 @@ try {
   assert.equal(posts.length,4);
   assert.deepEqual(failures,[]);
   // A new ranking on the same endpoint, even for the same market code.
-  await p.goto(url+'?lang=en&code=2026-w52');
+  await p.goto(url+'?neo=1&lang=en&code=2026-w52');
   await p.click('.trophy');
   await p.waitForSelector('#top #lb-tab-world');
   assert.equal(await p.locator('#top').getByText('Local QA',{exact:false}).count(),0);
@@ -141,5 +141,30 @@ try {
   await fit();
   assert.equal(posts.length,8);
   assert.deepEqual(failures,[]);
-  console.log('OK: 10.1 and classic scores separated, 3 milestones each, weekly and market views, restore, practice, pilot and retry');
+  // The production edition shares the spreadsheet and the event funnel,
+  // but must neither read nor write scores in an older competition.
+  await p.goto(url+'?lang=en&code=2026-w52');
+  await p.click('.trophy');
+  await p.waitForSelector('#top #lb-tab-world');
+  assert.equal(await p.locator('#top').getByText('Neo QA',{exact:false}).count(),0);
+  await move('close');
+  await move('start');
+  for(let m=1;m<=36;m++) await move('play');
+  await p.waitForSelector('#lb-send');
+  assert.equal(scores().length,2);
+  assert.deepEqual(milestoneRows().slice(6),['start','turn5','finale'].map(x=>['INFERENCE',x]));
+  await move('world');
+  await p.fill('#lb-name','Lab QA');
+  await p.click('#lb-send');
+  await p.locator('#lb-table').getByText('Lab QA',{exact:false}).first().waitFor();
+  assert.equal(scores().length,3);
+  assert.equal(scores()[2][1],'INFERENCE·11');
+  assert.equal(await p.locator('#lb-table').getByText('Neo QA',{exact:false}).count(),0);
+  await p.reload();
+  await p.waitForSelector('#lb-tab-world');
+  assert.equal(await p.locator('#lb-send').count(),0);
+  await fit();
+  assert.equal(posts.length,12);
+  assert.deepEqual(failures,[]);
+  console.log('OK: 11, 10.1 and classic scores separated, 3 milestones each, weekly and market views, restore, practice, pilot and retry');
 } finally { await browser.close(); }

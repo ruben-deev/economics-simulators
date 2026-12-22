@@ -1,6 +1,6 @@
 import { available, CHANNELS, CLASSIC_CAPITAL } from './growth.js';
 // USD, hours and millions of logical tasks. Windows are 6 h × 30 days.
-export const VERSION = '10.1.0';
+export const VERSION = '11.0.0';
 export const START = CLASSIC_CAPITAL;
 export const HOURS = 180;
 export const cap = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -75,6 +75,8 @@ export const OPTIONS = {
 const PILOT_CAPS = [0,2,4,6,8,12];
 const SERVICE_CAPS = [...PILOT_CAPS,24,64,160];
 export function optionsFor(key,s) {
+  if(key==='effort')return s?.lab && s.month>=24?[0,256,1024,3072]:[0];
+  if(key==='agent'&&s?.lab && s.month>=26)return s.month>=29?[0,1,3,6]:[0,1,3];
   if (s?.serviceMode && key==='burst') return s.month ? SERVICE_CAPS : PILOT_CAPS;
   return Object.prototype.hasOwnProperty.call(CHANNELS,key) ? [0,1] : OPTIONS[key];
 }
