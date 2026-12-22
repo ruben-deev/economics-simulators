@@ -19,7 +19,7 @@ import { lessons } from '../model/practice.js';
 import { STRINGS } from '../strings.js';
 import { openingValue, available } from '../model/growth.js';
 import { VERSION, optionsFor, decisionsFor, totalOf, ratio } from '../model/config.js';
-import { createInitialState, newService, newCloud, step, finalScore } from '../model/engine.js';
+import { createInitialState, newService, newCloud, newLab, step, finalScore } from '../model/engine.js';
 import {
   budget,
   pairedBudget,
@@ -66,8 +66,9 @@ const JUMP_PANELS = { infra: 'group', units: 'tab', market: 'tab' };
 // Each edition has its own save and ranking. The 10.0 pilot stays offline.
 const classicMode = () => new URLSearchParams(location.search).has('classic');
 const pilotMode = () => !classicMode() && new URLSearchParams(location.search).has('pilot');
-const slot = () => classicMode()?'v9':pilotMode()?'v10':'v10.1';
-const edition = s => s.neo?'10.1':s.serviceMode?'10':'9';
+const neoMode = () => new URLSearchParams(location.search).has('neo');
+const slot = () => classicMode()?'v9':pilotMode()?'v10':neoMode()?'v10.1':'v11';
+const edition = s => s.lab?'11':s.neo?'10.1':s.serviceMode?'10':'9';
 const scoreTag = () => 'INFERENCE·'+edition(game);
 const rankedEdition = () => game.neo || !game.serviceMode;
 const recordKey = () => 'inference-top-v'+edition(game);
@@ -111,7 +112,7 @@ const gameUrl = () =>
   exercise && webGame
     ? location.origin + location.pathname + '?lang=' + getLang() + '&practice=' + (exercise.moves.length + 1)
     : webGame
-    ? location.origin + location.pathname + (game.neo?'?lang=':game.serviceMode?'?pilot=1&lang=':'?classic=1&lang=') + getLang() + '&code=' + encodeURIComponent(game.seed)
+    ? location.origin + location.pathname + (game.lab?'?lang=':game.neo?'?neo=1&lang=':game.serviceMode?'?pilot=1&lang=':'?classic=1&lang=') + getLang() + '&code=' + encodeURIComponent(game.seed)
     : game.seed;
 const inviteText = () =>
   webGame ? say('Скопировать ссылку', 'Copy link') : say('Скопировать код партии', 'Copy game code');
@@ -162,7 +163,7 @@ function loadPosition(state, draft, focus) {
 function begin(seed) {
   retry = null;
   other = game.done && game.seed === seed ? game : null;
-  game = (game.neo ? newCloud : game.serviceMode ? newService : createInitialState)(seed || newSeed());
+  game = (game.lab ? newLab : game.neo ? newCloud : game.serviceMode ? newService : createInitialState)(seed || newSeed());
   if (urlGameCode()) {
     const url = new URL(location.href);
     url.searchParams.set('code', game.seed);
@@ -269,6 +270,8 @@ function trends(s) {
             .join('') +
           (y.cacheReady ? '<br>' + valueName('caching', y.d.caching) : '') +
           (y.compressionReady ? '<br>' + valueName('compression', y.d.compression) : '') +
+          (y.lab && y.month>=25?'<br>'+t('effort')+' '+valueName('effort',y.d.effort):'') +
+          (y.lab && y.d.agent?'<br>'+t('agent')+' '+valueName('agent',y.d.agent):'') +
           (y.d.project ? '<br>' + valueName('project', y.d.project) : '') +
           (y.d.deal ? '<br>' + t('deal') + ' ' + valueName('deal', y.d.deal) : '');
         const b = alt && alt.history[i];
@@ -504,6 +507,7 @@ function exerciseReport(start) {
     ${note(say('В этом сравнении планы фиксированы. В разборе ниже учтены все твои ходы.', 'These plans stay fixed. The review below includes all your later decisions.'))}</section>`;
 }
 
+import { labRecap } from './lab.js';
 function resultView() {
   const offset = exercise?.moves.length || 0;
   const start = exercise && replay(exercise.seed, exercise.moves);
@@ -535,7 +539,7 @@ function resultView() {
     ${button('replay')}</div>
     ${exercise ? `<p>${say('Тренировка','Practice')} · M${offset+1}–M${game.month}</p>` : ''}
     <section class="revisit" id="best-replay"></section>
-    ${game.serviceMode?note(companyRecap(game)):''}
+    ${labRecap(game)}${game.serviceMode?note(companyRecap(game)):''}
     ${turningPoint ? note(turningPoint) : ''}
     ${lineItem(say('Изменение к старту', 'Change since start'), signed(score(game) - (start ? score(start) : openingValue(game))))}
     ${lineItem(say('Минимальный остаток', 'Lowest cash balance') + ' · M' + low.month, usd(low.cash))}
@@ -616,12 +620,12 @@ function cardAction(change) {
       '',
       say('Кеш', 'Cache'),
       say('Группировка', 'Batching'),
-      say('Сжатие', 'Compression'),
+      t('quant'),
       say('Генерация', 'Decoding'),
       say('Новая модель', 'Model update'),
     ][after];
   const labels = {
-    live:t('live'),dev:t('dev'),corp:t('corp'),agent:t('agent'),
+    live:t('live'),dev:t('dev'),corp:t('corp'),agent:t('agent'),effort:t('effort'),
     rent: say('Аренда', 'Lease'),
     buy: say('Покупка', 'Buy'),
     batchDeal: say('Пакетная скидка', 'Batch discount'),
@@ -781,6 +785,7 @@ function render() {
     const scroll = sameTopic ? scroller.scrollTop : 0;
     const controlY = sameTopic ? scroller.querySelector('.quick-steps')?.getBoundingClientRect().top : null;
     const receiptOpen = sameMonth && scroller.querySelector('.receipt details')?.open;
+    const groups = sameMonth && game.lab ? [...document.querySelectorAll('.left-column details[data-group-name][open]')].map(e=>e.dataset.groupName) : [];
     const offsets = slots.map((k) => document.querySelector(k)?.scrollTop || 0);
     const whyOpen = document.querySelector('.choice')?.dataset.current === topic && document.querySelector('.why-now')?.open;
     const stressOpen = document.querySelector('.stress')?.open;
@@ -788,6 +793,10 @@ function render() {
     byId('game').innerHTML = intro
       ? briefing(game, prediction)
       : brief(game, prior, prediction, topic, stored, view);
+    for(const group of groups){
+      const expanded=document.querySelector(`.left-column details[data-group-name="${group}"]`);
+      if(expanded)expanded.open=true;
+    }
     if (whyOpen && document.querySelector('.why-now')) document.querySelector('.why-now').open = true;
     slots.forEach((k, i) => {
       const a = document.querySelector(k);
@@ -919,7 +928,8 @@ function renderModal() {
       ) +
       `<div class="row"><input id="seed" maxlength="64" aria-label="${t('code')}" placeholder="${t('code')}" value="${game.month ? '' : game.seed}">${button('newGame', t('newGame'), 'primary')}</div>
       <div class="row">${button('weekly', say('Рынок недели', 'Weekly challenge') + ' · ' + challengeCode())}${button('replay')}</div>
-      <div class="row"><a class="btn" href="?${game.neo?'classic=1&amp;':''}lang=${getLang()}">${game.neo?say('Открыть партию 9.4.1','Open 9.4.1 game'):say('Неоклауд · 10.1','Neocloud · 10.1')}</a>
+      <div class="row"><a class="btn" href="?${game.lab?'neo=1&amp;':''}lang=${getLang()}">${game.lab?say('Открыть 10.1','Open 10.1'):'INFERENCE · 11'}</a>
+      ${game.neo?`<a class="btn" href="?classic=1&amp;lang=${getLang()}">9.4.1</a>`:''}
       ${game.neo && hasPilot()?`<a class="btn" href="?pilot=1&amp;lang=${getLang()}">${say('Продолжить 10.0','Resume 10.0')}</a>`:''}</div>
       <details class="practice-list"><summary>${say('Тренировки без зачёта','Practice rounds')}</summary>
         <a class="btn" target="_blank" rel="noopener" href="?practice=13&amp;lang=${getLang()}">M13 · ${say('Меньше GPU или кредит?', 'Fewer GPUs or a loan?')} ↗</a>
@@ -998,7 +1008,7 @@ function renderModal() {
 function markRun(milestone) {
   if (!rankedEdition() || retry || exercise || !lbEndpoint() || !webGame ||
       ['localhost','127.0.0.1','[::1]'].includes(location.hostname)) return;
-  markMilestone('INFERENCE', milestone, game.neo ? '10.1:'+game.seed : game.seed);
+  markMilestone('INFERENCE', milestone, game.neo ? edition(game)+':'+game.seed : game.seed);
 }
 
 function advance() {
@@ -1044,6 +1054,12 @@ async function onClick(e) {
   const b = e.target.closest('button');
   if (!b) return;
   const x = b.dataset;
+  if (x.bench !== undefined) {
+    view.bench=x.bench;
+    render();
+    if(x.bench)document.querySelector('.lab-panel')?.scrollIntoView({block:'nearest'});
+    return;
+  }
   if (x.terminal !== undefined) {
     Object.assign(view,{horizon:6,measure:'value'});
     x.drill='scenarios';
@@ -1307,6 +1323,7 @@ async function onClick(e) {
   if (x.pick) {
     if (view.pane === 'investments') view.pane = 'scenarios';
     topic = x.pick;
+    if(x.testlab!==undefined)view.bench='mix';
     view.optionKey = null;
     view.sheet = '';
     view.fact = false;
@@ -1314,6 +1331,7 @@ async function onClick(e) {
     saveRun();
     render();
     window.scrollTo(0, 0);
+    if(x.testlab!==undefined)document.querySelector('.lab-panel')?.scrollIntoView({block:'nearest'});
     return;
   }
   if (x.hall !== undefined && !game.done) {
@@ -1518,7 +1536,7 @@ function fitForecast(plan) {
   const forecast = plan?.querySelector('.profit-explain[data-drivers=plan]') || plan?.querySelector('.outlook');
   const receipt = plan?.querySelector('.receipt');
   if (!forecast || !receipt || receipt.querySelector('details[open]')) return;
-  const reserve = (plan.querySelector('.quick-steps') || plan.closest('.follow')) && !plan.querySelector('.profit-explain[data-drivers=plan]') ? 45 : 0;
+  const reserve = plan.querySelector('.job-preview,.bench-head')?51:(plan.querySelector('.quick-steps') || plan.closest('.follow')) && !plan.querySelector('.profit-explain[data-drivers=plan]') ? 45 : 0;
   const crowded = () => forecast.getBoundingClientRect().bottom + 4 + reserve >
     plan.getBoundingClientRect().top + plan.clientHeight + plan.scrollTop;
   plan.classList.remove('tight','defer-plant','short-receipt','path-after');
@@ -1528,7 +1546,7 @@ function fitForecast(plan) {
       // Only move the full chart below the decision if the four main
       // figures themselves would be outside the usable viewport.
       const strip=plan.querySelector('.outlook');
-      if (!strip || strip.getBoundingClientRect().bottom+3<=
+      if (!strip || strip.getBoundingClientRect().bottom+3+(plan.querySelector('.job-preview,.bench-head')?51:0)<=
         plan.getBoundingClientRect().top + plan.clientHeight + plan.scrollTop) break;
     }
     plan.classList.add(style);
@@ -1578,7 +1596,7 @@ export function init(lesson = null) {
     retry = other = null;
   }
   game = exercise ? replay(exercise.seed, exercise.moves) :
-    saved || (classicMode()?createInitialState:pilotMode()?newService:newCloud)(seed || weeklySeedToPlay('INFERENCE·'+slot().slice(1)) || newSeed());
+    saved || (classicMode()?createInitialState:pilotMode()?newService:neoMode()?newCloud:newLab)(seed || weeklySeedToPlay('INFERENCE·'+slot().slice(1)) || newSeed());
   if (!saved) plan = decisionsFor(game);
   if (!saved) showWelcome();
   if (exercise) topic = exercise.topic || exercise.pair[0][0];
@@ -1811,6 +1829,11 @@ function enableLoadDrag() {
       );
       if(game.serviceMode) {
         rail.querySelector('.book')?.replaceWith(next.querySelector('.book'));
+        if(game.lab) {
+          rail.querySelectorAll('details>.row-cue').forEach(e=>e.remove());
+          const note=next.querySelector('details>.row-cue');
+          if(note)rail.querySelector('.setting.attention')?.closest('details')?.append(note);
+        }
         rail.querySelectorAll('summary').forEach((el,i)=>el.replaceWith(next.querySelectorAll('summary')[i]));
       }
       if (live.dataset.current !== k) live.closest('.plan-scroll').scrollTop = 0;

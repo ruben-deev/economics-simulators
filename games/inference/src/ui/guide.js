@@ -1,5 +1,6 @@
 import { capacityTerms } from './cloud.js';
 import { pilotIntro, pilotTurn, growthIssue, cohortCase, channelCase, channelQuote, serviceSignal } from './studio.js';
+import { labCase, labPanel, productDetails } from './lab.js';
 import { available, CHANNELS } from '../model/growth.js';
 import { businessQuestion } from './attention.js';
 // The short view is a lens on the real plan, including changes made in the
@@ -14,7 +15,7 @@ import { contractOffer } from '../model/market.js';
 import { differences, budget, delayComparison, investmentEffect } from '../model/analysis.js';
 import { rateText, say, usd, valueName, equityPanel, marketStory } from './render.js';
 
-import { gapExplanation, controlNames, cueFor, deskView, leversRail, linkExplanation, decisionScene } from './desk.js';
+import { gapExplanation, controlNames, leverGroups, cueFor, deskView, leversRail, linkExplanation, decisionScene } from './desk.js';
 import { hallScene, twinHall, loadSwitch, roomDetails } from './center.js';
 const whole = (x) => (Math.round(x) < 0 ? '−' : '') + '$' + num(Math.abs(Math.round(x)));
 const deltaText = (x) => (Math.round(x) > 0 ? '+' : '') + whole(x);
@@ -26,6 +27,7 @@ const projects = Object.keys(PROJECTS);
 export const topicGroups = {
   live:'product', dev:'product', corp:'product', agent:'product',
   night: 'tariffs',
+  effort:'product',
   burst: 'infra',
   billing: 'tariffs',
   project: 'lab',
@@ -214,6 +216,7 @@ function scheduledTopic(s, r) {
 }
 
 function question(k, s, r) {
+  if (k==='effort') return [t(k),say('Модель обдумывает сложный запрос до первого ответа. Агент получает этот же бюджет на план перед первым шагом.', 'The model reasons before answering complex requests. An agent uses this budget to plan before its first step.')];
   if (CHANNELS[k]) return channelCase(s,r,k);
   const end = totalOf(s.leases, (x) => (x.end === s.month ? x.units : 0));
   const price = whole(r.market.unit);
@@ -368,7 +371,7 @@ function labelFor(key, v) {
     portfolio: ['Lite', say('Lite, затем Pro', 'Lite then Pro'), 'Pro', say('По сегменту', 'By segment')],
     project: [
       say('Отложить', 'Wait'),
-      say('Кеш','Cache'), say('Группировка','Batching'), say('Сжатие','Quantization'),
+      t('cache'), say('Группировка','Batching'), t('quant'),
       t('draft'), say('Обновление','Upgrade'),
     ],
   };
@@ -411,7 +414,7 @@ function choices(s, r, key) {
   return `<div class="answers" data-policy="${key}" role="group" aria-label="${t(key)}">${options
     .map(
       (v) =>
-        `<button type="button" aria-pressed="${v === selected}" data-policy-value="${v}">${pilot ? v : labelFor(key, v)}</button>`,
+        `<button type="button" aria-pressed="${v === selected}" data-policy-value="${v}">${pilot ? v : key==='agent' && options.length>2 && v===1 ? say('Вызов','API only') : labelFor(key, v)}</button>`,
     )
     .join('')}</div>`;
 }
@@ -575,7 +578,9 @@ export function receipt(s, prior, marketOffset = null) {
       const info = x.sold
         ? say('Без вложения — продажа', 'Forced sale without investment')
         : say('вклад в прибыль ', 'profit impact ') + amountDelta(last.monthly);
-      return `<button class="quiet launch-link" data-drill="investments" data-investment="${x.key}${x.month}">✓ ${label} · ${info} ↗</button>`;
+      const tradeoff=r.lab && x.name==='cache' && !x.sold && last.discount>0
+       ? say(` · Скидка за кеш ${usd(last.discount)}, расходы на облако и энергию ${amountDelta(last.compute)}`,` · Cache discounts ${usd(last.discount)}, cloud and power ${amountDelta(last.compute)}`):'';
+      return `<button class="quiet launch-link" data-drill="investments" data-investment="${x.key}${x.month}">✓ ${label} · ${info}${tradeoff} ↗</button>`;
     })
     .join('');
   const market = (!s.serviceMode || s.month>=6) && !headline && marketOffset != null ? marketStory(s,s.month,marketOffset) : '';
@@ -640,9 +645,11 @@ export function brief(s, prior, r, key, stored, view = {}) {
   const danger = r.cash < 0 || stress.some(x => x.rows[0].cash < 0);
   const alt = without.rows[0];
   const cloudEdit = s.serviceMode && edits.find(x=>x.key==='burst');
-  const summary = s.serviceMode && (cloudEdit || edits.length > 1)
+  const pendingProject=s.lab && key!=='project' && r.d.project;
+  const summary = s.serviceMode && (cloudEdit || pendingProject || edits.length > 1)
     ? `<div class="plan-net"><span>${cloudEdit
       ? say('Облако ','Cloud ')+cloudEdit.before+' → '+cloudEdit.after+' GPU'
+      : pendingProject ? '✓ '+t(projects[r.d.project-1])+(edits.length>1?' +'+(edits.length-1):'')
       : say('Изменений · ','Edits · ')+edits.length}</span>
       <span>Δ ${say('прибыли','profit')} ${deltaText(r.profit-alt.profit)}</span></div>`
     : '';
@@ -701,8 +708,8 @@ export function brief(s, prior, r, key, stored, view = {}) {
   const current = key==='project' && agenda.discovery ? {
     headline:t(agenda.discovery),reason:say('Сравни плату за внедрение и экономию после запуска.','Compare the upfront cost with savings after launch.'),
   } : CHANNELS[key] ? {headline:title,reason:context} : operatingCase(s,r,key,title,context);
-  const {headline,reason:problem} = paired && agenda.issue==='cohort' ? cohortCase(s,agenda.primary)
-    : paired ? sharedCase(s,agenda,r,current,prior) : current;
+  const {headline,reason:problem} = labCase(s,r,key,agenda,view) || (paired && agenda.issue==='cohort' ? cohortCase(s,agenda.primary)
+    : paired ? sharedCase(s,agenda,r,current,prior) : current);
   const choiceName = {night:t('night'), burst:say('Лимит облака','Cloud limit'),
     input:say('Входящие токены','Input price'),output:say('Исходящие токены','Output price'),
     service:say('Резерв под SLA','SLA reserve')};
@@ -724,7 +731,7 @@ export function brief(s, prior, r, key, stored, view = {}) {
   const also = nextTopic==='rent' && expiring
     ? say(`Вернёшь ${expiring} GPU`,`Return ${expiring} GPUs`)
     : names[nextTopic];
-  const signal=s.serviceMode && serviceSignal(s,r,key,agenda,prior);
+  const signal=!['workload','agentTrial'].includes(agenda.issue) && s.serviceMode && serviceSignal(s,r,key,agenda,prior);
   const titleLine = `<span class="stage">${t('month')} ${r.month} / 36</span>`;
   return `${guideHead(!!view.offset || !!s.serviceMode)}
     <div class="workspace${s.serviceMode?s.month===1?' studio follow':' studio':''}" data-sheet="${view.sheet || ''}">
@@ -755,6 +762,7 @@ export function brief(s, prior, r, key, stored, view = {}) {
         <button class="quiet" data-drill="scenarios">${first ? say('Сравнить варианты','Compare options') : say('Варианты','Options')} ↗</button>
         ${first || (s.serviceMode && s.month<3) ? '' : `<button type="button" class="pair-open" data-pair-open>${say('Два решения','Combine')} ↗</button>`}</div>
       ${forecastStrip(r)}
+      ${labPanel(s,r,key,view)}
       <div class="feedback">${linkExplanation(s, r, alt, key, future, without, s.serviceMode && s.month<6 ? '' : alert, stress, activePreview + cashTiming(s,r))}${danger ? '' : cue}</div>
       ${s.serviceMode && r.month>=31 ? `<button type="button" class="market-alert" data-terminal>${future.stop?say('Риск продажи','Forced sale risk'):say('Стоимость в М36','M36 equity')+' · '+usd(future.value)} ↗</button>`:''}
       ${continuity(s,r,key)}
@@ -763,7 +771,7 @@ export function brief(s, prior, r, key, stored, view = {}) {
         <p>${cueFor(s,r,key)}</p>${reason ? `<p class="agenda-reason">${reason}</p>` : ''}</details>
       <div class="pair-prompt">${pairLine}</div>
       ${fixed ? `<p class="terms">${fixed}</p>` : ''}
-      ${scene}
+      ${productDetails(r,key)}${scene}
       ${extras.length ? `<div class="extras">${say('Также в плане', 'Also planned')} · ${extras.map((x) => t(x.key) + ' ' + labelFor(x.key, x.after)).join(', ')}</div>` : ''}
     </section>
     <button class="back-plan quiet" data-top>↑ ${say('К решению месяца','Back to this month’s decision')}</button>
@@ -786,6 +794,23 @@ export function brief(s, prior, r, key, stored, view = {}) {
 }
 
 export function topicMenu(s, r) {
+  if(s.lab && s.month>=5){
+    const labels={...controlNames(),
+      input:say('Входящие','Input price'),output:say('Исходящие','Output price'),
+      effort:say('Обдумывание','Reasoning'),compression:t('quant'),caching:t('cache'),
+      live:say('Быстрый API','Low-latency API'),billing:say('Оплата','Billing'),
+      batchDeal:say('Пакетная скидка','Batch discount'),
+      service:say('Резерв SLA','SLA reserve'),rent:say('Аренда GPU','Lease GPUs')};
+    const changes=differences(s,r);
+    return `<div class="topic-grid">${leverGroups(s).map(([name,group])=>{
+      const keys=group.filter(k=>possible(s,r,k));
+      if(!keys.length)return '';
+      return `<section><b>${name}</b><div>${keys.map(k=>{
+        const edited=changes.some(x=>x.key===k);
+        return `<button type="button" class="topic" data-topic="${k}" data-edited="${edited}" title="${question(k,s,r)[0]}">${edited?'✓ ':''}${labels[k]}</button>`;
+      }).join('')}</div></section>`;
+    }).join('')}</div>`;
+  }
   return Object.keys(topicGroups)
     .filter((k) => possible(s, r, k))
     .map((k) => `<button type="button" class="topic" data-topic="${k}">${question(k, s, r)[0]}</button>`)

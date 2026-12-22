@@ -1,10 +1,16 @@
 # INFERENCE · a 50-minute exercise
 
-**Neocloud 10.1.** Your neocloud serves developers and batch jobs. You start with eight GPUs, $802K in cash and $1.05M in equity. Set an overflow limit and compare lost sales, the cloud bill and net income.
+**Neocloud 11.0.** Your neocloud serves developers and batch jobs. You start with eight GPUs, $802K in cash and $1.05M in equity. Set an overflow limit and compare lost sales, the cloud bill and net income.
 
 On market 2026-w52 try eight overflow GPUs in M1 and a 15% overnight discount in M2. In M3 compare a lease for eight GPUs with a hardware order. When can you accept latency-sensitive traffic? Open Fleet and compare both timing and commitments. From M6, check whether the investment still pays at 18% lower demand.
 
-**Classic 9.4.1.** Choose Game → Open 9.4.1 game to reproduce the examples below. Keep scores and saved games separate.
+In year two, benchmark the same software on API traffic and a six-step agent workflow. Select a project and compare throughput and cost per thousand successes before and after launch. How could faster inference reduce revenue?
+
+In year three, use Combine to test three versus six agent steps under metered and outcome pricing. Who pays to reread the growing history? Who bears the cost of a failed run?
+
+**Earlier runs.** Choose Game → Open 10.1 to resume a 10.1 save. Each edition has its own leaderboard.
+
+**Classic 9.4.1.** Choose Game → 9.4.1 to reproduce the examples below. Keep scores and saved games separate.
 
 ## Opening question, 5 minutes
 

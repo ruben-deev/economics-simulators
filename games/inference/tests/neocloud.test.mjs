@@ -240,7 +240,7 @@ test('Three economic editions replay independently, including 10.0 and 9.4.1 jou
   assert.equal(replayPath(s, legacy), null);
   assert.equal(replayPath(s, classic), null);
   assert.equal(equityPath(s).passive.neo, true);
-  assert.throws(() => readRun(exportRun(s).replace('10.1.0', '10.0.0')));
+  assert.throws(() => readRun(exportRun(s).replace('11.0.0', '10.0.0')));
   assert.throws(() => readRun(exportRun(s).replace('"neo"', '"service"')));
   const bad = JSON.parse(exportRun(s));
   bad.moves[0].live = 1;

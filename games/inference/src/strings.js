@@ -19,6 +19,7 @@ export const STRINGS = {
   ar:{ru:'Дебиторская задолженность',en:'Receivables'}, deltaAR:{ru:'Изменение дебиторской задолженности',en:'Change in receivables'},
   debt:{ru:'Долг',en:'Debt'}, cm:{ru:'Маржинальная прибыль',en:'Contribution margin'}, loan:{ru:'Кредитная линия',en:'Credit line'},
   dev:{ru:'Разработчики',en:'Developers'},corp:{ru:'Корпорации',en:'Enterprise'},live:{ru:'Быстрый API',en:'Low-latency API'},
+  effort:{ru:'Токены на обдумывание',en:'Reasoning budget'},
   agent:{ru:'AI-агенты',en:'AI agents'},bulk:{ru:'Обработка данных',en:'Batch processing'},
   night:{ru:'Ночная скидка',en:'Night discount'},batchDeal:{ru:'Скидка за обработку за сутки',en:'Batch discount'},
   portfolio:{ru:'Выбор модели',en:'Routing'},billing:{ru:'Единица оплаты',en:'Billing'},

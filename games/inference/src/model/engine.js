@@ -15,6 +15,7 @@ import {
 } from './config.js';
 import { marketAt, marketRows, contractOffer, react } from './market.js';
 import { footprint, siteTerms, channelCost, openingValue, traceReady, SEED_CAPITAL, CHANNELS } from './growth.js';
+import { productReport } from './lab.js';
 import { dispatch } from './work.js';
 
 export function newService(seed = 'inference') {
@@ -37,8 +38,14 @@ export function newCloud(seed='inference') {
   s.base=SEGMENTS.map(x=>['dev','bulk'].includes(x.id)?x.market*.105:0);
   return s;
 }
+export function newLab(seed='inference') {
+  const s=newCloud(seed);
+  s.lab=true;
+  s.policy.effort=0;
+  return s;
+}
 export function createInitialState(seed = 'inference') {
-  if (typeof seed==='object') return seed.neo ? newCloud(seed.seed) : seed.serviceMode ? newService(seed.seed) : createInitialState(seed.seed);
+  if (typeof seed==='object') return seed.lab ? newLab(seed.seed) : seed.neo ? newCloud(seed.seed) : seed.serviceMode ? newService(seed.seed) : createInitialState(seed.seed);
   return {
     seed,
     month: 0,
@@ -162,14 +169,14 @@ export function scheduleBatch(rows, capacity, extra, service) {
         const slot = (row.w + lag) % 4;
         const want = Math.max(0, Math.min(left[i], limit - used[slot]));
         if (!want) return;
-        jobs.push({ ...row, slot, lag, want, tasks: row.tasks * ratio(want, row.want) });
+        jobs.push({ ...row, slot, lag, want,...(row.kind&&{removed:row.removed*ratio(want,row.want)}), tasks: row.tasks * ratio(want, row.want) });
         used[slot] += want;
         left[i] -= want;
       });
     }
   }
   flex.forEach((row, i) => {
-    if (left[i] > 1e-8) jobs.push({ ...row, want: left[i], tasks: row.tasks * ratio(left[i], row.want) });
+    if (left[i] > 1e-8) jobs.push({ ...row, want: left[i],...(row.kind&&{removed:row.removed*ratio(left[i],row.want)}), tasks: row.tasks * ratio(left[i], row.want) });
   });
   return jobs;
 }
@@ -193,7 +200,7 @@ function produce(state, d, m, plant, deal, tech, generation) {
     for (const x of group) {
       x.filled = x.tasks * ratio(x.used, x.want);
       x.delay = (x.lag || 0) * 6 * 3600000 + x.u.latency + a.wait + (tech.batch ? 90 : 0);
-      x.breach = x.batch ? 0 : cap((x.delay / SEGMENTS[x.i].sla - 0.78) * 0.42, 0, 0.85);
+      x.breach = x.batch ? 0 : cap((x.delay / (x.sla || SEGMENTS[x.i].sla) - 0.78) * 0.42, 0, 0.85);
       x.successes = x.filled * x.u.success;
       x.credits =
         x.filled * x.bill * x.breach * (x.reserved ? 0.78 : 0.18) +
@@ -204,7 +211,7 @@ function produce(state, d, m, plant, deal, tech, generation) {
       x.hours = (a.baseHours + a.cloudHours) * ratio(x.used, a.used);
       x.network = infraCost(x.filled * x.u.requests, 63);
       x.processing = Math.max(x.revenue, 0) * financeMiscRate({ miscRateBase: 0.048, miscRateCut: 0.016 });
-      x.verification = d.billing && !x.reserved ? x.filled * x.mix * offers[x.i].checkCost : 0;
+      x.verification = (d.billing && !x.reserved ? x.filled * x.mix * offers[x.i].checkCost : 0) + (x.check||0)*x.filled;
       x.variable =
         x.verification +
         ratio(x.used, a.used) * (a.paidHours * m.spot + a.ownHours * 0.78 * m.power) +
@@ -266,7 +273,7 @@ function produce(state, d, m, plant, deal, tech, generation) {
       credits: sum((x) => x.credits),
       input: sum((x) => x.filled * x.u.input),
       output: sum((x) => x.filled * x.u.output),
-      retries: requests - filled,
+      retries: state.lab ? sum(x=>x.filled*x.u.retry) : requests - filled,
       fallback: sum((x) => x.filled * x.u.fallback),
       prefill: sum((x) => x.filled * x.u.prefill * x.factor),
       decode: sum((x) => x.filled * x.u.decode * x.factor),
@@ -309,6 +316,7 @@ function produce(state, d, m, plant, deal, tech, generation) {
   const kWh = plant.own * 720 * 0.34 + totalOf(windows, (x) => x.ownHours) * 0.78;
   return {
     ...all,
+    ...(state.lab && {products:productReport(rows)}),
     utilization,
     verifiable: ratio(
       totalOf(m.rows, (x) => x.volume * x.verifiable),
@@ -342,7 +350,7 @@ function produce(state, d, m, plant, deal, tech, generation) {
       if (x.w !== 0 || x.reserved) return 0;
       const o = offers[x.i];
       const rebate = x.u.bill * (x.batch ? 1 - d.batchDeal / 100 : 1) - x.bill;
-      return rebate * x.filled * ratio(o.base + o.moved, o.base + o.moved + o.added);
+      return rebate * x.filled * (x.kind?1:ratio(o.base + o.moved, o.base + o.moved + o.added));
     }),
     nightRebate: totalOf(rows, (x) =>
       x.w === 0 && !x.reserved ? x.filled * (x.u.bill * (x.batch ? 1 - d.batchDeal / 100 : 1) - x.bill) : 0,
@@ -397,6 +405,13 @@ export function step(state, input = {}, forecast = false) {
   // The leased pool includes hosting. Only owned hardware uses our
   // colocation slots, never an externally rented or on-demand GPU.
   if(state.neo) m.rent=m.rent*siteTerms(state.seed).leaseFactor+136/720;
+  if(state.lab){
+    // Cost of a new three-year fleet financed at 16% on average 60%
+    // outstanding principal, one full cabinet and typical electricity.
+    const host=siteTerms(state.seed).rate;
+    const floor=m.unit*(1/36+.16*.6/12)/720 + host/720 + .8*m.power;
+    m.rent=Math.max(m.rent,floor);
+  }
   const p = machines(state, d, m);
   const projects = state.projects.slice();
   const project = Object.keys(PROJECTS)[d.project - 1];
@@ -421,7 +436,8 @@ export function step(state, input = {}, forecast = false) {
   const business = produce(state, d, m, p, deal, tech, generation);
   const { revenue, cm, segments, variable, contractRevenue } = business;
   const standby = d.burst * m.spot * 720 * 0.047;
-  const payroll = state.serviceMode ? channelCost(d) : 137000;
+  const contractSupport=state.lab && deal && !d.corp ? CHANNELS.corp.cost*.6 : 0;
+  const payroll = state.serviceMode ? channelCost(d)+contractSupport : 137000;
   const stack = [0, 11000, 0, 23500][d.portfolio];
   const site=state.neo?footprint(state.seed,p.own):null;
   const racks = site ? site.cost : (p.own + p.rented) * 136;
@@ -451,6 +467,7 @@ export function step(state, input = {}, forecast = false) {
   const report = {
     ...(state.serviceMode && {serviceMode:true}),
     ...(state.neo && {neo:true,site}),
+    ...(state.lab && {lab:true,contractSupport,tech}),
     standby,
     payroll,
     stack,
@@ -498,7 +515,7 @@ export function step(state, input = {}, forecast = false) {
     deal,
     contractRevenue,
     costPerMillion: ratio(
-      variable + p.rentCost + p.dep + p.own * 720 * 0.34 * m.power,
+      variable + p.rentCost + p.dep + p.own * 720 * 0.34 * m.power + (state.lab?racks+standby:0),
       business.input + business.output,
     ),
     costPerSuccess: ratio(revenue - ebit, business.success * 1e6),
@@ -513,6 +530,7 @@ export function step(state, input = {}, forecast = false) {
     state: {
       ...(state.serviceMode && {serviceMode:true}),
       ...(state.neo && {neo:true}),
+      ...(state.lab && {lab:true}),
       seed: state.seed,
       month,
       cash,

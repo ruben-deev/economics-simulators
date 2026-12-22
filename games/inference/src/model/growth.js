@@ -87,6 +87,7 @@ export function recordOf(s) {
 // The pilot pays for Lite and standard support. Adding a channel hires its
 // integration team for as long as it stays open. Reserved deals stay binding.
 export function available(s, k) {
+  if (k==='effort')return !!s.lab && s.month>=24;
   if (!s.serviceMode) return !Object.prototype.hasOwnProperty.call(CHANNELS, k);
   if (k === 'burst') return true;
   if (!s.month) return false;
@@ -125,6 +126,9 @@ export function traceReady(s, name) {
   if (!s.serviceMode) return true;
   if (!available(s, 'project')) return false;
   const a = recordOf(s);
+  // A full year of API logs also provides traces for smaller fleets.
+  if(s.lab && ((name==='quant' && s.month>=12 && a.retries>0) ||
+     (name==='draft' && s.month>=16 && a.decode>0)))return true;
   return (
     name === 'batch' ||
     name === 'upgrade' ||

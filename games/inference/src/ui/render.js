@@ -54,6 +54,9 @@ const selectList = (key, choices, value, fmt) =>
 
 import { openingValue, CHANNELS } from '../model/growth.js';
 export function valueName(k, v) {
+  if(k==='effort')return v?String(v):say('Сразу','Direct');
+  if(k==='agent'&&v===1)return say('Вызов API','API only');
+  if(k==='agent'&&v>1)return v+say(v===3?' шага':' шагов',' steps');
   if(Object.prototype.hasOwnProperty.call(CHANNELS,k)) return v ? say('Включено','On') : say('Отключено','Off');
   const labels = {
     portfolio: ['Lite', 'Lite → Pro', 'Pro', say('По сегменту', 'By segment')],

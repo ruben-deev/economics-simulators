@@ -1,6 +1,6 @@
 // Compare identical legal openings. The planner can compose two decisions.
 // No strategy can inspect actual future orders, prices or future agendas.
-import { newService, newCloud, step, finalScore } from '../src/model/engine.js';
+import { newService, newCloud, newLab, step, finalScore } from '../src/model/engine.js';
 import { budget, replay } from '../src/model/analysis.js';
 import { agendaFor } from '../src/ui/guide.js';
 import { pairOptions, controlNames } from '../src/ui/desk.js';
@@ -72,7 +72,7 @@ function play(opening, kind) {
   while (!s.done) s = step(s, plan(s, kind)).state;
   return Math.round(finalScore(s).equityValue);
 }
-for (const start of [newService, newCloud]) {
+for (const start of process.env.LAB?[newLab]:[newService, newCloud]) {
   const results = [];
   for (let i = 1; i <= count; i++) {
     const s = replay(start('audit-' + i), first);

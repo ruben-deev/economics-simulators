@@ -118,7 +118,7 @@ try {
     };
     const saved = () =>
       page.evaluate((k) => JSON.parse(localStorage.getItem(k)), pilot ? 'inference-v10' : 'inference-v10.1');
-    await page.goto(url + (pilot ? '?pilot=1&' : '?') + 'code=2026-w52&lang=' + lang);
+    await page.goto(url + (pilot ? '?pilot=1&' : '?neo=1&') + 'code=2026-w52&lang=' + lang);
     await shot('intro');
     await click('[data-action=start]');
     for (let m = 1; m <= 36; m++) {
