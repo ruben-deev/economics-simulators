@@ -48,7 +48,7 @@
 [кинотеатр](https://ruben-deev.github.io/economics-simulators/games/cinema/dist/kinoreka-streaming-simulator-v1.47.0.html) ·
 [билетный сервис](https://ruben-deev.github.io/economics-simulators/games/tickets/dist/biletville-ticketing-simulator-v1.40.0.html) ·
 [экосистема](https://ruben-deev.github.io/economics-simulators/games/ecosystem/dist/novograd-ecosystem-simulator-v1.36.0.html) ·
-[INFERENCE](https://ruben-deev.github.io/economics-simulators/games/inference/dist/inference-ai-simulator-v9.4.0.html).
+[INFERENCE](https://ruben-deev.github.io/economics-simulators/games/inference/dist/inference-ai-simulator-v9.4.1.html).
 Это самодостаточные HTML: открываются двойным кликом и работают без сети.
 
 **Преподавателю** удобнее готовый пакет одним архивом — игра, заметки к занятию
@@ -114,7 +114,7 @@ JavaScript**. Встроенный браузер того же Телеграм
 
 Управляй своими GPU, арендой и облаком из дневного и ночного залов. В «Аналитике» сравни сценарии спроса, прибыль, денежные потоки и стоимость компании. После хода проверь, где факт разошёлся с прогнозом и сколько принесло изменение плана при том же спросе. В финале вернись к упущенной возможности и сравни три траектории стоимости.
 
-Для первой партии попробуй код `NIGHT`. Итоги и помесячные показатели можно выгрузить в CSV, журнал ходов — в JSON. Сравнить две партии можно по журналам с одинаковым кодом рынка. Версии 9.0–9.4.0 используют общий рейтинг. Переигровки с подсказками в него не попадают.
+Для первой партии попробуй код `NIGHT`. Итоги и помесячные показатели можно выгрузить в CSV, журнал ходов — в JSON. Сравнить две партии можно по журналам с одинаковым кодом рынка. Версии 9.0–9.4.1 используют общий рейтинг. Переигровки с подсказками в него не попадают.
 
 [Экономика и источники](docs/inference/economics.md) · [Для занятия](docs/inference/teacher-guide.md) · [Баланс и аудит](games/inference/BALANCE.md)
 

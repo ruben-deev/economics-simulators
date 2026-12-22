@@ -45,7 +45,7 @@ test('Variance reconciles to net income with plan changes, fixed orders, or no e
     const {expected,observed,gap,drivers}=decisionGap(s,report);
     for(const z of [expected,observed]){
       near(z.profit,z.revenue+z.cloud+z.tax+z.other);
-      if (s.month && !Object.keys(d).length) assert.equal(z.b,null);
+      if (!Object.keys(d).length) assert.equal(z.b,null);
       if (Object.keys(d).length) near(z.b.profit,step(s,{},z===expected).report.profit);
     }
     near(gap,drivers.reduce((sum,x)=>sum+x.delta,0));
@@ -95,7 +95,7 @@ test('A matched passive line stops at exit. A practice round shares its starting
   assert.equal(path.idle.at(-1),replay(seed,idle(36)).history.at(-1).equityValue);
   assert.equal(path.high,path.player[path.peak]);
   near(path.delta,path.player.at(-1)-path.idle.at(-1));
-  assert.deepEqual(readRun(exportRun(s).replace('9.4.0','9.0.0')),s);
+  assert.deepEqual(readRun(exportRun(s).replace('9.4.1','9.0.0')),s);
   const practice=equityPath(s,27);
   assert.equal(practice.player[0],practice.idle[0]);
   assert.equal(practice.player.length,10);

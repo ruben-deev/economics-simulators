@@ -277,7 +277,7 @@ export function readRun(raw, seed) {
   if (
     !x ||
     x.game !== 'INFERENCE' ||
-    ![VERSION, '9.3.0', '9.2.1', '9.2.0', '9.1.0', '9.0.0', '8.0.0', '7.0.0', '6.0.0', '5.0.0', '4.0.0', '3.0.0', '2.0.0', '1.1.0', '1.0.0'].includes(x.version) ||
+    ![VERSION, '9.4.0', '9.3.0', '9.2.1', '9.2.0', '9.1.0', '9.0.0', '8.0.0', '7.0.0', '6.0.0', '5.0.0', '4.0.0', '3.0.0', '2.0.0', '1.1.0', '1.0.0'].includes(x.version) ||
     typeof x.seed !== 'string' ||
     x.seed !== safeGameCode(x.seed) ||
     !x.seed ||
@@ -287,7 +287,7 @@ export function readRun(raw, seed) {
     x.moves.some((d) => !d || typeof d !== 'object')
   )
     throw new Error('Invalid run');
-  if (![VERSION, '9.3.0', '9.2.1', '9.2.0', '9.1.0', '9.0.0', '8.0.0', '7.0.0', '6.0.0', '5.0.0'].includes(x.version)) {
+  if (![VERSION, '9.4.0', '9.3.0', '9.2.1', '9.2.0', '9.1.0', '9.0.0', '8.0.0', '7.0.0', '6.0.0', '5.0.0'].includes(x.version)) {
     x.moves = x.moves.map((d) => ({ caching: 1, compression: 1, ...d }));
   }
   const s = replay(x.seed, x.moves);
@@ -318,6 +318,23 @@ export function budget(state, plan, n = 6, scenario = true) {
     stop: s.cash < 0,
     value: finalScore(s).equityValue,
   };
+}
+
+// Defer one change, not the entire plan. Other orders execute once, now.
+// Both alternatives include this month and close on the same calendar date.
+export function delayComparison(state, now, key) {
+  if (now.stop || now.rows.length<2) return null;
+  const {month,d}=now.rows[0];
+  const before=state.policy[key] ?? ACTIONS[key];
+  if (d[key]===before) return null;
+  const first=step(state,{...d,[key]:before},true);
+  if (first.state.done) return {sale:month};
+  const rest=budget(first.state,{[key]:d[key]},now.rows.length-1);
+  if (rest.rows[0].d[key]!==d[key]) return null;
+  const through=rest.rows.at(-1).month;
+  if (rest.stop) return {sale:through};
+  const later=first.report.profit+rest.profit;
+  return {from:month,through,now:now.profit,later,delta:later-now.profit};
 }
 
 // Only numeric fields and fixed headers. The challenge code stays in the filename.
@@ -584,14 +601,11 @@ export function purchaseQuotes(state, plan, units) {
 }
 
 // Compare like with like. Re-price BOTH plans on each demand draw. With no
-// edits after M1 we compare levels instead of manufacturing a decision.
+// edits, compare the actual plan against its pre-turn forecast, even in M1.
 export function decisionGap(start, actual) {
   const edits = differences(start, actual);
-  const keptNight = !start.month && !edits.length;
-  const compare = edits.length || keptNight;
-  const base = keptNight ? {night: 30} : {};
   const pair = (r, forecast) => {
-    const b = compare ? step(start, base, forecast).report : null;
+    const b = edits.length ? step(start, {}, forecast).report : null;
     const diff = key => r[key] - (b?.[key] ?? 0);
     const cloud = diff('standby') + diff('cloudCost');
     return {
@@ -607,7 +621,7 @@ export function decisionGap(start, actual) {
   const observed = pair(actual, false);
   const drivers = ['revenue', 'cloud', 'other', 'tax'].map(key =>
     ({key, delta: observed[key] - expected[key]})).sort((a,b) => Math.abs(b.delta)-Math.abs(a.delta));
-  return { edits, keptNight, expected, observed, drivers, gap: observed.profit - expected.profit };
+  return { edits, expected, observed, drivers, gap: observed.profit - expected.profit };
 }
 
 // Compare two actual reports before looking at forecast error. Thresholds

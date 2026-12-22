@@ -32,12 +32,12 @@ test('The briefing precedes decisions and the same forecast powers both windows'
   }
 });
 
-test('Night feedback compares actual results with the same market, even for full price', () => {
+test('Night changes use full price on the same market. An unchanged opening uses its forecast', () => {
   for (const seed of ['NIGHT', 'замер-5', 'SHIFT']) {
     for (const night of [0, 15, 30, 45]) {
       const s = createInitialState(seed);
       const { state, report } = step(s, { night });
-      const alternative = step(s, { night: night ? 0 : 30 }).report;
+      const alternative = step(s, {}, !night).report;
       const text = receipt(state, s);
       for (const value of [report.profit, alternative.profit, Math.abs(report.profit - alternative.profit)]) {
         assert.ok(text.includes(num(Math.abs(Math.round(value)))), seed + ' ' + night + ' ' + value);

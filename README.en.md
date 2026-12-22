@@ -46,7 +46,7 @@ To hand games out offline, download the single-file build:
 [streaming](https://ruben-deev.github.io/economics-simulators/games/cinema/dist/kinoreka-streaming-simulator-v1.47.0.html) ·
 [ticketing](https://ruben-deev.github.io/economics-simulators/games/tickets/dist/biletville-ticketing-simulator-v1.40.0.html) ·
 [ecosystem](https://ruben-deev.github.io/economics-simulators/games/ecosystem/dist/novograd-ecosystem-simulator-v1.36.0.html) ·
-[INFERENCE](https://ruben-deev.github.io/economics-simulators/games/inference/dist/inference-ai-simulator-v9.4.0.html).
+[INFERENCE](https://ruben-deev.github.io/economics-simulators/games/inference/dist/inference-ai-simulator-v9.4.1.html).
 These are self-contained HTML files: double-click and they run with no network.
 
 **For teachers** there is a ready pack in one archive — the game, the guide in both
@@ -113,7 +113,7 @@ Run an AI inference API for 36 months. Customers pay for the text they send and 
 
 Manage owned GPUs, leases and on-demand capacity from the day and night views. Use Analytics to compare demand scenarios, profit, cash flow and equity value. After each turn, check how the business performed against forecast and what your changes earned under the same market conditions. Replay a missed opportunity and compare three equity paths.
 
-Try market code `NIGHT`. Export monthly results as CSV or compare JSON decision logs from the same market. Versions 9.0–9.4.0 share a leaderboard. Assisted replays are unranked.
+Try market code `NIGHT`. Export monthly results as CSV or compare JSON decision logs from the same market. Versions 9.0–9.4.1 share a leaderboard. Assisted replays are unranked.
 
 [Economics and sources](docs/inference/en/economics.md) · [Class notes](docs/inference/en/teacher-guide.md) · [Balance audit (RU)](games/inference/BALANCE.md)
 

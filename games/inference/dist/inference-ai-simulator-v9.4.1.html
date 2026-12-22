@@ -2,7 +2,7 @@
 <html lang="en" class="no-js">
 <head>
   <meta charset="utf-8" />
-  <meta name="app-version" content="9.4.0" />
+  <meta name="app-version" content="9.4.1" />
   <meta name="app-build-date" content="2026-12-22" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="author" content="Ruben Deev" />
@@ -2885,6 +2885,11 @@ body:not(.is-planning) .guide {padding-top:env(safe-area-inset-top);padding-bott
   #game .final .restart-month {margin:4px 0;padding:9px}
 }
 
+.profit-contrast {font-size:13px;line-height:1.35;color:#e3edff}
+.profit-contrast .discovery {margin-top:4px;padding-left:9px;border-left:2px solid #6ccaba}
+.profit-contrast .discovery .up,.profit-contrast .discovery .down,.lease-timing span,.lease-timing b {white-space:nowrap}
+.lease-timing {margin-block:5px;font-size:13px;line-height:1.4;color:#d9e7fa;font-variant-numeric:tabular-nums}
+
 </style>
   <script id="js-flag">
     // Метка «скрипты работают». Ставится до всего остального: если страницу
@@ -4856,7 +4861,7 @@ async function shareCardImage(canvas, filename, shareText) {
 
 // ===== src/model/config.js =========================================
 // USD, hours and millions of logical tasks. Windows are 6 h × 30 days.
-const VERSION = '9.4.0';
+const VERSION = '9.4.1';
 const START = 2100000;
 const HOURS = 180;
 const cap = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -6287,7 +6292,7 @@ function readRun(raw, seed) {
   if (
     !x ||
     x.game !== 'INFERENCE' ||
-    ![VERSION, '9.3.0', '9.2.1', '9.2.0', '9.1.0', '9.0.0', '8.0.0', '7.0.0', '6.0.0', '5.0.0', '4.0.0', '3.0.0', '2.0.0', '1.1.0', '1.0.0'].includes(x.version) ||
+    ![VERSION, '9.4.0', '9.3.0', '9.2.1', '9.2.0', '9.1.0', '9.0.0', '8.0.0', '7.0.0', '6.0.0', '5.0.0', '4.0.0', '3.0.0', '2.0.0', '1.1.0', '1.0.0'].includes(x.version) ||
     typeof x.seed !== 'string' ||
     x.seed !== safeGameCode(x.seed) ||
     !x.seed ||
@@ -6297,7 +6302,7 @@ function readRun(raw, seed) {
     x.moves.some((d) => !d || typeof d !== 'object')
   )
     throw new Error('Invalid run');
-  if (![VERSION, '9.3.0', '9.2.1', '9.2.0', '9.1.0', '9.0.0', '8.0.0', '7.0.0', '6.0.0', '5.0.0'].includes(x.version)) {
+  if (![VERSION, '9.4.0', '9.3.0', '9.2.1', '9.2.0', '9.1.0', '9.0.0', '8.0.0', '7.0.0', '6.0.0', '5.0.0'].includes(x.version)) {
     x.moves = x.moves.map((d) => ({ caching: 1, compression: 1, ...d }));
   }
   const s = replay(x.seed, x.moves);
@@ -6328,6 +6333,23 @@ function budget(state, plan, n = 6, scenario = true) {
     stop: s.cash < 0,
     value: finalScore(s).equityValue,
   };
+}
+
+// Defer one change, not the entire plan. Other orders execute once, now.
+// Both alternatives include this month and close on the same calendar date.
+function delayComparison(state, now, key) {
+  if (now.stop || now.rows.length<2) return null;
+  const {month,d}=now.rows[0];
+  const before=state.policy[key] ?? ACTIONS[key];
+  if (d[key]===before) return null;
+  const first=step(state,{...d,[key]:before},true);
+  if (first.state.done) return {sale:month};
+  const rest=budget(first.state,{[key]:d[key]},now.rows.length-1);
+  if (rest.rows[0].d[key]!==d[key]) return null;
+  const through=rest.rows.at(-1).month;
+  if (rest.stop) return {sale:through};
+  const later=first.report.profit+rest.profit;
+  return {from:month,through,now:now.profit,later,delta:later-now.profit};
 }
 
 // Only numeric fields and fixed headers. The challenge code stays in the filename.
@@ -6594,14 +6616,11 @@ function purchaseQuotes(state, plan, units) {
 }
 
 // Compare like with like. Re-price BOTH plans on each demand draw. With no
-// edits after M1 we compare levels instead of manufacturing a decision.
+// edits, compare the actual plan against its pre-turn forecast, even in M1.
 function decisionGap(start, actual) {
   const edits = differences(start, actual);
-  const keptNight = !start.month && !edits.length;
-  const compare = edits.length || keptNight;
-  const base = keptNight ? {night: 30} : {};
   const pair = (r, forecast) => {
-    const b = compare ? step(start, base, forecast).report : null;
+    const b = edits.length ? step(start, {}, forecast).report : null;
     const diff = key => r[key] - (b?.[key] ?? 0);
     const cloud = diff('standby') + diff('cloudCost');
     return {
@@ -6617,7 +6636,7 @@ function decisionGap(start, actual) {
   const observed = pair(actual, false);
   const drivers = ['revenue', 'cloud', 'other', 'tax'].map(key =>
     ({key, delta: observed[key] - expected[key]})).sort((a,b) => Math.abs(b.delta)-Math.abs(a.delta));
-  return { edits, keptNight, expected, observed, drivers, gap: observed.profit - expected.profit };
+  return { edits, expected, observed, drivers, gap: observed.profit - expected.profit };
 }
 
 // Compare two actual reports before looking at forecast error. Thresholds
@@ -7761,11 +7780,14 @@ function profitBridge(r, base) {
     .filter((x) => Math.abs(x.change) > 1e-8)
     .sort((a, b) => Math.abs(b.change) - Math.abs(a.change));
 }
+// Served tasks, successes and requests are stored in millions.
+const thousands = millions => millions * 1000;
+const revenuePerThousand = r => r.filled ? r.revenue/thousands(r.filled) : 0;
 function ledgerTable(r, unit) {
   const scale = {
-    success: r.success * 1000,
-    task: r.filled * 1000,
-    request: r.requests * 1000,
+    success: thousands(r.success),
+    task: thousands(r.filled),
+    request: thousands(r.requests),
     tokens: r.input + r.output,
     hour: r.hours,
     total: 1,
@@ -7936,6 +7958,21 @@ function valueDate(month) {
     say(`Оценка на М${month}`, `Equity at M${month}`);
 }
 
+// Fix the end date, keep all other edits and show the two absolute totals.
+// A forced sale is not comparable to a complete forecast.
+function leaseTiming(s,future) {
+  const timing=delayComparison(s,future,'rent');
+  if (!timing) return '';
+  if (timing.sale) return `<div class="fine lease-timing">${say(
+    `При переносе аренды на месяц придётся продать компанию в М${timing.sale}.`,
+    `Waiting a month to lease forces a sale in M${timing.sale}.`)}</div>`;
+  const {from,through,now,later,delta}=timing;
+  return `<div class="live-bill lease-timing">
+    <div>${say('Прибыль','Net income')} M${from}–${through} · ${say('старт аренды','lease start')}</div>
+    <div><span>M${from} <b>${dollarsExact(now)}</b></span> → <span>M${from+1} <b>${dollarsExact(later)}</b></span></div>
+    ${say('Эффект отсрочки на месяц','Impact of waiting one month')} ${colored(delta)}</div>`;
+}
+
 function scenarioTable(start, r, key, fact, horizon, measure = 'profit') {
   const valid = (k) =>
     (!SWITCHES[k] || switchReady(start, k)) &&
@@ -8009,7 +8046,7 @@ function scenarioTable(start, r, key, fact, horizon, measure = 'profit') {
     .filter(valid)
     .map((k) => `<option value="${k}" ${k === key ? 'selected' : ''}>${names[k]}</option>`)
     .join('')}</select>
-  ${period}<div class="scenario linehead"><span>${say('Решение', 'Choice')}</span><span>${fact ? say('Загр.', 'Load') : '−18%'}</span><span>${fact ? t('profit') : say('База', 'Base')}</span><span>${fact ? t('cash') : '+18%'}</span></div>${rows}<p class="fine">${caption}</p>`;
+  ${period}${key==='rent' && baseline && r.d.rent ? leaseTiming(start,baseline) : ''}<div class="scenario linehead"><span>${say('Решение', 'Choice')}</span><span>${fact ? say('Загр.', 'Load') : '−18%'}</span><span>${fact ? t('profit') : say('База', 'Base')}</span><span>${fact ? t('cash') : '+18%'}</span></div>${rows}<p class="fine">${caption}</p>`;
 }
 const unitKeys = () => ({
   success: say('1 000 решённых задач', '1,000 successful tasks'),
@@ -8077,6 +8114,11 @@ function investmentTrail(s, through, focus) {
   );
 }
 
+function unitRevenueLine(prev,r) {
+  const unit=x=>usd(revenuePerThousand(x),2);
+  return say('Выручка за 1 000 задач','Revenue per 1,000 tasks')+' '+unit(prev)+' → '+unit(r);
+}
+
 function monthlyHeadline(start, r) {
   const prev = start.history.at(-1);
   const change = materialChange(prev,r);
@@ -8097,8 +8139,7 @@ function monthlyHeadline(start, r) {
   if (driver.key !== 'revenue' && Math.abs(driver.delta) >= 5000)
     facts.push(say('Вклад в изменение прибыли','Profit driver')+' · '+t(driver.key)+' '+colored(driver.delta));
   if (filled <= -.1 && revenue >= 0 && prev.filled && r.filled) {
-    const unit = x => usd(1000*x.revenue/x.filled,2);
-    facts.push(say('Выручка за 1 000 задач','Revenue per 1,000 tasks') + ' ' + unit(prev) + ' → ' + unit(r));
+    facts.push(unitRevenueLine(prev,r));
   } else if (revenue <= -.1 || filled <= -.1) facts.push(marketPosition(r));
   return { kind, lead:`<b>${reason[kind]}</b> · ${comparison}<br>${t('profit')} ${usd(prev.profit)} → ${usd(r.profit)}`,
     why:facts.join('<br>') };
@@ -8146,7 +8187,7 @@ function decisionInsight(edits,a,b,drivers,gap) {
     // Realized revenue per task includes discounts, service credits and mix.
     // Avoid attributing its movement to a particular tariff without evidence.
     if ([a.r,a.b,b.r,b.b].every(x=>x.filled>0)) {
-      const rate=x=>x.revenue/(1000*x.filled);
+      const rate=revenuePerThousand;
       const change=x=>rate(x.r)-rate(x.b);
       if (Math.abs(change(b)-change(a))>=.005)
         return say('Δ выручки за 1 000 задач','Revenue impact per 1,000 tasks')+
@@ -8170,12 +8211,29 @@ function decisionInsight(edits,a,b,drivers,gap) {
 }
 
 
+// A month-over-month change and a decision's incremental effect can
+// point in opposite directions. Both comparisons use the same actual P&L.
+function opposingResults(prev,r,a,b,edits,comparison,headline) {
+  if (!prev || !b.b) return '';
+  const trend=r.profit-prev.profit;
+  if (Math.round(trend)*Math.round(b.profit)>=0) return '';
+  const pct=prev.profit>0 && r.profit>=0 ? Math.round(100*trend/prev.profit) : 0;
+  const change=pct ? (pct>0?'+':'')+num(pct)+'%' : colored(trend);
+  const oldRate=edits.length===1 && ['input','output','night','batchDeal'].includes(edits[0].key);
+  const base=oldRate ? say('Прибыль по старому тарифу','Profit at the previous rate') : say('Прибыль по прежнему плану','Profit under the previous plan');
+  const volume=prev.filled && r.filled && r.filled<=.9*prev.filled && r.revenue>=prev.revenue
+    ? `<p class="receipt-impact">${say('Обслужено задач','Tasks served')} −${rateText(1-r.filled/prev.filled,0)}<br>${unitRevenueLine(prev,r)}</p>` : '';
+  const title=headline?.kind==='loss' ? say('Компания перешла в убыток','The company swung to a loss') :
+    headline?.kind==='recovery' ? say('Компания вышла из убытка','Back in profit') : t('profit');
+  return `<div class="profit-contrast"><b>${title} · M${prev.month} → M${r.month}</b><br>${dollarsExact(prev.profit)} → ${dollarsExact(r.profit)} (${change})
+    <p class="discovery"><b>${comparison}</b><br>${base} <b>${dollarsExact(b.b.profit)}</b><br>${say('Эффект','Impact')} ${colored(b.profit)} · ${say('прогноз','forecast')} ${colored(a.profit)}</p>${volume}</div>`;
+}
+
 function gapExplanation(start, r) {
-  const { edits, keptNight, expected: a, observed: b, drivers, gap } = decisionGap(start,r);
+  const { edits, expected: a, observed: b, drivers, gap } = decisionGap(start,r);
   const effect = !!b.b;
-  const night = edits.some(x => x.key === 'night') || keptNight;
-  const topic = keptNight ? say('Полная цена против скидки 30%', 'Full price vs 30% off')
-    : !edits.length ? t('profit')
+  const night = edits.some(x => x.key === 'night');
+  const topic = !edits.length ? t('profit')
     : edits.length > 1 ? say('Все изменения', 'Combined changes')
     : edits[0].key === 'project' ? readSetting('project',edits[0].after)
     : controlNames()[edits[0].key] + ' · ' + readSetting(edits[0].key, edits[0].after);
@@ -8185,7 +8243,7 @@ function gapExplanation(start, r) {
   };
   const quantity = n => num(n,2) + say(' млн','M');
   const changeQty = n => (n >= .005 ? '+' : '') + quantity(n);
-  const against = keptNight ? 30 : start.policy.night;
+  const against = start.policy.night;
   const singleNight = night && edits.length === 1;
   const incremental = singleNight && against > 0;
   // Levels use actual and expected results for the same plan. Differences
@@ -8203,12 +8261,12 @@ function gapExplanation(start, r) {
       ` You served ${Math.abs(volume)}% ${volume>0?'more':'fewer'} tasks.`) : '');
   const company = `<div class="company-result"><b>M${r.month} · ${t('profit')}</b>
     <span>${say('Прогноз','Forecast')} ${colored(a.r.profit)} → ${say('факт','actual')} ${colored(r.profit)}</span></div>`;
-  const comparison = singleNight || keptNight
+  const comparison = singleNight
     ? say(`Скидка ${r.d.night}% против ${against}%`, `${r.d.night}% off vs ${against}%`)
     : edits.length===1 && edits[0].key in start.policy
       ? controlNames()[edits[0].key] + ' · ' + readSetting(edits[0].key,edits[0].before) + ' → ' + readSetting(edits[0].key,edits[0].after)
       : topic;
-  const lead = keptNight ? `<b>${say('План без изменений','Plan unchanged')}</b>` : effect ? `<b>${comparison}</b> · ${say('Δ прибыли','Δ net income')}<br>
+  const lead = effect ? `<b>${comparison}</b> · ${say('Δ прибыли','Δ net income')}<br>
     ${say('Прогноз','Forecast')} ${colored(a.profit)} → ${say('факт','actual')} ${colored(b.profit)}` : company;
   const why = [];
   if (singleNight && a.added >= .005) {
@@ -8263,7 +8321,7 @@ function gapExplanation(start, r) {
     ${night ? row(say('Перенос на ночь','Shifted to night'),a.r.moved,b.r.moved,quantity) +
       row(say('Всего новых','Total new'),a.r.added,b.r.added,quantity) : ''}
     ${row(say('Всего обслужено','Total served'),a.r.filled,b.r.filled,quantity)}
-    ${effect ? row(singleNight || keptNight ? say('База · скидка ','Base · discount ')+against+'%' : say('К прежнему плану','Vs previous plan'),
+    ${effect ? row(singleNight ? say('База · скидка ','Base · discount ')+against+'%' : say('К прежнему плану','Vs previous plan'),
       say('Прогноз','Forecast'),say('Факт','Actual'),v=>v) +
       (night ? row(say('Δ переноса','Δ shifted'),a.moved,b.moved,changeQty) +
         row(say('Δ новых','Δ new'),a.added,b.added,changeQty) +
@@ -8274,14 +8332,14 @@ function gapExplanation(start, r) {
     ${Object.keys(labels).map(k=>row(k==='cloud' && !effect ? say('Облако','Cloud') : labels[k],a[k],b[k])).join('')}
     ${effect ? row(heading,a.profit,b.profit) : ''}
     </div><p class="fine">${say('Прибыль к прогнозу','Net income vs forecast')} ${colored(miss)}.
-    ${effect ? say('Эффект решения к прогнозу','Decision impact vs forecast') + ' ' + colored(gap) + '.' : ''} ${keptNight
-      ? say('Альтернатива — скидка 30% ночью.','The alternative offers 30% off overnight.')
-      : effect ? say('В каждом столбце сравниваем два плана при одинаковых внешних условиях.','Each column compares the two plans under the same market conditions.')
+    ${effect ? say('Эффект решения к прогнозу','Decision impact vs forecast') + ' ' + colored(gap) + '.' : ''} ${effect ? say('В каждом столбце сравниваем два плана при одинаковых внешних условиях.','Each column compares the two plans under the same market conditions.')
       : say('Один план при прогнозном и фактическом спросе.','The same plan under forecast and actual demand.')}
     ${say('Экономия со знаком плюс.','Savings are positive.')}</p>`;
   const headline = monthlyHeadline(start,r);
   const insight = decisionInsight(edits,a,b,drivers,gap);
-  return { lead, insight, why: why.join(' '), detail, company, reason, effect, surprise, planNote, relief, edits, keptNight, base: b.b, headline };
+  const contrast=opposingResults(start.history.at(-1),r,a,b,edits,comparison,headline);
+  const reversal=Math.round(a.profit)*Math.round(b.profit)<0;
+  return { lead, contrast, reversal, insight, why: why.join(' '), detail, company, reason, effect, surprise, planNote, relief, edits, base: b.b, headline };
 }
 
 // A condensed statement for the unopened ledger. Every line reconciles
@@ -8352,9 +8410,10 @@ function deskView(s, prior, pred, key, view) {
     unit = view.unit || 'success';
   const changes = differences(start, r);
   const old = step(start, {}, !fact).report;
-  const base = fact && !changes.length && month > 1 ? s.history[month - 2] : old;
+  const unchanged = fact && !changes.length;
+  const base = unchanged ? step(start,r.d,true).report : old;
   const cmp =
-    base !== old ? say('К прошлому месяцу', 'Vs last month') : say('Без изменений плана', 'Unchanged plan');
+    unchanged ? say('Прогноз до хода', 'Original forecast') : say('Без изменений плана', 'Unchanged plan');
   let body = '';
   if (pane === 'summary') body = businessSummary(r);
   else if (pane === 'unit') {
@@ -8403,16 +8462,15 @@ function deskView(s, prior, pred, key, view) {
     if (start.month) comparisons.prev = say('Прошлый месяц', 'Previous month');
     if (fact) comparisons.forecast = say('Прогноз до хода', 'Original forecast');
     for (const c of changes) comparisons[c.key] = say('Без решения · ', 'Without · ') + t(c.key);
-    comparisons.alt = r.d.night
-      ? say('Без ночной скидки', 'Full night price')
-      : say('Скидка 30% ночью', '30% off at night');
+    if (r.d.night) comparisons.alt = say('Без ночной скидки', 'Full night price');
+    else if (start.policy.night) comparisons.alt = say(`Прежняя скидка ${start.policy.night}%`,`Previous discount of ${start.policy.night}%`);
     let which = view.comparison;
     if (!Object.prototype.hasOwnProperty.call(comparisons, which))
-      which = changes.length ? 'plan' : start.month ? 'prev' : 'alt';
+      which = unchanged ? 'forecast' : !changes.length && start.month ? 'prev' : 'plan';
     let check = old;
     if (which === 'prev') check = start.history[start.month - 1];
-    if (which === 'forecast') check = step(start, r.d, true).report;
-    if (which === 'alt') check = step(start, { ...r.d, night: r.d.night ? 0 : 30 }, !fact).report;
+    if (which === 'forecast') check = unchanged ? base : step(start, r.d, true).report;
+    if (which === 'alt') check = step(start, { ...r.d, night: r.d.night ? 0 : start.policy.night }, !fact).report;
     const change = changes.find((x) => x.key === which);
     if (change) check = step(start, { ...r.d, [which]: change.before }, !fact).report;
     body =
@@ -8436,7 +8494,7 @@ function deskView(s, prior, pred, key, view) {
   }
   if (pane === 'effect' && fact) {
     const gap = gapExplanation(start,r);
-    body = `${gap.headline ? `<div class="month-alert">${gap.headline.lead}<p>${gap.headline.why}</p></div>` : ''}
+    body = `${gap.contrast || (gap.headline ? `<div class="month-alert">${gap.headline.lead}<p>${gap.headline.why}</p></div>` : '')}
       <details class="gap-archive"><summary>${say('Прогноз и факт','Forecast vs actual')} · M${month}</summary>
       ${gap.effect ? gap.company + '<p>'+gap.reason+'</p>' : ''}<p>${gap.lead}</p>${gap.insight ? `<p>${gap.insight}</p>` : ''}<p>${gap.why}</p>${gap.detail}</details>` + body;
   }
@@ -8782,22 +8840,12 @@ function decisionScene(s, r, key, view, alt, future, without) {
           : say('Запуск', 'Launch');
     const each = future.rows;
     let wait = '';
-    if (lead && ['project', 'buy'].includes(key) && each.length > 1 && !future.stop) {
-      const first = step(s, { ...r.d, [key]: 0 }, true);
-      if (first.state.done) {
-        wait = say('Без вложения в этом месяце не хватит денег.', 'Skipping this investment causes a cash shortfall.');
-      } else {
-        const delayed = budget(first.state, { [key]: r.d[key] }, each.length - 1);
-        wait = delayed.stop
-          ? say('При отсрочке на месяц не хватит денег.', 'A one-month delay leads to a cash shortfall.')
-          : message(
-              say('Прибыль против отсрочки на месяц', 'Profit vs one-month delay') +
-                ' · ' +
-                each.length +
-                say(' мес.', ' mo'),
-              colored(future.profit - first.report.profit - delayed.profit),
-            );
-      }
+    if (lead && ['project','buy'].includes(key)) {
+      const timing=delayComparison(s,future,key);
+      if (timing) wait = timing.sale
+        ? say(`При отсрочке не хватит денег в М${timing.sale}.`,`Waiting a month causes a cash shortfall in M${timing.sale}.`)
+        : message(say('Прибыль против отсрочки на месяц','Profit vs one-month delay')+
+            ' · '+each.length+say(' мес.',' mo'),colored(-timing.delta));
     }
     let impact = '';
     if (lead && future.rows[lead] && without.rows[lead] && ['project', 'buy'].includes(key)) {
@@ -8900,7 +8948,8 @@ function linkExplanation(s, r, alt, key, future, without, alert, stress, preview
       ? say('Меньше GPU или кредит?', 'Fewer GPUs or a loan?')
       : say('Сравнить варианты финансирования', 'Compare financing options')} ↗</button>`
     : '';
-  return sums + risk + individual + warning + late + preview + order + compare + notice + stressLine;
+  const timing = key==='rent' && r.d.rent ? leaseTiming(s,future) : '';
+  return sums + risk + individual + warning + late + timing + preview + order + compare + notice + stressLine;
 }
 
 function pairOptions(s, r, key) {
@@ -9539,7 +9588,6 @@ function compareTopics(s,r,primary,secondary) {
   if (s.month>=5) {
     const base=budget(s,{});
     const options = [primary,secondary].filter(Boolean);
-    const later = base.stop || base.rows.length < 2 ? null : step(s,{},true).state;
     const trials = [];
     let worth = null, earnings = null;
     for (const key of options) {
@@ -9550,7 +9598,7 @@ function compareTopics(s,r,primary,secondary) {
         const test = budget(s,{[key]:value});
         if (test.stop || test.rows[0].d[key] !== value) continue;
         const probe = { key, value, profit:test.profit, equity:test.value };
-        if (!best || probe.profit > best.profit) best = probe;
+        if (!best || test.profit > best.profit) best = test;
         if (probe.equity > (worth?.equity ?? base.value)) worth = probe;
         if (probe.profit > (earnings?.profit ?? base.profit)) earnings = probe;
       }
@@ -9558,13 +9606,10 @@ function compareTopics(s,r,primary,secondary) {
       // No profit comparison to an incomplete plan that ended in a sale.
       const gain = base.stop ? 0 : best.profit-base.profit;
       if (!base.stop && gain < 7500) continue;
-      // Same end date. A postponed contract faces next month's quote.
-      let delay = 0;
-      if (later) {
-        const deferred = budget(later,{[key]:best.value},base.rows.length-1);
-        delay = deferred.stop || deferred.rows[0].d[key] !== best.value ? gain :
-          Math.max(0,best.profit - r.profit - deferred.profit);
-      }
+      // Preserve the signed cost of waiting. A negative cost means waiting
+      // earns more. This diagnostic never determines which topic appears.
+      const timing = key===primary && !base.stop ? delayComparison(s,best,key) : null;
+      const delay = timing?.delta == null ? null : -timing.delta;
       const binding = ['project','buy','deal','rent'].includes(key);
       trials.push({key,gain,delay,binding});
     }
@@ -10003,9 +10048,7 @@ function nightResult(r, alt) {
       ? say('прибыль не изменилась бы', 'profit would be unchanged')
       : say(`на ${amount} ${less ? 'больше' : 'меньше'}`, `${amount} ${less ? 'more' : 'less'}`);
   return (
-    (r.d.night
-      ? say(`Скидка — ${r.d.night}%. Без неё`, `You offered ${r.d.night}% off. At full price,`)
-      : say('Цена осталась прежней. Со скидкой 30%', 'At a 30% discount,')) +
+    say(`Скидка — ${r.d.night}%. Без неё`, `You offered ${r.d.night}% off. At full price,`) +
     say(` прибыль составила бы ${profit} (${outcome}).`, ` profit would have been ${profit} (${outcome}).`)
   );
 }
@@ -10019,10 +10062,10 @@ function nightBreakdown(r) {
 
 function receipt(s, prior, marketOffset = null) {
   const r = s.history[s.month - 1];
-  const { lead, insight, why, detail, edits, keptNight, base, headline, company, reason, effect, surprise, planNote, relief } = gapExplanation(prior,r);
-  const singleNight = keptNight || edits.length === 1 && edits[0].key === 'night' && !prior.policy.night;
-  const context = singleNight ? nightResult(r,base) + ' ' + nightBreakdown(keptNight ? base : r)
-    : base ? say(`Без изменений плана прибыль составила бы ${whole(base.profit)}, остаток денег — ${whole(base.cash)}.`,
+  const { lead, contrast, reversal, insight, why, detail, edits, base, headline, company, reason, effect, surprise, planNote, relief } = gapExplanation(prior,r);
+  const singleNight = edits.length === 1 && edits[0].key === 'night' && !prior.policy.night;
+  const context = singleNight ? nightResult(r,base) + ' ' + nightBreakdown(r)
+    : !base && !prior.month ? '' : base ? say(`Без изменений плана прибыль составила бы ${whole(base.profit)}, остаток денег — ${whole(base.cash)}.`,
       `With the previous plan, net income would have been ${whole(base.profit)} and closing cash ${whole(base.cash)}.`)
     : say('Изменение прибыли за месяц ', 'Change in net income from last month ') +
         amountDelta(r.profit - prior.history.at(-1).profit) + '.';
@@ -10047,24 +10090,24 @@ function receipt(s, prior, marketOffset = null) {
 
   const impact = decisionResult(r,base,edits);
   const cashLine = cashTiming(prior,r,true);
-  const main = headline
+  const main = contrast || (headline
     ? `<p class="receipt-impact">${headline.lead}</p><p class="gap-reason">${headline.why}</p>`
     : company + (insight && !surprise ? '' : `<p class="gap-reason${!surprise && effect ? ' secondary-reason' : ''}">${reason}${surprise ? ' '+planNote : ''}</p>`) +
-      (effect ? `<p class="receipt-impact">${lead}</p>` : '');
+      (effect ? `<p class="receipt-impact">${lead}</p>` : ''));
   return `${market}<section class="receipt" data-event="${headline?.kind || (surprise?'miss':'forecast')}" aria-label="${t('actual')}">
-    ${main}${insight ? `${headline ? `<p class="receipt-impact">${lead}</p>` : ''}<p class="discovery">${insight}</p>` : ''}
-    ${impact && !insight && ((!headline && !surprise) || r.capex || r.research) ? `<p class="decision-result" data-order="${!!(r.capex || r.research)}">${impact}</p>` : ''}${relief ? `<p class="gap-reason relief">${relief}</p>` : ''}${launched}
-    ${headline || surprise || insight || r.capex ? '' : cashLine}
+    ${main}${insight && (!contrast || reversal) ? `${headline && !contrast ? `<p class="receipt-impact">${lead}</p>` : ''}<p class="discovery">${insight}</p>` : ''}
+    ${impact && !contrast && !insight && ((!headline && !surprise) || r.capex || r.research) ? `<p class="decision-result" data-order="${!!(r.capex || r.research)}">${impact}</p>` : ''}${relief ? `<p class="gap-reason relief">${relief}</p>` : ''}${launched}
+    ${headline || surprise || contrast || insight || r.capex ? '' : cashLine}
     <button class="quiet fact-link" data-fact-ledger>${say('Разобрать прибыль', 'Profit drivers')} ↗</button><details><summary>${headline ? say('Прогноз и факт','Forecast vs actual') : say('Подробнее', 'Details')}${market ? `<span class="market-hint"> · ${t('market')}</span>` : ''}</summary>
-    ${headline ? company + `<p>${reason}</p>` + (effect && !insight ? `<p>${lead}</p>` : '') : ''}
-    ${!headline && !surprise ? `<p class="${insight ? 'insight-detail' : 'brief-reason'}">${reason}</p>` : ''}
+    ${contrast ? company + `<p>${reason}</p>` + (headline ? `<p>${headline.why}</p>` : '') + (insight && !reversal ? `<p>${insight}</p>` : '')
+      : headline ? company + `<p>${reason}</p>` + (effect && !insight ? `<p>${lead}</p>` : '') : ''}
+    ${!contrast && !headline && !surprise ? `<p class="${insight ? 'insight-detail' : 'brief-reason'}">${reason}</p>` : ''}
     ${relief ? `<p class="brief-reason">${relief}</p>` : ''}
     ${effect && why ? `<p>${why}</p>` : ''}
     ${market ? `<div class="brief-reason market-note">${market}</div>` : ''}
-    ${impact ? `<p class="${insight ? 'insight-detail' : 'impact-detail'}">${impact}</p>` : ''}${headline || surprise || insight || r.capex ? cashLine : `<div class="cash-detail">${cashLine}</div>`}
-    ${keptNight ? `<p>${say('Сравнение с ночной скидкой 30%','Compared with 30% off overnight')}</p>` : ''}
+    ${impact ? `<p class="${insight || contrast ? 'insight-detail' : 'impact-detail'}">${impact}</p>` : ''}${headline || surprise || contrast || insight || r.capex ? cashLine : `<div class="cash-detail">${cashLine}</div>`}
     ${incomeBridge(trend,r,base,edits)}
-    ${detail}<p>${context}</p>
+    ${detail}${context ? `<p>${context}</p>` : ''}
     <button class="quiet" data-action="inspect">${say('Открыть отчёт за месяц', 'View monthly report')} →</button></details>
     </section>`;
 }
@@ -10170,7 +10213,9 @@ function brief(s, prior, r, key, stored, view = {}) {
     `В начале месяца лучший прогноз по этой настройке давал ещё ${usd(pick.gain)} прибыли за ${pick.months} мес.`,
     `At the start of the month, the best option for this setting projected up to ${usd(pick.gain)} more in net income over ${pick.months} ${pick.months===1?'month':'months'}.`)
     + (pick.binding ? say(' После подтверждения отменить решение нельзя.', ' Once you close the month, this order is binding.') : '')
-    + (pick.delay >= 7500 && pick.months > 1 ? say(' Отсрочка на месяц снижает ожидаемый эффект.', ' A one-month delay reduces the expected gain.') : '') : '';
+    + (key!=='rent' && Math.abs(pick.delay)>=7500 ? say(
+        ` При старте на месяц позже прибыль за тот же период изменилась бы на ${deltaText(-pick.delay)}.`,
+        ` Starting a month later would change net income over the same period by ${deltaText(-pick.delay)}.`) : '') : '';
   const expiring = totalOf(s.leases, x=>x.end===r.month?x.units:0);
   const also = nextTopic==='rent' && expiring
     ? say(`Вернёшь ${expiring} GPU`,`Return ${expiring} GPUs`)

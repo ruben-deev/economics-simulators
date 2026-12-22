@@ -36,7 +36,7 @@ test('A 9.2 save and a single M10 edit reproduce the two reference equity values
   for (const target of [2187454,3554523]) {
     if(target===3554523) moves[9]={project:5};
     const s = replay('2026-w52',moves);
-    for (const version of ['9.2.0','9.2.1','9.3.0']) {
+    for (const version of ['9.2.0','9.2.1','9.3.0','9.4.0']) {
       const old = {...JSON.parse(exportRun(s)),version};
       assert.deepEqual(readRun(JSON.stringify(old)),s);
     }

@@ -137,7 +137,7 @@ try {
           }
           if(i===23) {
             const log = await read();
-            const old = {...log,log:JSON.stringify({...JSON.parse(log.log),version:'9.3.0'})};
+            const old = {...log,log:JSON.stringify({...JSON.parse(log.log),version:'9.4.0'})};
             await load(old);
             assert.equal(JSON.parse((await read()).log).moves.length,23);
             const mobile=await p.context().newCDPSession(p);
@@ -201,6 +201,31 @@ try {
         }
         await p.goto(url+seed);
         console.log('Verified control, M10 replay, save upgrade, safe area and exits',lang);
+      }
+      // Exercise the post-turn summary and both lease start dates without network access.
+      if ([320,360,1366].includes(width)) {
+        await load(saved(replay(seed,[{}])));
+        assert.doesNotMatch(await p.innerText('.receipt'),/30%/);
+        await p.click('[data-fact-ledger]');
+        assert.equal(await p.inputValue('[data-comparison]'),'forecast');
+        await snap('first-forecast');
+        await load(saved(replay(seed,[{output:80},{output:145}])));
+        const line=await p.innerText('.profit-contrast');
+        assert.match(line.replace(/[\s,]/g,''),/24092.*33025.*37%.*44425.*−\$11400/);
+        assert.match(line,/\$1[,.]67.*\$2[,.]43/);
+        await snap('price-contrast');
+        await load(saved(replay(seed,[{burst:24},{night:15},{project:2},{},{}])));
+        await p.selectOption('#guide-choice','32');
+        const timing=p.locator('.choice .lease-timing');
+        const leaseText=await timing.innerText();
+        assert.match(leaseText.replace(/[\s,]/g,''),/M6–11.*456414.*480652.*\+\$24238/);
+        await snap('rent-start');
+        await timing.scrollIntoViewIfNeeded();
+        await snap('rent-detail');
+        await p.click('.forehead [data-drill=scenarios]');
+        await p.click('[data-horizon="6"]');
+        assert.equal(await p.innerText('.ledger .lease-timing'),leaseText);
+        await snap('rent-options');
       }
       await load(saved(replay(seed,[{burst:24},{night:15}])));
       await snap('discovery');
@@ -276,5 +301,5 @@ try {
   assert.deepEqual(report.filter(row=>row.start && row.start[1]>row.height),[]);
   assert.deepEqual(report.filter(row=>row.bar&&row.play[1]>row.viewport[1]+1),[]);
   assert.deepEqual(report.filter(row=>row.minTarget && row.minTarget<39.9 && row.width<986).map(({width,label,small})=>[width,label,small]),[]);
-  assert.deepEqual(report.filter(row=>/^(m\d+|loss|discovery|long-receipt|project-name|opening-.+)$/.test(row.label) && row.forecast[1]>row.bar[0]+1),[]);
+  assert.deepEqual(report.filter(row=>/^(m\d+|loss|discovery|price-contrast|rent-start|long-receipt|project-name|opening-.+)$/.test(row.label) && row.forecast[1]>row.bar[0]+1),[]);
 } finally { await browser.close(); }

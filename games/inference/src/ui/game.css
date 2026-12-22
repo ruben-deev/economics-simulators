@@ -1502,3 +1502,8 @@ body:not(.is-planning) .guide {padding-top:env(safe-area-inset-top);padding-bott
   #game .final .equity-path .path-key>span {line-height:1.3}
   #game .final .restart-month {margin:4px 0;padding:9px}
 }
+
+.profit-contrast {font-size:13px;line-height:1.35;color:#e3edff}
+.profit-contrast .discovery {margin-top:4px;padding-left:9px;border-left:2px solid #6ccaba}
+.profit-contrast .discovery .up,.profit-contrast .discovery .down,.lease-timing span,.lease-timing b {white-space:nowrap}
+.lease-timing {margin-block:5px;font-size:13px;line-height:1.4;color:#d9e7fa;font-variant-numeric:tabular-nums}
