@@ -3557,7 +3557,7 @@ body.plant-mode{background:#121719}
 .f13 .xcard,.f13 .xcontext{border:0;border-radius:8px}
 .f13 .xmain{gap:10px}
 .f13 .xleft,.f13 .xright{top:90px;scrollbar-color:#58656b transparent}
-.f13 .xleft{max-height:calc(100dvh - 106px);padding:0 12px 10px}
+.f13 .xleft{max-height:calc(var(--screen-height,100vh) - 106px);padding:0 12px 10px}
 .f13 .xleft .xrail{top:0;padding:7px 0;background:var(--paper);border-bottom:1px solid var(--edge)}
 .f13 .xleft .xrail .xbetween{background:var(--paper);font-size:16px}
 .f13 .xleft .xgroup{color:#b4c3c9;letter-spacing:.11em}
@@ -3573,7 +3573,7 @@ body.plant-mode{background:#121719}
 .f13 .line13[data-on=true]{color:#ffb38b;box-shadow:inset 3px 0 #ff875a}
 .f13 .line13[data-on=true] b{color:#ffb38b}
 .f13 .line13[aria-pressed=true]{background:#334046}
-.f13 .line13:has(.tick13){padding-bottom:14px}
+.f13 .line13[data-x=input],.f13 .line13[data-x=output]{padding-bottom:14px}
 .f13 .tick13{position:absolute;bottom:5px;left:6px;right:6px;background:#3e4b51;height:2px}
 .tick13 u,.tick13 i{position:absolute;top:-2px;height:6px;width:7px;border-radius:2px;transform:translateX(-50%);background:#abceff}
 .tick13 i{width:2px;background:#ff985e;top:-4px;height:10px}
@@ -3594,7 +3594,7 @@ body.plant-mode{background:#121719}
 .banks13 button span{display:flex;align-items:center;justify-content:space-between}
 .banks13 i{display:block;height:5px;background:#c5d2dd;margin:4px 0 0}
 .banks13 i u{display:block;height:100%;background:var(--bank)}
-.banks13 button:has(i) span:before{content:'';display:block;width:8px;height:8px;background:var(--bank);margin-right:6px;border-radius:2px}
+.banks13 button.bank13 span:before{content:'';display:block;width:8px;height:8px;background:var(--bank);margin-right:6px;border-radius:2px}
 .banks13 button b{margin-left:auto}
 .f13 .machine13 .neg{color:#ae3f20}
 .axis13{font-size:12px;color:#4b606f;padding:6px 15px}
@@ -3663,14 +3663,14 @@ body.plant-mode{background:#121719}
 .effect13 b{white-space:nowrap}
 .history13 .bars13{height:81px}
 @media(min-width:1040px){
-  .f13 .xright .xcontext{max-height:calc(100dvh - 201px)}
+  .f13 .xright .xcontext{max-height:calc(var(--screen-height,100vh) - 201px)}
 }
 @media(min-width:1040px) and (max-width:1250px){
  .f13 .xtop{gap:13px}.f13 .market13{gap:9px}.f13 .xgrid{gap:10px;grid-template-columns:216px minmax(0,1fr) 292px}.f13 .xleft{padding-inline:7px}
 }
 @media(max-height:790px) and (min-width:1040px){
  .f13 .xtop{min-height:62px;margin-bottom:9px}.f13 .xleft,.f13 .xright{top:72px}
- .f13 .xleft{max-height:calc(100dvh - 80px)}.f13 .xmain{gap:6px}
+ .f13 .xleft{max-height:calc(var(--screen-height,100vh) - 80px)}.f13 .xmain{gap:6px}
  .f13 .xclient{padding-block:4px;min-height:36px}.f13 .plant13{height:150px}.f13 .xcalendar{padding-bottom:4px}.f13 .line13{padding-block:4px}
 }
 
@@ -3689,7 +3689,7 @@ body.plant-mode{background:#121719}
 .plant-mode .exit-price strong{color:#8ce5c5;letter-spacing:-.04em}
 .plant-mode .closing .turn-line{border-color:#495354}
 .f13 .race13{background:#233537}
-.f13 .xcontext:has(.xproject[aria-pressed=true]) .xchoices{margin-top:4px}
+.f13 .xcontext[data-project=true] .xchoices{margin-top:4px}
 .f13 .line13:not(:disabled):hover{background:#344146}
 .f13 .xcontext .xlink{line-height:1.28}
 .f13 .effect13>.bars13{max-width:116px}
@@ -3738,8 +3738,8 @@ body.plant-mode{background:#121719}
  .f13 .xmain>.market13{display:flex;justify-content:space-between;background:#20282b;padding:7px 12px}
  .f13 .lab13 button{min-height:40px;font-size:12px}
  .f13 .xwork{display:grid}
- .f13 .xleft,.f13 .xright{top:auto;background:var(--paper);padding:0 10px 22px;bottom:calc(95px + env(safe-area-inset-bottom));max-height:calc(100dvh - 119px - env(safe-area-inset-bottom))}
- .f13[data-side=inspect] .xright{height:calc(100dvh - 119px - env(safe-area-inset-bottom));padding:0}
+ .f13 .xleft,.f13 .xright{top:auto;background:var(--paper);padding:0 10px 22px;bottom:calc(95px + env(safe-area-inset-bottom));max-height:calc(var(--screen-height,100vh) - 119px - env(safe-area-inset-bottom))}
+ .f13[data-side=inspect] .xright{height:calc(var(--screen-height,100vh) - 119px - env(safe-area-inset-bottom));padding:0}
  .f13 .xright .xcontext{padding:0 13px 22px;overflow:visible}
  .f13 .xinspect>.xbetween{background:var(--paper);border-bottom:1px solid #495154;padding:3px 0}
  .f13 .xnav{padding-bottom:2px}
@@ -3783,7 +3783,7 @@ body.plant-mode{background:#121719}
 @media(max-width:1039px) and (max-height:480px){
  .f13 .xdock>div{width:53%;margin:0}
  .f13 .xdock .xdock-info{width:45%;float:right}
- .f13[data-side=inspect] .xright,.f13[data-side=edit] .xleft{bottom:calc(55px + env(safe-area-inset-bottom));height:calc(100dvh - 65px);max-height:calc(100dvh - 65px)}
+ .f13[data-side=inspect] .xright,.f13[data-side=edit] .xleft{bottom:calc(55px + env(safe-area-inset-bottom));height:calc(var(--screen-height,100vh) - 65px);max-height:calc(var(--screen-height,100vh) - 65px)}
 }
 
 
@@ -3805,8 +3805,8 @@ body.plant-mode{background:#121719}
 }
 
 
-html:has(body.plant-mode){background:#121719}
-.plant-mode{min-height:100dvh}
+html.plant-root{background:#121719}
+.plant-mode{min-height:var(--screen-height,100vh)}
 .plant-mode .closing .skyline .end-market{color:#495762}
 .plant-mode .closing .continuations .again p{font-size:16px;line-height:1.45;font-weight:500}
 .plant-mode .closing .continuations .again>b{color:#ffcca9;display:block;margin:10px 0 2px;font-size:14px}
@@ -3815,7 +3815,7 @@ html:has(body.plant-mode){background:#121719}
 
 
 .f13 .axis13[data-red=false] b{color:#235346}
-.f13 .effect13:has(.drivers13){flex-wrap:wrap;row-gap:2px}
+.f13 .effect13.explained13{flex-wrap:wrap;row-gap:2px}
 .f13 .effect13 .drivers13{flex-basis:100%;margin:1px 0;color:#d1dcdf}
 .f13 .xcontext .effect13{flex-wrap:wrap}
 .f13 .xcontext .effect13>span:first-child{flex-basis:100%}
@@ -3823,7 +3823,7 @@ html:has(body.plant-mode){background:#121719}
 .f13 .xcontext .effect13 .bars13{max-width:45%}
 .f13 .xcontext .effect13{margin-bottom:5px}
 .f13 .xcontext .xbody .xevent{font-size:13px}
-.f13 .line13:not(:has(svg)) b{max-width:55%}
+.f13 .line13 span:first-child + b{max-width:55%}
 .f13 .xleft .line13 span,.f13 .xleft .line13 b{min-width:0;overflow-wrap:anywhere}
 .f13 .xline span,.f13 .xline b{min-width:0}
 .f13 .xleft section+section{padding-top:2px}
@@ -14916,7 +14916,7 @@ function fTraceRows(s){
 }
 function fTraceButton(t,commentary=''){
   const p=t.points.at(-1);
-  return `<button data-x="trace-${t.id}" class="effect13"><span>${fTitle(t)} <small>${say('Δ прибыли к повтору','Profit vs replay')} · M${p.month}</small></span>${fSeries(t)}<b>${t.turn?fNeutral(t.points[0].profit)+' → ':''}${signed(p.profit)} ↗</b>${commentary}</button>`;
+  return `<button data-x="trace-${t.id}" class="effect13${commentary?' explained13':''}"><span>${fTitle(t)} <small>${say('Δ прибыли к повтору','Profit vs replay')} · M${p.month}</small></span>${fSeries(t)}<b>${t.turn?fNeutral(t.points[0].profit)+' → ':''}${signed(p.profit)} ↗</b>${commentary}</button>`;
 }
 function fTrail(s,k){
   const all=fTraceRows(s);
@@ -14980,7 +14980,7 @@ function fPlant(s,r,v){
       <button class="view13" data-x="slot${i}" title="${say('Доля клиентов в работе GPU · по цветам на карте','GPU work by customer · colors match the market')}">${rackPlan(s,r,i)}
         <small>${xWindow(i)}${i===peak?say(' · пик',' · peak'):''}</small>
       </button>
-      <div class="banks13">${sources.map(([key,title,count,u,color])=>`<button data-x="${key}" style="--bank:${color}">
+      <div class="banks13">${sources.map(([key,title,count,u,color])=>`<button class="bank13" data-x="${key}" style="--bank:${color}">
         <span>${title} <b>${count}</b></span><i><u style="width:${100*u}%"></u></i></button>`).join('')}
         <button data-x="service"><span>${say('Очередь','Wait')} <b>${xTime(w.wait)}</b></span></button>
         <button data-x="slot${i}"><span>${say('Потери','Lost sales')} <b class="${w.loss>1?'neg':''}">${usd(w.loss)}</b></span></button>
@@ -15076,7 +15076,7 @@ function foundryFloor(s,r,v,prior,retry,lang,stored){
       </div>
       <aside class="xright">
         <section class="xplan">${badges}${hot?'<button data-x="risk" class="warn13">'+notice+' ↗</button>':''}</section>
-        <div class="xcontext">
+        <div class="xcontext" data-project="${v.key==='project'&&!!r.d.project}">
           <div class="xnav">${['overview','test','products',...(trail?['trail']:['risk'])].map((k,i)=>`<button data-x="${k}" aria-pressed="${v.key===k}">${[say('Баланс','Cash'),say('Тест','Bench'),xLabel('products'),trail?say('Эффекты','History'):say('Риск','Risk')][i]}</button>`).join('')}</div>
           ${xFocus(s,r,v,prior,stress)}
         </div>
@@ -15923,6 +15923,7 @@ function render() {
   view.offset = exercise?.moves.length || 0;
   view.origin = rematchBaseline();
   view.challenge=goalCaption();
+  document.documentElement.classList.toggle('plant-root',!!game.foundry);
   document.body.classList.toggle('plant-mode',!!game.foundry);
   view.fork = retry?.free ? retry.month : 0;
   view.retryBanner = retryBanner() || (goal!=null && !game.done ? `<div class="race-goal">${say('Цель друга','Friend’s target')} · ${usd(goal,0)}</div>` : '');

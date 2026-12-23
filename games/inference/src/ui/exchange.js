@@ -847,7 +847,7 @@ function fTraceRows(s){
 }
 function fTraceButton(t,commentary=''){
   const p=t.points.at(-1);
-  return `<button data-x="trace-${t.id}" class="effect13"><span>${fTitle(t)} <small>${say('Δ прибыли к повтору','Profit vs replay')} · M${p.month}</small></span>${fSeries(t)}<b>${t.turn?fNeutral(t.points[0].profit)+' → ':''}${signed(p.profit)} ↗</b>${commentary}</button>`;
+  return `<button data-x="trace-${t.id}" class="effect13${commentary?' explained13':''}"><span>${fTitle(t)} <small>${say('Δ прибыли к повтору','Profit vs replay')} · M${p.month}</small></span>${fSeries(t)}<b>${t.turn?fNeutral(t.points[0].profit)+' → ':''}${signed(p.profit)} ↗</b>${commentary}</button>`;
 }
 function fTrail(s,k){
   const all=fTraceRows(s);
@@ -911,7 +911,7 @@ function fPlant(s,r,v){
       <button class="view13" data-x="slot${i}" title="${say('Доля клиентов в работе GPU · по цветам на карте','GPU work by customer · colors match the market')}">${rackPlan(s,r,i)}
         <small>${xWindow(i)}${i===peak?say(' · пик',' · peak'):''}</small>
       </button>
-      <div class="banks13">${sources.map(([key,title,count,u,color])=>`<button data-x="${key}" style="--bank:${color}">
+      <div class="banks13">${sources.map(([key,title,count,u,color])=>`<button class="bank13" data-x="${key}" style="--bank:${color}">
         <span>${title} <b>${count}</b></span><i><u style="width:${100*u}%"></u></i></button>`).join('')}
         <button data-x="service"><span>${say('Очередь','Wait')} <b>${xTime(w.wait)}</b></span></button>
         <button data-x="slot${i}"><span>${say('Потери','Lost sales')} <b class="${w.loss>1?'neg':''}">${usd(w.loss)}</b></span></button>
@@ -1007,7 +1007,7 @@ function foundryFloor(s,r,v,prior,retry,lang,stored){
       </div>
       <aside class="xright">
         <section class="xplan">${badges}${hot?'<button data-x="risk" class="warn13">'+notice+' ↗</button>':''}</section>
-        <div class="xcontext">
+        <div class="xcontext" data-project="${v.key==='project'&&!!r.d.project}">
           <div class="xnav">${['overview','test','products',...(trail?['trail']:['risk'])].map((k,i)=>`<button data-x="${k}" aria-pressed="${v.key===k}">${[say('Баланс','Cash'),say('Тест','Bench'),xLabel('products'),trail?say('Эффекты','History'):say('Риск','Risk')][i]}</button>`).join('')}</div>
           ${xFocus(s,r,v,prior,stress)}
         </div>
