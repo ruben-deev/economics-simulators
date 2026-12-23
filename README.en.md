@@ -46,7 +46,7 @@ To hand games out offline, download the single-file build:
 [streaming](https://ruben-deev.github.io/economics-simulators/games/cinema/dist/kinoreka-streaming-simulator-v1.47.0.html) ·
 [ticketing](https://ruben-deev.github.io/economics-simulators/games/tickets/dist/biletville-ticketing-simulator-v1.40.0.html) ·
 [ecosystem](https://ruben-deev.github.io/economics-simulators/games/ecosystem/dist/novograd-ecosystem-simulator-v1.36.0.html) ·
-[INFERENCE](games/inference/dist/inference-ai-simulator-v12.0.0.html).
+[INFERENCE](games/inference/dist/inference-ai-simulator-v13.0.0.html).
 These are self-contained HTML files: double-click and they run with no network.
 
 **For teachers** there is a ready pack in one archive — the game, the guide in both
@@ -109,9 +109,9 @@ page on someone else's machine, with no hint as to why.
 
 # ◈ INFERENCE — AI Infrastructure Economics Simulator
 
-**INFERENCE 12.0.** Start with eight GPUs and your first API customers. The load map shows where demand exceeds capacity and when GPUs sit idle. New workloads are coming, and hardware takes two months to arrive. Who gets the spare hours? Benchmark upgrades on your order mix, set rates and decide when to charge for verified results. Maximize equity value over 36 months.
+**INFERENCE 13.0.** Start with eight GPUs and your first API customers. The load map shows where demand exceeds capacity and when GPUs sit idle. New workloads are coming, and hardware takes two months to arrive. Who gets the spare hours? Benchmark upgrades on your order mix, set rates and decide when to charge for verified results. Maximize equity value over 36 months.
 
-Manage owned GPUs, leases and on-demand capacity from the day and night views. Use Analytics to compare demand scenarios, profit, cash flow and equity value. After each turn, check how the business performed against forecast and what your changes earned under the same market conditions. Replay a missed opportunity and compare three equity paths.
+Inspect your fleet by time of day and compare the full cost of a lease with buying GPUs or using the cloud. One engineering team handles all upgrades. Starting another project delays work in progress. History lets you trace the effects of earlier decisions and replay a turning point on the same market. Version 13 has its own leaderboard. Choose Game → 12.0 to resume a version 12 save.
 
 In year two, benchmark your software on the same 16 GPUs. Compare throughput, accuracy and cost per thousand successful tasks. In year three, decide how to use the capacity you freed up. Cut the price of short requests, give the model more time to reason or handle full agent workflows.
 

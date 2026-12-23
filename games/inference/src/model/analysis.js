@@ -137,7 +137,7 @@ export function investmentEffect(state, month, key = 'project', through = state.
   }
   const { without, later } = cache.get(id);
   const name = key === 'buy' ? 'buy' : Object.keys(PROJECTS)[paid.d.project - 1];
-  const launch = month + (key === 'buy' ? 2 : PROJECTS[name][1]);
+  const launch = key==='buy' ? month+2 : (state.history[through-1]?.schedule?.find(x=>x.ordered===month)?.start ?? month+PROJECTS[name][1]);
   const cost = key === 'buy' ? paid.capex : paid.research;
   const points = [];
   let profit = 0,
@@ -295,7 +295,7 @@ export function policyWindow(state, pick, until) {
 export function exportRun(s) {
   return JSON.stringify({
     game: 'INFERENCE',
-    version: s.exchange ? VERSION : s.legacy11 ? '11.0.0' : '11.2.0',
+    version: s.foundry ? VERSION : s.exchange ? '12.0.0' : s.legacy11 ? '11.0.0' : '11.2.0',
     ...(s.serviceMode && {mode:s.lab?'lab':s.neo?'neo':'service'}),
     seed: s.seed,
     moves: s.history.map((r) => r.d),
@@ -306,7 +306,7 @@ export function readRun(raw, seed) {
   if (
     !x ||
     x.game !== 'INFERENCE' ||
-    ![VERSION, '11.2.0', '11.1.0', '11.0.0', '10.1.0', '10.0.0', '9.4.1', '9.4.0', '9.3.0', '9.2.1', '9.2.0', '9.1.0', '9.0.0', '8.0.0', '7.0.0', '6.0.0', '5.0.0', '4.0.0', '3.0.0', '2.0.0', '1.1.0', '1.0.0'].includes(x.version) ||
+    ![VERSION, '12.0.0', '11.2.0', '11.1.0', '11.0.0', '10.1.0', '10.0.0', '9.4.1', '9.4.0', '9.3.0', '9.2.1', '9.2.0', '9.1.0', '9.0.0', '8.0.0', '7.0.0', '6.0.0', '5.0.0', '4.0.0', '3.0.0', '2.0.0', '1.1.0', '1.0.0'].includes(x.version) ||
     typeof x.seed !== 'string' ||
     x.seed !== safeGameCode(x.seed) ||
     !x.seed ||
@@ -316,11 +316,11 @@ export function readRun(raw, seed) {
     x.moves.some((d) => !d || typeof d !== 'object')
   )
     throw new Error('Invalid run');
-  if (![VERSION, '11.2.0', '11.1.0', '11.0.0', '10.1.0', '10.0.0', '9.4.1', '9.4.0', '9.3.0', '9.2.1', '9.2.0', '9.1.0', '9.0.0', '8.0.0', '7.0.0', '6.0.0', '5.0.0'].includes(x.version)) {
+  if (![VERSION, '12.0.0', '11.2.0', '11.1.0', '11.0.0', '10.1.0', '10.0.0', '9.4.1', '9.4.0', '9.3.0', '9.2.1', '9.2.0', '9.1.0', '9.0.0', '8.0.0', '7.0.0', '6.0.0', '5.0.0'].includes(x.version)) {
     x.moves = x.moves.map((d) => ({ caching: 1, compression: 1, ...d }));
   }
-  if (x.mode !== undefined && !(x.mode==='service' && ['10.0.0','10.1.0','11.0.0','11.1.0','11.2.0',VERSION].includes(x.version) || x.mode==='neo' && ['10.1.0','11.0.0','11.1.0','11.2.0',VERSION].includes(x.version) || x.mode==='lab' && ['11.0.0','11.1.0','11.2.0',VERSION].includes(x.version))) throw Error('Invalid rules');
-  const s = replay({seed:x.seed,exchange:x.mode==='lab' && x.version===VERSION,serviceMode:x.mode==='service',neo:x.mode==='neo',lab:x.mode==='lab',legacy11:x.version==='11.0.0'}, x.moves);
+  if (x.mode !== undefined && !(x.mode==='service' && ['10.0.0','10.1.0','11.0.0','11.1.0','11.2.0','12.0.0',VERSION].includes(x.version) || x.mode==='neo' && ['10.1.0','11.0.0','11.1.0','11.2.0','12.0.0',VERSION].includes(x.version) || x.mode==='lab' && ['11.0.0','11.1.0','11.2.0','12.0.0',VERSION].includes(x.version))) throw Error('Invalid rules');
+  const s = replay({seed:x.seed,foundry:x.mode==='lab' && x.version===VERSION,exchange:x.mode==='lab' && [VERSION,'12.0.0'].includes(x.version),serviceMode:x.mode==='service',neo:x.mode==='neo',lab:x.mode==='lab',legacy11:x.version==='11.0.0'}, x.moves);
   // Do not trust supplied scores, descriptions or numbers. Only allowed moves.
   if (
     s.month !== x.moves.length ||
@@ -697,7 +697,7 @@ export function equityPath(s, offset = 0) {
 // Only compare observed months. Neither a forced sale nor a longer source
 // run licenses extrapolating one path to the end of the other.
 export function replayPath(s, origin, offset = 0) {
-  if (!origin || !!s.exchange!==!!origin.exchange || s.seed !== origin.seed || !!s.legacy11!==!!origin.legacy11 || !!s.lab!==!!origin.lab || !!s.neo!==!!origin.neo || !!s.serviceMode !== !!origin.serviceMode || offset > origin.month) return null;
+  if (!origin || !!s.foundry!==!!origin.foundry || !!s.exchange!==!!origin.exchange || s.seed !== origin.seed || !!s.legacy11!==!!origin.legacy11 || !!s.lab!==!!origin.lab || !!s.neo!==!!origin.neo || !!s.serviceMode !== !!origin.serviceMode || offset > origin.month) return null;
   const {player} = equityPath(s,offset);
   const through = Math.min(s.month,origin.month);
   const original = [origin.history[offset-1]?.equityValue ?? openingValue(s),
@@ -710,9 +710,66 @@ export function replayPath(s, origin, offset = 0) {
 
 // Prefill just the disputed month. Never auto-play the user's later turns.
 export function restartAt(state, choice) {
-  if (!state.done || !choice?.valid || choice.run.seed !== state.seed || !!choice.run.exchange!==!!state.exchange || !!choice.run.legacy11!==!!state.legacy11 || !!choice.run.lab!==!!state.lab || !!choice.run.neo!==!!state.neo || !!choice.run.serviceMode !== !!state.serviceMode ||
+  if (!state.done || !choice?.valid || choice.run.seed !== state.seed || !!choice.run.foundry!==!!state.foundry || !!choice.run.exchange!==!!state.exchange || !!choice.run.legacy11!==!!state.legacy11 || !!choice.run.lab!==!!state.lab || !!choice.run.neo!==!!state.neo || !!choice.run.serviceMode !== !!state.serviceMode ||
       choice.month < 1 || choice.month > state.month) throw new RangeError('Invalid replay');
   const prefix = state.history.slice(0,choice.month-1).map(r => r.d);
   const game = replay(state, prefix);
   return { game, plan: {...choice.run.history[game.month].d}, topic: choice.key };
+}
+
+// For each actual edit keep a shadow business, with the same market draws.
+// Accept the next explicit revision of a policy, but retain path dependence:
+// installed base, churn, competitors, cash and eligibility evolve separately.
+// The WeakMap is keyed only by closed reports. Drafts never advance a trace.
+const traceBook = new WeakMap();
+export function decisionTraces(state) {
+  const h=state.history;
+  if(!state.foundry||!h.length)return [];
+  if(traceBook.has(h.at(-1)))return traceBook.get(h.at(-1)).traces;
+  let idx=h.length-1;
+  while(idx>0&&!traceBook.has(h[idx-1]))idx--;
+  let {real,traces}=traceBook.get(h[idx-1])||{real:createInitialState(state),traces:[]};
+  for(;idx<h.length;idx++){
+    const a=h[idx];
+    const edits=differences(real,a).map(x=>({...x,month:a.month,id:a.month+'-'+x.key,
+      alternative:real,points:[],fcf:0,total:0,active:true}));
+    traces=traces.concat(edits).map(t=>{
+      if(t.alternative.done)return t;
+      const active=t.month===a.month || (t.active && !(t.key in ACTIONS) && a.d[t.key]===t.after);
+      const move=active?{...a.d,[t.key]:t.before}:a.d;
+      const {state:alternative,report:b}=step(t.alternative,move);
+      const gap=t.gap||Object.keys(move).find(k=>b.d[k]!==move[k]);
+      const profit=a.profit-b.profit;
+      const point={month:a.month,profit,revenue:a.revenue-b.revenue,cloud:a.cloudCost+a.standby-b.cloudCost-b.standby,
+        served:a.filled-b.filled,solved:a.success-b.success,fcf:a.fcf-b.fcf,equity:a.equityValue-b.equityValue,
+        mix:a.segments.map((x,j)=>x.filled-b.segments[j].filled)};
+      const points=t.points.concat(point);
+      const total=t.total+profit, fcf=t.fcf+point.fcf;
+      const first=points[0],prev=t.points.at(-1);
+      const threshold=Math.max(1500,Math.abs(a.revenue)*.003);
+      const flipped=first.profit*profit<0 && Math.abs(first.profit)>500 && Math.abs(profit)>threshold;
+      const turn=flipped && prev.profit*profit<=0;
+      const masked=idx>0 && a.profit>h[idx-1].profit && profit < -threshold;
+      const launch=a.schedule.some(p=>p.start===a.month&&p.ordered===t.month)&&t.key==='project';
+      const weight=(turn?6:flipped?3:1)*(masked?1.7:1)*(launch?3:1);
+      const reversal=t.reversal||((first.profit>500&&flipped)?a.month:0);
+      return {...t,points,alternative,gap,active,total,fcf,reversal,masked,turn,launch,
+        score:Math.abs(profit)*weight/(1+Math.max(0,points.length-3)*.65)};
+    });
+    real=step(real,a.d).state;
+    traceBook.set(a,{real,traces});
+  }
+  return traces;
+}
+
+// Choose an observed turning point. Never run a search over possible moves.
+export function turningPoint(state){
+  const traces=decisionTraces(state).filter(x=>!x.gap&&x.points.length>0&&x.alternative.month===state.month);
+  const delta=t=>t.points.at(-1).equity;
+  const losses=traces.filter(t=>delta(t)<-1000&&t.alternative.cash>=0);
+  const turns=losses.filter(t=>t.reversal && t.points.at(-1).month>=t.reversal && delta(t)<-Math.max(15000,.004*state.history.at(-1).equityValue));
+  const order=(a,b)=>delta(a)-delta(b);
+  const error=turns.sort(order)[0]||losses.sort(order)[0];
+  const win=traces.filter(t=>delta(t)>1000).sort(order).at(-1);
+  return {error,win};
 }
