@@ -886,6 +886,7 @@ function render() {
   view.offset = exercise?.moves.length || 0;
   view.origin = rematchBaseline();
   view.challenge=goalCaption();
+  document.documentElement.classList.toggle('plant-root',!!game.foundry);
   document.body.classList.toggle('plant-mode',!!game.foundry);
   view.fork = retry?.free ? retry.month : 0;
   view.retryBanner = retryBanner() || (goal!=null && !game.done ? `<div class="race-goal">${say('Цель друга','Friend’s target')} · ${usd(goal,0)}</div>` : '');
