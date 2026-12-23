@@ -1,10 +1,10 @@
 export default {
   name: 'inference',
-  version: '14.0.0',
+  version: '14.1.0',
   title: 'INFERENCE · AI Infrastructure Economics Simulator',
   html: 'index.html',
   output: 'dist/inference-ai-simulator-v{version}.html',
-  css: ['../../shared/styles.css', 'src/ui/game.css', 'src/ui/exchange.css', 'src/ui/foundry.css', 'src/ui/campus.css'],
+  css: ['../../shared/styles.css', 'src/ui/game.css', 'src/ui/exchange.css', 'src/ui/foundry.css', 'src/ui/campus.css', 'src/ui/harbor.css'],
   modules: [
     '../../shared/i18n.js',
     'src/strings.js',
@@ -40,9 +40,9 @@ export default {
     'src/ui/attention.js',
     'src/ui/guide.js',
     'src/ui/journey.js',
+    'src/ui/campus.js',
     'src/ui/poster.js',
     'src/ui/floorplan.js',
-    'src/ui/campus.js',
     'src/ui/exchange.js',
     'src/ui/app.js',
   ],

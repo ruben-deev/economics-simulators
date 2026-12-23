@@ -195,6 +195,36 @@ export function companyStory(s,impacts,origin){
   return {about,turn:explain()};
 }
 
+// The last month's net income is context, never a component of equity.
+// Use the exact same additive bridge as the finance report.
+export function rematchBridge(a,b){
+  const n=a.month,v=valueBridge(b,a);
+  const items=[
+    ['earnings',say('Вклад прибыли в оценку','Capitalized earnings')],
+    ['cash',say('Деньги на счетах','Cash balance')],
+    ['ar',say('Дебиторская задолженность','Receivables')],
+    ['debt',say('Вычет долга','Less debt')],
+    ['leases',say('Арендные обязательства','Lease commitments')],
+    ['ramp',say('Выход на мощность','Ramp-up value')],
+    ['pipeline',say('Ожидаемые поставки','Pending hardware')],
+    ['fleet',say('Стоимость парка','Fleet book value')],
+    ['evidence',say('История работы','Trading history')],
+    ['floor',say('Ликвидационная стоимость','Salvage floor')],
+    ['sale',say('Вынужденная продажа и предел убытка','Distress and equity floor')]
+  ];
+  const row=(label,x,cls='')=>`<div class="${cls}"><span>${label}</span><b>${signed(x)}</b></div>`;
+  const avg=(m,key)=>`<div><span>EBIT · ${say('среднее за ','avg, ')}${Math.min(n,m)}${say(' мес.',' mo')}</span><b>${usd(b[key])} → ${usd(a[key])}</b></div>`;
+  const others=items.slice(2).filter(([key])=>Math.abs(v[key])>.001);
+  const extra=others.map(([k,label])=>row(label,v[k])).join('');
+  return `<section class="bridge141">
+    <p>${say('Чистая прибыль в М','Net income in M')}${n} · <mark>${signed(a.profit-b.profit)}</mark> ${say('к прошлой партии.','vs prior run.')} ${n>6?say('Оценка учитывает средний месячный EBIT за два периода с одинаковым весом.','Both periods carry equal weight in the valuation of operating earnings.'):say('Для оценки берём среднюю операционную прибыль за все месяцы.','The valuation uses average monthly operating profit to date.')}</p>
+    ${avg(6,'recentEBIT')}${n>6?avg(12,'annualEBIT'):''}
+    <p>${say('После налога остаётся 79% положительного среднего EBIT. Умножаем на 12 месяцев и на ','The valuation uses 79% of positive average EBIT after tax, multiplied by 12 months and an earnings multiple of ')}${num(a.multiple,2)}.${n<6?say(' В первые полгода часть оценки зависит от стоимости парка.',' In the first six months the fleet still carries some weight.'):''}</p>
+    ${items.slice(0,2).map(([k,label])=>row(label,v[k])).join('')}
+    ${others.length>2?`<details><summary>${say('Прочие факторы','Other factors')} · ${signed(others.reduce((sum,[k])=>sum+v[k],0))}</summary>${extra}</details>`:extra}
+    ${row(say('Разница в стоимости','Equity difference'),a.equityValue-b.equityValue,'sum141')}
+  </section>`;
+}
 export function vsOriginal(s,o,from){
   const x=s.history.at(-1), y=o.history.at(-1);
   const n=Math.min(s.month,o.month), same=s.month===o.month;
@@ -217,6 +247,7 @@ export function vsOriginal(s,o,from){
   const scale=same && Math.abs(a.success-b.success)>Math.max(1,b.success*.2)
     ?say(`Решено задач в М${n} · ${num(b.success,1)} → ${num(a.success,1)} млн. `,
       `Jobs solved in M${n} · ${num(b.success,1)}M → ${num(a.success,1)}M. `):'';
+  if(s.campus&&same)return `<b>${when}${choice}</b> ${scale}${rematchBridge(a,b)}`;
   return `<b>${when}${choice}</b> ${scale}${say('Разница в прибыли за М','Net income gap in M')}${n} ${signed(spread)}. ${driver}${same?'':say(` Первая партия закончилась в М${y.month}, реванш в М${x.month}.`,` Original ended in M${y.month}, rematch in M${x.month}.`)}`;
 }
 
