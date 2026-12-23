@@ -247,7 +247,7 @@
       if (!lbEndpoint()) return;
       const ru = getLang() === 'ru';
       for (const [id, game] of Object.entries({
-        food: 'НОВОЕДА', cinema: 'КИНОРЕКА', tickets: 'БИЛЕТВИЛЬ', eco: 'НОВОГРАД', ai: 'INFERENCE·11.1',
+        food: 'НОВОЕДА', cinema: 'КИНОРЕКА', tickets: 'БИЛЕТВИЛЬ', eco: 'НОВОГРАД', ai: 'INFERENCE·12',
       })) {
         const node = document.getElementById(`${id}-top`);
         if (!node) continue;
@@ -356,10 +356,10 @@
         ru: 'Построите прибыльный бизнес? Город сомневается. Три игры про управление бизнесом и общий финал — экосистема, в которую вы приходите победителем любой из них. В каждой — десяток рычагов, спокойные пошаговые решения и понятная причина, по которой можно разориться. Пятая игра INFERENCE — самостоятельная стратегия про экономику ИИ.',
         en: 'Can you build a profitable business? The city doubts it. Three games about running a business, plus a shared endgame — an ecosystem you enter as the winner of any of them. Each has a dozen levers, calm turn-by-turn decisions and a clear reason you can go bust. The fifth game, INFERENCE, is a standalone AI infrastructure strategy.',
       },
-      aiSub: { ru: 'Инфраструктура ИИ · 36 месяцев · независимая партия', en: 'AI infrastructure · 36 months · standalone game' },
+      aiSub: { ru: 'Инфраструктура ИИ · 36 месяцев · версия 12.0', en: 'AI infrastructure · 36 months · version 12.0' },
       aiText: {
-        ru: 'У тебя восемь GPU и одна языковая модель. Разработчики платят за токены. В пик мощности не хватает. Сколько GPU взять у другого провайдера?',
-        en: 'Your GPU cloud starts with eight GPUs and one language model. Developers pay per token. When demand peaks, how much extra capacity should you buy from another provider?',
+        ru: 'У тебя восемь GPU. Разработчики платят за токены, пакетные задачи могут подождать, а новые GPU приедут только через два месяца. Какую компанию ты построишь за три года?',
+        en: 'You own eight GPUs. Developers pay by the token, batch jobs can wait, and new hardware takes two months to arrive. What kind of company will you build in three years?',
       },
       aiList: {
         ru: 'Свой парк GPU, аренда и облако|Бенчмарк на 16 GPU и собственные технологии|Массовый API, сложные задачи и автономные агенты',

@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import vm from 'node:vm';
-import { VERSION } from '../src/model/config.js';
+const VERSION='11.2.0'; // existing competition and result format
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH || 'playwright');
 const source = await readFile('server/leaderboard.gs','utf8');
 const book = new Map();
@@ -151,7 +151,7 @@ try {
   assert.deepEqual(failures,[]);
   // The production edition shares the spreadsheet and the event funnel,
   // but must neither read nor write scores in an older competition.
-  await p.goto(url+'?lang=en&code=2026-w52');
+  await p.goto(url+'?v112=1&lang=en&code=2026-w52');
   await p.click('.trophy');
   await p.waitForSelector('#top #lb-tab-world');
   assert.equal(await p.locator('#top').getByText('Neo QA',{exact:false}).count(),0);
@@ -196,5 +196,35 @@ try {
   assert.equal(scores()[3][1],'INFERENCE·11');
   assert.equal(await p.locator('#lb-table').getByText('Lab QA',{exact:false}).count(),0);
   assert.deepEqual(failures,[]);
-  console.log('OK: 11.1, original 11.0 save, 10.1 and classic scores separated, weekly and market views, restore, practice, pilot and retry');
+  // Real UI, in-memory Apps Script. An older challenge must stay in
+  // its old competition. Opening a fresh M1 sends no start beacon.
+  const metricsBefore=milestoneRows().length;
+  await p.goto(url+'?lang=en&code=play-83&target=1000000');
+  await p.waitForSelector('[data-action=start]');
+  await p.goto(url+'?lang=en&code=play-83');
+  await p.waitForSelector('.xfloor[data-month="1"]');
+  await move('menu');
+  await p.click('#overlay [data-action=records]');
+  await p.waitForSelector('#top #lb-tab-world');
+  assert.equal(await p.locator('#top').getByText('Lab QA',{exact:false}).count(),0);
+  await move('close');
+  assert.equal(milestoneRows().length,metricsBefore);
+  for(let m=1;m<=36;m++) await p.click('[data-action=play]:visible');
+  await p.waitForSelector('#lb-send');
+  assert.deepEqual(milestoneRows().slice(metricsBefore),['start','turn5','finale'].map(x=>['INFERENCE',x]));
+  assert.equal(scores().length,4);
+  const challenge=new URL(await p.locator('#result-url').inputValue());
+  assert.equal(challenge.searchParams.get('v12'),'1');
+  await move('world');
+  await p.fill('#lb-name','Exchange QA');
+  await p.click('#lb-send');
+  await p.locator('#lb-table').getByText('Exchange QA',{exact:false}).first().waitFor();
+  assert.equal(scores()[4][1],'INFERENCE·12');
+  assert.equal(scores()[4][6],'12.0.0');
+  assert.equal(await p.evaluate(()=>localStorage.getItem('inference-v11.1')),current);
+  await p.goto(challenge.href);
+  await p.waitForSelector('.xfloor[data-month="1"] .race-goal');
+  assert.equal(milestoneRows().length,metricsBefore+3);
+  assert.deepEqual(failures,[]);
+  console.log('OK: 12.0, 11.1, original 11.0 save, 10.1 and classic scores separated, weekly and market views, restore, practice, pilot and retry');
 } finally { await browser.close(); }

@@ -381,7 +381,7 @@ export function investmentTrail(s, through, focus) {
     }
   }
   if (!effects.length)
-    return `<p class="fine">${say('После оплаты здесь появятся проекты и покупки GPU. До оплаты смотри прогноз в «Вариантах».', 'Projects and GPU purchases appear here after payment. For forecasts, open Options.')}</p>`;
+    return `<p class="fine">${say('Здесь появятся оплаченные проекты и заказы GPU.', 'Projects and GPU purchases appear here after payment.')}</p>`;
   const time = (x) => (x.sold ? say(`Продажа в М${x.sold}`, `Sold in M${x.sold}`) : '');
   return (
     `<p class="fine">M${through} · ${say('Отмена убирает вложение, отсрочка сдвигает его на месяц. Остальные заявки повторяем, если они доступны. Эффекты могут пересекаться.', 'Cancellation skips the investment. Delay moves it back one month. We replay later orders where possible. Effects can overlap.')}</p>` +

@@ -3,7 +3,7 @@
 import { t } from '../../../../shared/i18n.js';
 import { num } from '../../../../shared/format.js';
 import { hashSeed } from '../../../../shared/rng.js';
-import { newLab, step } from '../model/engine.js';
+import { newLab, newExchange, step } from '../model/engine.js';
 import { benchmark } from '../model/lab.js';
 import { investmentEffect, valueBridge } from '../model/analysis.js';
 import { say, usd, signed, rateText, valueName } from './render.js';
@@ -67,12 +67,13 @@ export function rematchChoice(s) {
 const marketSamples = new WeakMap();
 export function anotherMarket(s) {
   if(!marketSamples.has(s)){
-    const start = step(newLab(s.seed),{},true).report;
+    const open=s.exchange?newExchange:newLab;
+    const start = step(open(s.seed),{},true).report;
     let option;
     for(let i=0;i<5;i++){
       const code=hashSeed('next-market/'+s.seed+'/'+i).toString(36).toUpperCase();
       if(code===s.seed)continue;
-      const r=step(newLab(code),{},true).report;
+      const r=step(open(code),{},true).report;
       const spread=Math.abs(r.market.spot-start.market.spot)/start.market.spot;
       if(!option||spread>option.spread)option={code,spread,old:start.market.spot,price:r.market.spot,loss:r.loss};
     }

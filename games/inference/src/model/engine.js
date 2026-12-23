@@ -45,8 +45,13 @@ export function newLab(seed='inference', legacy11=false) {
   s.policy.effort=0;
   return s;
 }
+// The new edition changes initial access, never the older rule sets.
+export function newExchange(seed='inference') {
+  return {...newLab(seed),exchange:true};
+}
+
 export function createInitialState(seed = 'inference') {
-  if (typeof seed==='object') return seed.lab ? newLab(seed.seed,seed.legacy11) : seed.neo ? newCloud(seed.seed) : seed.serviceMode ? newService(seed.seed) : createInitialState(seed.seed);
+  if (typeof seed==='object') return seed.exchange ? newExchange(seed.seed) : seed.lab ? newLab(seed.seed,seed.legacy11) : seed.neo ? newCloud(seed.seed) : seed.serviceMode ? newService(seed.seed) : createInitialState(seed.seed);
   return {
     seed,
     month: 0,
@@ -188,6 +193,9 @@ function produce(state, d, m, plant, deal, tech, generation) {
   const windows = [0, 1, 2, 3].map((w) => {
     const group = rows.filter((x) => (x.slot ?? x.w) === w);
     const a = dispatch(group, plant.capacity, d.burst * HOURS * m.speed, d.service);
+    // Physical load by execution window, after deferral and admission.
+    // Demand that did not fit stays in its original window.
+    if(state.exchange) a.mix=SEGMENTS.map((_,i)=>totalOf(group,x=>x.i===i?x.used:0));
     const fraction = ratio(a.base, a.capacity);
     a.baseHours = (plant.own + plant.rented) * HOURS * fraction;
     a.ownHours = plant.own * HOURS * fraction;
@@ -466,6 +474,7 @@ export function step(state, input = {}, forecast = false) {
   const cash = state.cash + fcf + loan;
   const roic = ratio(12 * (ebit - Math.max(0, ebit) * 0.21), p.book + ar);
   const report = {
+    ...(state.exchange && {exchange:true}),
     ...(state.serviceMode && {serviceMode:true}),
     ...(state.neo && {neo:true,site}),
     ...(state.lab && {lab:true,contractSupport,tech}),
@@ -529,6 +538,7 @@ export function step(state, input = {}, forecast = false) {
   return {
     report,
     state: {
+      ...(state.exchange && {exchange:true}),
       ...(state.serviceMode && {serviceMode:true}),
       ...(state.neo && {neo:true}),
       ...(state.lab && {lab:true}),
