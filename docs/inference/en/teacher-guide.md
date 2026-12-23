@@ -1,8 +1,10 @@
 # INFERENCE · a 50-minute exercise
 
-**INFERENCE 12.0.** Your API serves developers and batch jobs. You own eight GPUs and have $802K in cash and $1.05M in equity. Over 36 months, build a business that a buyer will value. Select a time slot to inspect capacity and a customer group to see how retries affect cost per success.
+**INFERENCE 13.0.** Your API serves developers and batch jobs. You own eight GPUs and have $802K in cash and $1.05M in equity. Over 36 months, build a business that a buyer will value. Select a time slot to inspect capacity and a customer group to see how retries affect cost per success.
 
-The market columns show a trend for this month and up to two months ahead. Low and surge cases shift demand by 18% and change deferrals and contract usage. Both are scenarios. After close, select the result to compare the actual plan against unchanged settings with identical market conditions. Individual effects can overlap.
+The market view shows demand trends up to two months ahead. Use the current cost structure to work out how much business you need to break even. After closing a month, open History to compare your actual results with a replay that leaves one decision unchanged. Customer and competitor responses can differ. The effects of separate decisions overlap.
+
+One team integrates every upgrade. A new project takes priority and pushes the others back. Completed work carries over. Check the revised launch dates before committing, especially if you run several generations of GPUs or serve both streaming and long-context traffic.
 
 Split the group across markets play-83 and play-34. Before closing M1, ask each player to name a service worth preparing for, the evidence they see and the earliest month they can launch. In M6, compare leases, hardware orders, engineering costs and lost sales. Did the same plan work in both markets?
 
@@ -12,7 +14,7 @@ In year three, open Products. If agent workflows are available, compare three st
 
 Before changing the agent, note how many other jobs you serve. Keep the payment method fixed while changing the length. Repeat under the other payment method. Which part of the change in income comes from the rest of the business?
 
-**Earlier runs.** Use Game → 11.2 for 11.1 and 11.2 saves. The menu also offers 11.0, 10.1 and Classic. Version 12 uses separate storage and local records. The four practice rounds retain their original rules.
+**Earlier runs.** Choose Game → 12.0 for a version 12 save or Game → 11.2 for versions 11.1 and 11.2. Version 13 has separate saves and a separate leaderboard. All four practice rounds keep their original rules.
 
 **Classic 9.4.1.** Choose Game → 9.4.1 to reproduce the examples below. Keep scores and saved games separate.
 

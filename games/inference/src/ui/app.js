@@ -1,5 +1,6 @@
 import { exchangeFloor, exchangeReports } from './exchange.js';
-import { newExchange } from '../model/engine.js';
+import { rackPlan } from './floorplan.js';
+import { newExchange, newFoundry } from '../model/engine.js';
 import { t, getLang, setLang, setStrings, detectLang, tx } from '../../../../shared/i18n.js';
 import { num } from '../../../../shared/format.js';
 import { syncPolicy } from '../../../../shared/controls.js';
@@ -76,11 +77,12 @@ const oldLab = () => new URLSearchParams(location.search).has('lab11');
 // targets on the rules they were earned under, even after a restart.
 const previousLab = () => {
   const q = new URLSearchParams(location.search);
-  return q.has('v112') || (webGame && q.has('target') && !q.has('v12'));
+  return q.has('v112') || (webGame && q.has('target') && !q.has('v12') && !q.has('v13'));
 };
-const startLab = seed => oldLab() || previousLab() ? newLab(seed,oldLab()) : newExchange(seed);
-const slot = () => classicMode()?'v9':pilotMode()?'v10':neoMode()?'v10.1':oldLab()?'v11':previousLab()?'v11.1':'v12';
-const edition = s => s.exchange?'12':s.legacy11?'11':s.lab?'11.1':s.neo?'10.1':s.serviceMode?'10':'9';
+const oldExchange=()=>new URLSearchParams(location.search).has('v12');
+const startLab = seed => oldLab() || previousLab() ? newLab(seed,oldLab()) : oldExchange()?newExchange(seed):newFoundry(seed);
+const slot = () => classicMode()?'v9':pilotMode()?'v10':neoMode()?'v10.1':oldLab()?'v11':previousLab()?'v11.1':oldExchange()?'v12':'v13';
+const edition = s => s.foundry?'13':s.exchange?'12':s.legacy11?'11':s.lab?'11.1':s.neo?'10.1':s.serviceMode?'10':'9';
 const scoreTag = () => 'INFERENCE·'+edition(game);
 const rankedEdition = () => game.exchange ? webGame && !!lbEndpoint() : game.neo || !game.serviceMode;
 const recordKey = () => 'inference-top-v'+edition(game);
@@ -119,7 +121,7 @@ let impacts = null,
   card,
   prior,
   stored = true;
-const rulesVersion = () => game.legacy11 ? '11.0.0' : game.exchange ? VERSION : '11.2.0';
+const rulesVersion = () => game.legacy11 ? '11.0.0' : game.foundry ? VERSION : game.exchange ? '12.0.0' : '11.2.0';
 const gameLine = () =>
   resultString({ tag: retry ? scoreTag() + '·R' : exercise ? scoreTag() + '·M' + (exercise.moves.length + 1) : scoreTag(), version: rulesVersion(), seed: game.seed, score: score(game), turns: game.month });
 // Local files have no public URL. Use a portable seed instead of linking
@@ -129,7 +131,7 @@ const gameUrl = () =>
   exercise && webGame
     ? location.origin + location.pathname + '?lang=' + getLang() + '&practice=' + (exercise.moves.length + 1)
     : webGame
-    ? location.origin + location.pathname + (game.legacy11?'?lab11=1&lang=':game.lab&&!game.exchange?'?v112=1&lang=':game.lab?'?lang=':game.neo?'?neo=1&lang=':game.serviceMode?'?pilot=1&lang=':'?classic=1&lang=') + getLang() + '&code=' + encodeURIComponent(game.seed)
+    ? location.origin + location.pathname + (game.legacy11?'?lab11=1&lang=':game.lab&&!game.exchange?'?v112=1&lang=':game.lab&&!game.foundry?'?v12=1&lang=':game.lab?'?lang=':game.neo?'?neo=1&lang=':game.serviceMode?'?pilot=1&lang=':'?classic=1&lang=') + getLang() + '&code=' + encodeURIComponent(game.seed)
     : game.seed;
 const inviteText = () =>
   webGame ? say('Скопировать ссылку', 'Copy link') : say('Скопировать код партии', 'Copy game code');
@@ -537,7 +539,7 @@ import { labRecap } from './lab.js';
 // A separate slot prevents an invitation from overwriting the regular game.
 function readGoal(seed) {
   const raw=new URLSearchParams(location.search).get('target');
-  return seed && !exercise && ['v11.1','v12'].includes(slot()) && /^(0|[1-9]\d{0,14})$/.test(raw) ? Number(raw) : null;
+  return seed && !exercise && ['v11.1','v12','v13'].includes(slot()) && /^(0|[1-9]\d{0,14})$/.test(raw) ? Number(raw) : null;
 }
 function contestUrl(s) {
   // A local preview cannot challenge players on a different production build.
@@ -545,7 +547,7 @@ function contestUrl(s) {
   const url = new URL(webGame ? location.origin+location.pathname : 'https://ruben-deev.github.io/economics-simulators/games/inference/');
   url.searchParams.set('lang',getLang());
   url.searchParams.set('code',s.seed);
-  url.searchParams.set(s.exchange?'v12':'v112','1');
+  url.searchParams.set(s.foundry?'v13':s.exchange?'v12':'v112','1');
   url.searchParams.set('target',String(Math.round(score(s))));
   return url.href;
 }
@@ -561,7 +563,8 @@ function closingScene(){
   const s=game;
   const {r,name,focus}=companyProfile(s);
   const fork=rematchChoice(s), next=anotherMarket(s);
-  const {about,turn}=companyStory(s,impacts,retry);
+  const win=s.foundry?impacts.filter(x=>x.delta>0).sort((a,b)=>b.delta-a.delta)[0]:null;
+  const {about,turn}=companyStory(s,win?[win]:impacts,retry);
   const mark=retry ? vsOriginal(s,rematchBaseline(),retry.month):'';
   const display=game.cash<0 ? score(game)?say('Вынужденная продажа','Forced sale'):say('Банкротство','Bankruptcy'):t('equityValue');
   const path=equityPanel(s,0,true,rematchBaseline(),false,true);
@@ -574,7 +577,7 @@ function closingScene(){
         <div class="end-market">${span} · <span>${s.seed}</span></div>
         <h1 class="run-story">${name}</h1>
         <p>${focus} · ${r.owned+r.rented===8?'':'8 → '}${r.owned+r.rented} GPU</p>
-        </div>${hallScene(r,0,'finish')}</div>
+        </div>${s.foundry?rackPlan(s,r,2,'finish'):hallScene(r,0,'finish')}</div>
       <div class="story-core">
         <div class="exit-price" data-exit="${game.cash<0}"><span>${display}${scale}</span><strong>${fullValue(s)}</strong></div>
         ${path}
@@ -588,7 +591,9 @@ function closingScene(){
       <section class="again">
         <div class="end-market">${say('Тот же рынок','Same market')} · <span>${s.seed}</span></div>
         <p>${fork.prompt}</p>
+        ${s.foundry?'<b>'+say('Результат для сравнения ','Your target ')+fullValue(s)+'</b>':''}
         ${button('rematch',say('Реванш с М','Replay from M')+fork.month+' →','primary')}
+        ${s.foundry?button('replay',say('Тот же рынок с М1','Same market from M1'),'small'):''}
         ${retry?button('restoreRun',say('К исходной компании','Restore original'),'small'):''}
       </section>
       <section class="next-opening">
@@ -611,7 +616,7 @@ function closingScene(){
       ${button('share',say('Поделиться карточкой','Share result card')+' · PNG','primary')}
       <div class="row"><input id="result-url" readonly aria-label="${say('Ссылка на вызов','Challenge URL')}" value="${contestUrl(s).replaceAll('&','&amp;')}">
       ${button('challengeLink',s.exchange&&!webGame?inviteText():say('Скопировать ссылку','Copy link'))}</div>
-      ${note(s.exchange&&!webGame?say('Друг может ввести этот код в меню «Партия» своей копии INFERENCE 12. В нём только рынок и твой результат.','A friend can enter this code in Game in their copy of INFERENCE 12. It includes the market and your score only.'):say('В ссылке только код рынка, язык и сумма. Твои ходы останутся при тебе.','The link includes the market, language and target. Your moves stay private.'))}
+      ${note(s.exchange&&!webGame?say('Друг может ввести этот код в меню «Партия» своей копии INFERENCE той же версии. В нём только рынок и твой результат.','A friend can enter this code in Game in their copy of the same version of INFERENCE. It includes the market and your score only.'):say('В ссылке только код рынка, язык и сумма. Твои ходы останутся при тебе.','The link includes the market, language and target. Your moves stay private.'))}
     </div>
     <div id="lb"></div>
   </div>`;
@@ -880,6 +885,8 @@ function revealDecision() {
 function render() {
   view.offset = exercise?.moves.length || 0;
   view.origin = rematchBaseline();
+  view.challenge=goalCaption();
+  document.body.classList.toggle('plant-mode',!!game.foundry);
   view.fork = retry?.free ? retry.month : 0;
   view.retryBanner = retryBanner() || (goal!=null && !game.done ? `<div class="race-goal">${say('Цель друга','Friend’s target')} · ${usd(goal,0)}</div>` : '');
   view.retryStart = game.month+1 === retry?.month;
@@ -901,13 +908,14 @@ function render() {
     const scrollers=['.xcontext','.xleft','.xright'];
     const offsets=scrollers.map(k=>document.querySelector(k)?.scrollTop||0);
     byId('header').innerHTML=byId('footer').innerHTML='';
-    view.key=view.key||topic||'seg0';
+    view.key=view.key||topic||(game.foundry?'overview':'seg0');
     if(view.key==='month'&&!game.month)view.key='seg0';
     byId('game').innerHTML=exchangeFloor(game,prediction,view,prior,view.retryBanner,getLang(),stored);
     scrollers.forEach((k,i)=>{document.querySelector(k).scrollTop=(i!==1 && view.changed)?0:offsets[i]});
     const rail=document.querySelector('.xleft');
     rail.classList.toggle('xoverflow',rail.scrollHeight>rail.clientHeight+1);
     rail.scrollTop=offsets[1];
+    if(game.foundry && view.changed && view.side==='inspect')document.querySelector('.xright').scrollTop=0;
     view.changed=false;
     renderModal();
     return;
@@ -1049,9 +1057,9 @@ function renderModal() {
   let resume='';
   if(game.exchange && modal==='menu'){
     try{
-      const data=JSON.parse(localStorage.getItem('inference-v11.1'));
+      const data=JSON.parse(localStorage.getItem(game.foundry?'inference-v12':'inference-v11.1'));
       const prev=data?.log&&readRun(data.log);
-      if(prev && !prev.done && prev.seed!==game.seed)resume=`<a class="btn" href="?v112=1&amp;lang=${getLang()}">${say('Продолжить 11.2','Resume 11.2')} · ${safeGameCode(prev.seed)} M${prev.month+1}</a>`;
+      if(prev && !prev.done && prev.seed!==game.seed)resume=`<a class="btn" href="?${game.foundry?'v12':'v112'}=1&amp;lang=${getLang()}">${say('Продолжить ','Resume ')}${game.foundry?'12.0':'11.2'} · ${safeGameCode(prev.seed)} M${prev.month+1}</a>`;
     } catch { /* leave earlier saves untouched */ }
   }
   const versionQuery='lang='+getLang()+'&amp;code='+encodeURIComponent(game.seed);
@@ -1085,7 +1093,7 @@ function renderModal() {
       ) +
       `<div class="row"><input id="seed" maxlength="64" aria-label="${t('code')}" placeholder="${t('code')}" value="${game.month ? '' : game.seed}">${button('newGame', t('newGame'), 'primary')}</div>
       <div class="row">${button('weekly', say('Рынок недели', 'Weekly challenge') + ' · ' + challengeCode())}${button('replay')}</div>
-      <div class="row">${resume}${game.exchange?`<a class="btn" href="?v112=1&amp;${versionQuery}">11.2</a>`:`<a class="btn" href="?${versionQuery}">INFERENCE 12</a>`}<a class="btn" href="?${game.lab&&!game.legacy11?'neo=1&amp;':'v112=1&amp;'}${versionQuery}">${game.lab&&!game.legacy11?say('Открыть 10.1','Open 10.1'):'INFERENCE · 11.2'}</a>
+      <div class="row">${resume}${(game.foundry?`<a class="btn" href="?v12=1&amp;${versionQuery}">12.0</a><a class="btn" href="?v112=1&amp;${versionQuery}">11.2</a>`:`<a class="btn" href="?${versionQuery}">INFERENCE 13</a>`)}<a class="btn" href="?${game.lab&&!game.legacy11?'neo=1&amp;':'v112=1&amp;'}${versionQuery}">${game.lab&&!game.legacy11?say('Открыть 10.1','Open 10.1'):'INFERENCE · 11.2'}</a>
       ${game.lab && !game.legacy11?`<a class="btn" href="?lab11=1&amp;${versionQuery}">11.0</a>`:''}
       ${game.neo?`<a class="btn" href="?classic=1&amp;${versionQuery}">9.4.1</a>`:''}
       ${game.neo && hasPilot()?`<a class="btn" href="?pilot=1&amp;${versionQuery}">${say('Продолжить 10.0','Resume 10.0')}</a>`:''}</div>
@@ -1113,6 +1121,7 @@ function renderModal() {
     body=title(say('36 месяцев на рынке ИИ','36 months in AI'))+
       note(say('Цель — поднять стоимость собственного капитала. Клиенты платят за токены. Расходы зависят от времени на GPU, включая повторы и проверку. Плата за аренду идёт и ночью, даже без заказов.','Grow the equity value of your company. Customers pay for tokens. GPU time includes retries and verification. Leases cost money even when the GPUs sit idle.'))+
       note(say('Цвета на карте показывают, кто занял GPU. Полосы за белой чертой — облако и отказы. Нажми на время суток или группу клиентов, чтобы проверить загрузку и цены.','Colors show who uses the GPUs. Past the white line are cloud work and lost orders. Select a time slot or a customer group for usage and pricing.'))+
+      (game.foundry?note(say('У тебя одна команда интеграции. Каждый новый проект идёт первым и сдвигает остальные. Время на проверки зависит от парка и услуг за последние три месяца. В «Следе решений» можно сравнить бизнес с тем же рынком без одной правки.', 'One team integrates all releases. Starting a project pushes existing work back. Testing depends on your hardware and services over the last three months. Decision history replays the same market without one edit.')):'')+
       note(say('Сравни сроки поставки и разработки с календарём рынка. Объём рынка — оценка всех заказов у всех поставщиков. Твоя доля зависит от цены, скорости и качества. Сценарии спроса помогают оценить риск. Денег не хватит — придётся продать компанию.','Compare lead times with the market calendar. Market size estimates orders across all providers. Price, speed and quality affect your share. Stress-test cash against different demand levels. Running out of cash forces a sale.'))+
       note(say('За месяц можно менять несколько условий. Тарифы и лимиты сохраняются. Оформляй новые закупки, аренду и разработки по мере необходимости. После хода нажми на результат, чтобы сравнить его с прежним планом на том же рынке.','Change several terms in a month. Rates and limits carry over. Place new orders for GPUs, leases and engineering as needed. After closing, select the result to compare plans in the same market.'));
   } else {
@@ -1184,7 +1193,7 @@ function advance() {
   if (game.done) markRun('finale');
   plan = decisionsFor(game);
   topic = null;
-  view = { ...(game.exchange&&{key:view.key,profile:view.profile,changed:true}),unit: view.unit, segment: view.segment, pane: view.pane, metric: view.metric, measure: view.measure, horizon: view.horizon };
+  view = { ...(game.exchange&&{key:game.foundry?'overview':view.key,profile:view.profile,changed:true}),unit: view.unit, segment: view.segment, pane: view.pane, metric: view.metric, measure: view.measure, horizon: view.horizon };
   actual = game.done;
   tab = game.done ? 'result' : 'load';
   if (!exercise && !retry && game.done) addRecord(recordKey(), { seed: game.seed, score: score(game), turns: game.month, line: gameLine() });
@@ -1243,8 +1252,15 @@ async function onClick(e) {
         const name=k.slice(5);
         revise(name,decisionsFor(game)[name]);return;
       }
+      if(game.foundry && /^slot[0-3]$/.test(k)){
+        const index=+k[4];
+        if(mobile && b.classList.contains('xzone') && index!==view.slot){
+          view.slot=index;render();return;
+        }
+        view.slot=index;
+      }
       if(x.profile12){view.profile=x.profile12;render();return}
-      view.changed=view.key!==k;
+      view.changed=view.key!==k||!!(game.foundry&&x.xset==='project');
       view.key=k;
       view.side=mobile ? (b.classList.contains('xstep')?'edit':'inspect') : '';
       if(x.xset){
@@ -1729,7 +1745,7 @@ async function onClick(e) {
       const url=new URL(location.href);
       url.searchParams.set('lang',getLang());
       url.searchParams.set('code',invite[1]);
-      url.searchParams.set('v12','1');
+      url.searchParams.set(game.foundry?'v13':'v12','1');
       url.searchParams.set('target',invite[2]);
       location.href=url.href;
       return;

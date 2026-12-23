@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setLang, setStrings } from '../../../shared/i18n.js';
 import { STRINGS } from '../src/strings.js';
-import { newLab, newExchange, step } from '../src/model/engine.js';
+import { newLab, newExchange, newFoundry, step } from '../src/model/engine.js';
 import { replay, exportRun, readRun, replayPath, investmentEffect } from '../src/model/analysis.js';
 import { exchangeOptions, exchangeCalendar, basketTest, dispatchCases, closingFacts, exchangeFloor, exchangeReports } from '../src/ui/exchange.js';
 import { available } from '../src/model/growth.js';
@@ -38,7 +38,7 @@ test('Opening decisions coexist. Saved 11.2 positions retain their own rules.',(
 });
 test('The same combination of batching and an interactive service reverses rank across markets',()=>{
   const values=code=>[0,1,2,3].map(mask=>{
-    const a=replay(newExchange(code),[{rent:8,batchDeal:25,project:mask&1?2:0},{},{burst:8,live:mask&2?1:0},{},{},{}]);
+    const a=replay(newFoundry(code),[{rent:8,batchDeal:25,project:mask&1?2:0},{},{burst:8,live:mask&2?1:0},{},{},{}]);
     return Math.round(a.history.at(-1).equityValue);
   });
   assert.deepEqual(values('play-83'),[5246719,5102963,4825401,5558763]);

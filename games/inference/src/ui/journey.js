@@ -5,7 +5,7 @@ import { num } from '../../../../shared/format.js';
 import { hashSeed } from '../../../../shared/rng.js';
 import { newLab, newExchange, step } from '../model/engine.js';
 import { benchmark } from '../model/lab.js';
-import { investmentEffect, valueBridge } from '../model/analysis.js';
+import { turningPoint, investmentEffect, valueBridge } from '../model/analysis.js';
 import { say, usd, signed, rateText, valueName } from './render.js';
 
 export const currentLab = s => s.lab && !s.legacy11;
@@ -35,6 +35,46 @@ export function companyProfile(s) {
 
 export function rematchChoice(s) {
   const h=s.history;
+  if(s.foundry){
+    const {error,win}=turningPoint(s);
+    const x=error||win;
+    if(s.cash<0){
+      const month=Math.max(1,(error?.month||s.month)-1);
+      const lost=h.at(-1);
+      return {month,key:'cash',prompt:say(`В М${s.month} не хватило ${usd(-s.cash)}. Платежи за аренду и облако в этом месяце составили ${usd(lost.cloudCost+lost.rentCost+lost.standby)}. Сможешь сохранить компанию до продажи?`,
+        `You ran short by ${usd(-s.cash)} in M${s.month}. Leases and cloud use cost ${usd(lost.cloudCost+lost.rentCost+lost.standby)} that month. Can you keep the business running through M36?`)};
+    }
+    if(x){
+      const a=x.points[0],b=x.points.find(p=>p.month===x.reversal)||x.points.at(-1);
+      const project=x.key==='project',price=['input','output','batchDeal','night'].includes(x.key);
+      const name=project?valueName(x.key,x.after):t(x.key)+' · '+valueName(x.key,x.after);
+      const label='M'+x.month+' · '+name;
+      const diff=say('Эффект на прибыль','Profit impact')+' · '+usd(a.profit)+
+        (a.month!==b.month?' → '+usd(b.profit)+' (M'+b.month+')':'')+'.';
+      let challenge=say('Как изменится бизнес при другом составе заказов?','Could a different workload mix beat this result?');
+      if(project){
+        const ship=s.projects.find(p=>p.ordered===x.month).start;
+        const actual=ship>s.month?say('До продажи проект не запустился.','The release missed the exit.'):
+          say('Запуск в М'+ship+'. Эффект на денежный поток к продаже '+usd(x.fcf)+'.','Launched in M'+ship+'. Cumulative free cash flow impact '+usd(x.fcf)+'.');
+        return {key:x.key,month:x.month,prompt:label+'. '+actual+' '+say('Как иначе распорядиться временем команды?','What else could your team have shipped?')};
+      }
+      if(price||x.key==='burst'){
+        const bill=Math.abs(b.cloud)>500?say(' Разница в счёте за облако ',' Cloud bill difference ')+usd(b.cloud)+'.':'';
+        challenge=bill+say(' Как совместить тариф и лимит облака?',' How would you pair pricing with a cloud limit?');
+      }else if(['rent','buy','service'].includes(x.key)){
+        challenge=say('Когда стоило добавить мощность и на какой срок?','When would you add capacity, and for how long?');
+      }else if(['effort','portfolio','compression','agent'].includes(x.key)){
+        challenge=say('На какие задачи ты потратишь эти GPU-часы во второй раз?','Which jobs would you spend those GPU hours on this time?');
+      }
+      const revisit=x.reversal&&error&&!['rent','buy','deal','loan'].includes(x.key);
+      return {key:x.key,month:revisit?x.reversal:x.month,prompt:label+'. '+diff+' '+challenge};
+    }
+    const peak=h.reduce((best,row)=>best.loss>row.loss?best:row);
+    return {key:'fleet',month:peak.loss>1000?Math.max(1,peak.month-2):1,prompt:peak.loss>1000?
+      say('В М'+peak.month+' не хватило мощности для заказов на '+usd(peak.loss)+'. Какую их часть стоило обслужить?',
+        'In M'+peak.month+' capacity constraints cost you '+usd(peak.loss)+' in sales. How much was worth serving?'):
+      say('Тот же рынок и другие решения с первого месяца.','Same market, different choices from month one.')};
+  }
   const fork=(month,key,ru,en)=>({month,key,prompt:say(ru,en)});
   if(s.cash<0) return fork(Math.max(1,s.month-3),null,
     `Сможешь пройти М${s.month} без вынужденной продажи?`,
@@ -81,7 +121,7 @@ export function anotherMarket(s) {
   }
   const m=marketSamples.get(s);
   const {lead,runs,r}=companyProfile(s);
-  const idea=runs||r.d.effort||lead.id==='agent'
+  const idea=s.foundry&&lead.id==='live'&&!runs?say('Длинные задачи для агентов','Long-running agent workflows'):runs||r.d.effort||lead.id==='agent'
     ?say('Массовый API на Lite','High-volume Lite API')
     :lead.id==='bulk'?say('API для интерактивных приложений','Low-latency inference')
     :say('Облако для пакетных задач','Batch inference service');
@@ -125,7 +165,9 @@ export function companyStory(s,impacts,origin){
     ?say(`В М${firstChain.month} ты запустил цепочки. К М${s.month} они приносят ${rateText(contribution.revenue/r.revenue,0)} выручки. `,
        `You launched workflows in M${firstChain.month}. By M${s.month} they generated ${rateText(contribution.revenue/r.revenue,0)} of sales. `)
     :lastYear;
-  const about=s.cash<0 ? cashCause(r) : started + trend;
+  const gap = s.foundry && s.cash>=0 && h.filter(x=>x.pendingUnits>0&&x.loss>5000).sort((a,b)=>b.loss-a.loss)[0];
+  const waiting=gap?say(` В М${gap.month} в пути было ${gap.pendingUnits} GPU. В том месяце не хватило мощности для заказов на ${usd(gap.loss)}.`,` In M${gap.month}, ${gap.pendingUnits} GPUs were still in transit. That month, capacity limits cost you ${usd(gap.loss)} in sales.`):'';
+  const about=s.cash<0 ? cashCause(r) : started + trend + waiting;
   const action=impacts.filter(x=>!origin||x.month>=origin.month).sort((a,b)=>Math.abs(b.delta)-Math.abs(a.delta))[0];
   const explain=()=>{
     if(s.cash<0 && r.capex>0 && r.cash+r.capex>=0){
@@ -138,7 +180,7 @@ export function companyStory(s,impacts,origin){
         `In M${late.month}, capacity limits cost you ${usd(late.loss)} in sales.`) :
         say(`Облако за М${r.month} обошлось в ${usd(r.cloudCost+r.standby)}.`,`M${r.month} cloud bill · ${usd(r.cloudCost+r.standby)}.`);
     }
-    const a=action, label=t(a.key)+' · '+valueName(a.key,a.after);
+    const a=action, label=s.foundry&&a.key==='project'?valueName(a.key,a.after):t(a.key)+' · '+valueName(a.key,a.after);
     const change=a.key==='agent' && a.after>1 && Math.abs(a.profit)>=.5 ? say(
       `В М${a.month} прибыль была на ${fullAmount(Math.abs(a.profit))} ${a.profit<0?'ниже':'выше'}, чем при прежнем формате в тех же условиях.`,
       `M${a.month} net income was ${fullAmount(Math.abs(a.profit))} ${a.profit<0?'lower':'higher'} than with the previous format under the same conditions.`)

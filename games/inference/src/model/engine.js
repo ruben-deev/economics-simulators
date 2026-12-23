@@ -50,8 +50,30 @@ export function newExchange(seed='inference') {
   return {...newLab(seed),exchange:true};
 }
 
+export function newFoundry(seed='inference') {
+  return {...newExchange(seed),foundry:true};
+}
+
+// One integration team. Certification covers the installed base at order time,
+// including endpoints with recent traffic, not a switch in the current draft.
+// New work takes priority. Interrupted work keeps all completed months.
+export function integration(state,name){
+  const n=state.month+1, tests=[];
+  if(state.foundry){
+    const traffic=state.history.slice(-3);
+    const uses=k=>traffic.some(r=>r.d[k]);
+    const gpus=new Set([...state.fleet.filter(a=>a.start<=n),...state.leases.filter(a=>a.end>=n)].map(a=>a.speed));
+    const hybrid=traffic.some(r=>[1,3].includes(r.d.portfolio));
+    if(gpus.size>1 && ['quant','draft','batch'].includes(name))tests.push('kernels');
+    if(hybrid && ['quant','upgrade','draft'].includes(name))tests.push('routes');
+    if(uses('live') && ['batch','upgrade','draft'].includes(name))tests.push('stream');
+    if((uses('agent')||state.deal?.end>=n) && ['upgrade','cache','quant'].includes(name))tests.push('long');
+  }
+  return {tests,months:PROJECTS[name][1]+tests.length};
+}
+
 export function createInitialState(seed = 'inference') {
-  if (typeof seed==='object') return seed.exchange ? newExchange(seed.seed) : seed.lab ? newLab(seed.seed,seed.legacy11) : seed.neo ? newCloud(seed.seed) : seed.serviceMode ? newService(seed.seed) : createInitialState(seed.seed);
+  if (typeof seed==='object') return seed.foundry ? newFoundry(seed.seed) : seed.exchange ? newExchange(seed.seed) : seed.lab ? newLab(seed.seed,seed.legacy11) : seed.neo ? newCloud(seed.seed) : seed.serviceMode ? newService(seed.seed) : createInitialState(seed.seed);
   return {
     seed,
     month: 0,
@@ -82,6 +104,7 @@ export function createInitialState(seed = 'inference') {
 }
 
 export function projectAvailable(state, name, market) {
+  if(state.foundry && name==='upgrade' && state.projects.some(x=>x.name===name && x.start>state.month+1))return false;
   if (!traceReady(state,name)) return false;
   return name === 'upgrade'
     ? market.version > totalOf(state.projects, (x) => Number(x.name === name))
@@ -426,8 +449,13 @@ export function step(state, input = {}, forecast = false) {
   const project = Object.keys(PROJECTS)[d.project - 1];
   let research = 0;
   if (project && projectAvailable(state, project, m)) {
-    const [cost, time] = PROJECTS[project];
-    projects.push({ name: project, start: month + time });
+    const [cost] = PROJECTS[project];
+    const time=integration(state,project).months;
+    if(state.foundry) for(let j=0;j<projects.length;j++){
+      const running=projects[j];
+      if(running.start>month)projects[j]={...running,start:running.start+time};
+    }
+    projects.push({ name: project, start: month + time, ...(state.foundry && {ordered:month}) });
     research = cost;
   } else d.project = 0;
   const ready = projects.filter((x) => x.start <= month);
@@ -474,6 +502,7 @@ export function step(state, input = {}, forecast = false) {
   const cash = state.cash + fcf + loan;
   const roic = ratio(12 * (ebit - Math.max(0, ebit) * 0.21), p.book + ar);
   const report = {
+    ...(state.foundry && {foundry:true,schedule:projects}),
     ...(state.exchange && {exchange:true}),
     ...(state.serviceMode && {serviceMode:true}),
     ...(state.neo && {neo:true,site}),
@@ -538,6 +567,7 @@ export function step(state, input = {}, forecast = false) {
   return {
     report,
     state: {
+      ...(state.foundry && {foundry:true}),
       ...(state.exchange && {exchange:true}),
       ...(state.serviceMode && {serviceMode:true}),
       ...(state.neo && {neo:true}),
