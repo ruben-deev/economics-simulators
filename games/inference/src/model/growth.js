@@ -90,6 +90,10 @@ export function available(s, k) {
   if (k==='effort')return !!s.lab && s.month>=24;
   if (!s.serviceMode) return !Object.prototype.hasOwnProperty.call(CHANNELS, k);
   if (k === 'burst') return true;
+  if (s.exchange) {
+    if (['night','batchDeal','buy','rent','loan','project','input','output','service'].includes(k)) return true;
+    if (k==='portfolio') return recordOf(s).retries>0;
+  }
   if (!s.month) return false;
   const a = recordOf(s);
   if (Object.prototype.hasOwnProperty.call(CHANNELS, k))

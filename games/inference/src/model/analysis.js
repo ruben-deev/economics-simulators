@@ -109,24 +109,29 @@ export function replay(seed, decisions) {
 
 // A counterfactual keeps the original market and later decisions. Never
 // silently move another order or fill in months after a forced sale.
+// Reuse a closed prefix when appending one actual month. Report identity
+// isolates different markets, replay branches and drafts from one another.
 const investmentRuns = new WeakMap();
 export function investmentEffect(state, month, key = 'project', through = state.month) {
   const i = month - 1;
   const paid = state.history[i];
   if (!['project', 'buy'].includes(key) || !paid?.d[key] || through < month || through > state.month)
     return null;
-  let cache = investmentRuns.get(state);
-  if (!cache) investmentRuns.set(state, (cache = new Map()));
+  const tail=state.history.at(-1);
+  let cache = investmentRuns.get(tail);
+  if (!cache) investmentRuns.set(tail, (cache = new Map()));
   const id = key + month;
   if (!cache.has(id)) {
     const log = state.history.map((x) => x.d);
     const removed = log.map((d, j) => (j === i ? { ...d, [key]: 0 } : d));
-    const without = replay(state, removed);
+    const prior=investmentRuns.get(state.history.at(-2))?.get(id);
+    const extend=(run,actions)=>run ? run.done ? run : step(run,actions.at(-1)).state : replay(state,actions);
+    const without = extend(prior?.without,removed);
     let later = null;
     if (log[month] && !log[month][key]) {
       const delayed = removed.slice();
       delayed[month] = { ...delayed[month], [key]: paid.d[key] };
-      later = replay(state, delayed);
+      later = extend(prior?.later,delayed);
     }
     cache.set(id, { without, later });
   }
@@ -290,7 +295,7 @@ export function policyWindow(state, pick, until) {
 export function exportRun(s) {
   return JSON.stringify({
     game: 'INFERENCE',
-    version: s.legacy11 ? '11.0.0' : VERSION,
+    version: s.exchange ? VERSION : s.legacy11 ? '11.0.0' : '11.2.0',
     ...(s.serviceMode && {mode:s.lab?'lab':s.neo?'neo':'service'}),
     seed: s.seed,
     moves: s.history.map((r) => r.d),
@@ -301,7 +306,7 @@ export function readRun(raw, seed) {
   if (
     !x ||
     x.game !== 'INFERENCE' ||
-    ![VERSION, '11.1.0', '11.0.0', '10.1.0', '10.0.0', '9.4.1', '9.4.0', '9.3.0', '9.2.1', '9.2.0', '9.1.0', '9.0.0', '8.0.0', '7.0.0', '6.0.0', '5.0.0', '4.0.0', '3.0.0', '2.0.0', '1.1.0', '1.0.0'].includes(x.version) ||
+    ![VERSION, '11.2.0', '11.1.0', '11.0.0', '10.1.0', '10.0.0', '9.4.1', '9.4.0', '9.3.0', '9.2.1', '9.2.0', '9.1.0', '9.0.0', '8.0.0', '7.0.0', '6.0.0', '5.0.0', '4.0.0', '3.0.0', '2.0.0', '1.1.0', '1.0.0'].includes(x.version) ||
     typeof x.seed !== 'string' ||
     x.seed !== safeGameCode(x.seed) ||
     !x.seed ||
@@ -311,11 +316,11 @@ export function readRun(raw, seed) {
     x.moves.some((d) => !d || typeof d !== 'object')
   )
     throw new Error('Invalid run');
-  if (![VERSION, '11.1.0', '11.0.0', '10.1.0', '10.0.0', '9.4.1', '9.4.0', '9.3.0', '9.2.1', '9.2.0', '9.1.0', '9.0.0', '8.0.0', '7.0.0', '6.0.0', '5.0.0'].includes(x.version)) {
+  if (![VERSION, '11.2.0', '11.1.0', '11.0.0', '10.1.0', '10.0.0', '9.4.1', '9.4.0', '9.3.0', '9.2.1', '9.2.0', '9.1.0', '9.0.0', '8.0.0', '7.0.0', '6.0.0', '5.0.0'].includes(x.version)) {
     x.moves = x.moves.map((d) => ({ caching: 1, compression: 1, ...d }));
   }
-  if (x.mode !== undefined && !(x.mode==='service' && ['10.0.0','10.1.0','11.0.0','11.1.0',VERSION].includes(x.version) || x.mode==='neo' && ['10.1.0','11.0.0','11.1.0',VERSION].includes(x.version) || x.mode==='lab' && ['11.0.0','11.1.0',VERSION].includes(x.version))) throw Error('Invalid rules');
-  const s = replay({seed:x.seed,serviceMode:x.mode==='service',neo:x.mode==='neo',lab:x.mode==='lab',legacy11:x.version==='11.0.0'}, x.moves);
+  if (x.mode !== undefined && !(x.mode==='service' && ['10.0.0','10.1.0','11.0.0','11.1.0','11.2.0',VERSION].includes(x.version) || x.mode==='neo' && ['10.1.0','11.0.0','11.1.0','11.2.0',VERSION].includes(x.version) || x.mode==='lab' && ['11.0.0','11.1.0','11.2.0',VERSION].includes(x.version))) throw Error('Invalid rules');
+  const s = replay({seed:x.seed,exchange:x.mode==='lab' && x.version===VERSION,serviceMode:x.mode==='service',neo:x.mode==='neo',lab:x.mode==='lab',legacy11:x.version==='11.0.0'}, x.moves);
   // Do not trust supplied scores, descriptions or numbers. Only allowed moves.
   if (
     s.month !== x.moves.length ||
@@ -692,7 +697,7 @@ export function equityPath(s, offset = 0) {
 // Only compare observed months. Neither a forced sale nor a longer source
 // run licenses extrapolating one path to the end of the other.
 export function replayPath(s, origin, offset = 0) {
-  if (!origin || s.seed !== origin.seed || !!s.legacy11!==!!origin.legacy11 || !!s.lab!==!!origin.lab || !!s.neo!==!!origin.neo || !!s.serviceMode !== !!origin.serviceMode || offset > origin.month) return null;
+  if (!origin || !!s.exchange!==!!origin.exchange || s.seed !== origin.seed || !!s.legacy11!==!!origin.legacy11 || !!s.lab!==!!origin.lab || !!s.neo!==!!origin.neo || !!s.serviceMode !== !!origin.serviceMode || offset > origin.month) return null;
   const {player} = equityPath(s,offset);
   const through = Math.min(s.month,origin.month);
   const original = [origin.history[offset-1]?.equityValue ?? openingValue(s),
@@ -705,7 +710,7 @@ export function replayPath(s, origin, offset = 0) {
 
 // Prefill just the disputed month. Never auto-play the user's later turns.
 export function restartAt(state, choice) {
-  if (!state.done || !choice?.valid || choice.run.seed !== state.seed || !!choice.run.legacy11!==!!state.legacy11 || !!choice.run.lab!==!!state.lab || !!choice.run.neo!==!!state.neo || !!choice.run.serviceMode !== !!state.serviceMode ||
+  if (!state.done || !choice?.valid || choice.run.seed !== state.seed || !!choice.run.exchange!==!!state.exchange || !!choice.run.legacy11!==!!state.legacy11 || !!choice.run.lab!==!!state.lab || !!choice.run.neo!==!!state.neo || !!choice.run.serviceMode !== !!state.serviceMode ||
       choice.month < 1 || choice.month > state.month) throw new RangeError('Invalid replay');
   const prefix = state.history.slice(0,choice.month-1).map(r => r.d);
   const game = replay(state, prefix);

@@ -1,16 +1,18 @@
 # INFERENCE · a 50-minute exercise
 
-**Neocloud 11.1.** Your neocloud serves developers and batch jobs. You start with eight GPUs, $802K in cash and $1.05M in equity. Set an overflow limit and compare lost sales, the cloud bill and net income.
+**INFERENCE 12.0.** Your API serves developers and batch jobs. You own eight GPUs and have $802K in cash and $1.05M in equity. Over 36 months, build a business that a buyer will value. Select a time slot to inspect capacity and a customer group to see how retries affect cost per success.
 
-On market 2026-w52 try eight overflow GPUs in M1 and a 15% overnight discount in M2. In M3 compare a lease for eight GPUs with a hardware order. When can you accept latency-sensitive traffic? Open Fleet and compare both timing and commitments. From M6, check whether the investment still pays at 18% lower demand.
+The market columns show a trend for this month and up to two months ahead. Low and surge cases shift demand by 18% and change deferrals and contract usage. Both are scenarios. After close, select the result to compare the actual plan against unchanged settings with identical market conditions. Individual effects can overlap.
+
+Split the group across markets play-83 and play-34. Before closing M1, ask each player to name a service worth preparing for, the evidence they see and the earliest month they can launch. In M6, compare leases, hardware orders, engineering costs and lost sales. Did the same plan work in both markets?
 
 In year two, benchmark the same software on API traffic and a six-step agent workflow. Select a project and compare throughput and cost per thousand successes before and after launch. How could faster inference reduce revenue?
 
-In year three, use Combine to test three versus six agent steps under metered and outcome pricing. Who pays to reread the growing history? Who bears the cost of a failed run?
+In year three, open Products. If agent workflows are available, compare three steps with six under both billing methods. If they are unavailable, compare short jobs with tested code as you change the reasoning budget.
 
 Before changing the agent, note how many other jobs you serve. Keep the payment method fixed while changing the length. Repeat under the other payment method. Which part of the change in income comes from the rest of the business?
 
-**Earlier runs.** Choose Game → 11.0 to resume an 11.0 save. Choose Game → Open 10.1 to resume a 10.1 save. Each edition has its own leaderboard.
+**Earlier runs.** Use Game → 11.2 for 11.1 and 11.2 saves. The menu also offers 11.0, 10.1 and Classic. Version 12 uses separate storage and local records. The four practice rounds retain their original rules.
 
 **Classic 9.4.1.** Choose Game → 9.4.1 to reproduce the examples below. Keep scores and saved games separate.
 

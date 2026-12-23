@@ -88,7 +88,7 @@ const play=async (ref,start=1)=>{
   console.log('play-83',start,end.month,end.history.at(-1).equityValue);
 };
 try{
-  await p.goto(base+'?lang=ru&code=play-83');
+  await p.goto(base+'?v112=1&lang=ru&code=play-83');
   await resize(390,844);
   await capture('intro');
   await act('start');
@@ -101,7 +101,7 @@ try{
   await act('challengeLink');
   const invitation=await p.evaluate(()=>navigator.clipboard.readText());
   const link=new URL(invitation);
-  assert.deepEqual([...link.searchParams.keys()],['lang','code','target']);
+  assert.deepEqual([...link.searchParams.keys()],['lang','code','v112','target']);
   assert.equal(link.searchParams.get('target'),'75601189');
   await act('poster');
   if(dir){
@@ -161,7 +161,7 @@ try{
   for(const [id,value] of [[34,29682686],[85,315481796]]){
     const ref=await fixture(id);
     const test=await ctx.newPage();
-    await test.goto(base+'?lang=ru&code='+ref.seed);
+    await test.goto(base+'?v112=1&lang=ru&code='+ref.seed);
     await test.evaluate(log=>localStorage.setItem('inference-v11.1',JSON.stringify({log})),JSON.stringify(ref));
     await test.reload();
     await test.waitForSelector('.closing');
@@ -169,7 +169,7 @@ try{
     if(dir)await test.screenshot({path:dir+'/play-'+id+'.png'});
     await test.close();
   }
-  await p.goto(base+'?lang=ru&code=play-34');
+  await p.goto(base+'?v112=1&lang=ru&code=play-34');
   await act('start');
   await act('play');await act('play');
   await pick(3,'buy',64);await act('play');

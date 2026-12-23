@@ -1,10 +1,12 @@
 # INFERENCE · API economics
 
-**Neocloud 11.1.** Your neocloud serves developers and batch jobs. You start with eight GPUs, $802K in cash and $1.05M in equity. Set an overflow limit and compare lost sales, the cloud bill and net income.
+**INFERENCE 12.0.** Your API serves developers and batch jobs. You own eight GPUs and have $802K in cash and $1.05M in equity. Over 36 months, build a business that a buyer will value. Select a time slot to inspect capacity and a customer group to see how retries affect cost per success.
+
+The market columns show a trend for this month and up to two months ahead. Low and surge cases shift demand by 18% and change deferrals and contract usage. Both are scenarios. After close, select the result to compare the actual plan against unchanged settings with identical market conditions. Individual effects can overlap.
 
 Low latency, enterprise reliability and long contexts each require a different combination of measured performance and model capabilities. Dedicated teams cost $23K, $46K and $43K per month while active. New hardware arrives two months after purchase. Extra rack space is billed in blocks of 16 GPUs from delivery. A 12-month lease includes hosting.
 
-From M13, benchmark your software on 16 first-generation GPUs. The workload, full utilization and $2 hourly rate stay fixed. The benchmark reports compute cost per thousand successful tasks. Production cost per million tokens also reflects idle capacity, hosting and cloud standby.
+The bench runs a fixed workload on 16 G1 GPUs at $2 per hour. Change the software and keep the test profile constant. A second test holds your own orders, discounts and billing mix constant. It excludes queues, lost work and idle time. Production cost per million tokens also includes hosting, idle capacity and cloud standby.
 
 Short requests gain traction in M23. From M25, allocate up to 3,072 reasoning tokens before each attempt. Accuracy improves at a diminishing rate and users wait longer. In three- and six-step agent workflows, reasoning happens before the first action. Reading the growing context and checking each step cost money. A successful outcome requires the whole workflow to finish correctly.
 
@@ -12,7 +14,7 @@ Buyers have a limited number of actions to automate. Short workflows and end-to-
 
 The lease floor covers financing, hosting, depreciation and power. Closing enterprise sales leaves existing contracts in force and retains 60% of the support bill until expiry. Numerical assumptions are specific to the game. See the [model notes and sources](https://github.com/ruben-deev/economics-simulators/blob/claude/delivery-simulator-prototype-qy5zst/games/inference/LAB.md).
 
-**Earlier runs.** Choose Game → 11.0 to resume an 11.0 save. Choose Game → Open 10.1 to resume a 10.1 save. Each edition has its own leaderboard.
+**Earlier runs.** Use Game → 11.2 for 11.1 and 11.2 saves. The menu also offers 11.0, 10.1 and Classic. Version 12 uses separate storage and local records. The four practice rounds retain their original rules.
 
 **Classic 9.4.1.** Choose Game → 9.4.1 to reproduce the examples below. Keep scores and saved games separate.
 

@@ -1,10 +1,10 @@
 export default {
   name: 'inference',
-  version: '11.2.0',
+  version: '12.0.0',
   title: 'INFERENCE · AI Infrastructure Economics Simulator',
   html: 'index.html',
   output: 'dist/inference-ai-simulator-v{version}.html',
-  css: ['../../shared/styles.css', 'src/ui/game.css'],
+  css: ['../../shared/styles.css', 'src/ui/game.css', 'src/ui/exchange.css'],
   modules: [
     '../../shared/i18n.js',
     'src/strings.js',
@@ -41,6 +41,7 @@ export default {
     'src/ui/guide.js',
     'src/ui/journey.js',
     'src/ui/poster.js',
+    'src/ui/exchange.js',
     'src/ui/app.js',
   ],
   entry: 'init();',

@@ -92,7 +92,7 @@ try {
       );
     };
     const saved = () => page.evaluate((k) => JSON.parse(localStorage.getItem(k)), 'inference-v11.1');
-    await page.goto(url + '?' + 'code=2026-w52&lang=' + lang);
+    await page.goto(url + '?v112=1&code=2026-w52&lang=' + lang);
     await shot('intro');
     await click('[data-action=start]');
     for (let m = 1; m <= 36; m++) {

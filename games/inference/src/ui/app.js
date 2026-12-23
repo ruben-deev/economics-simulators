@@ -1,3 +1,5 @@
+import { exchangeFloor, exchangeReports } from './exchange.js';
+import { newExchange } from '../model/engine.js';
 import { t, getLang, setLang, setStrings, detectLang, tx } from '../../../../shared/i18n.js';
 import { num } from '../../../../shared/format.js';
 import { syncPolicy } from '../../../../shared/controls.js';
@@ -70,11 +72,17 @@ const classicMode = () => new URLSearchParams(location.search).has('classic');
 const pilotMode = () => !classicMode() && new URLSearchParams(location.search).has('pilot');
 const neoMode = () => new URLSearchParams(location.search).has('neo');
 const oldLab = () => new URLSearchParams(location.search).has('lab11');
-const startLab = seed => newLab(seed,oldLab());
-const slot = () => classicMode()?'v9':pilotMode()?'v10':neoMode()?'v10.1':oldLab()?'v11':'v11.1';
-const edition = s => s.legacy11?'11':s.lab?'11.1':s.neo?'10.1':s.serviceMode?'10':'9';
+// The previous website issued unversioned challenge links. Keep those
+// targets on the rules they were earned under, even after a restart.
+const previousLab = () => {
+  const q = new URLSearchParams(location.search);
+  return q.has('v112') || (webGame && q.has('target') && !q.has('v12'));
+};
+const startLab = seed => oldLab() || previousLab() ? newLab(seed,oldLab()) : newExchange(seed);
+const slot = () => classicMode()?'v9':pilotMode()?'v10':neoMode()?'v10.1':oldLab()?'v11':previousLab()?'v11.1':'v12';
+const edition = s => s.exchange?'12':s.legacy11?'11':s.lab?'11.1':s.neo?'10.1':s.serviceMode?'10':'9';
 const scoreTag = () => 'INFERENCE·'+edition(game);
-const rankedEdition = () => game.neo || !game.serviceMode;
+const rankedEdition = () => game.exchange ? webGame && !!lbEndpoint() : game.neo || !game.serviceMode;
 const recordKey = () => 'inference-top-v'+edition(game);
 let goal = null;
 const saveKey = () => 'inference-'+slot()+(goal==null?'':'-challenge-'+urlGameCode()+'-'+goal);
@@ -111,7 +119,7 @@ let impacts = null,
   card,
   prior,
   stored = true;
-const rulesVersion = () => game.legacy11 ? '11.0.0' : VERSION;
+const rulesVersion = () => game.legacy11 ? '11.0.0' : game.exchange ? VERSION : '11.2.0';
 const gameLine = () =>
   resultString({ tag: retry ? scoreTag() + '·R' : exercise ? scoreTag() + '·M' + (exercise.moves.length + 1) : scoreTag(), version: rulesVersion(), seed: game.seed, score: score(game), turns: game.month });
 // Local files have no public URL. Use a portable seed instead of linking
@@ -121,7 +129,7 @@ const gameUrl = () =>
   exercise && webGame
     ? location.origin + location.pathname + '?lang=' + getLang() + '&practice=' + (exercise.moves.length + 1)
     : webGame
-    ? location.origin + location.pathname + (game.legacy11?'?lab11=1&lang=':game.lab?'?lang=':game.neo?'?neo=1&lang=':game.serviceMode?'?pilot=1&lang=':'?classic=1&lang=') + getLang() + '&code=' + encodeURIComponent(game.seed)
+    ? location.origin + location.pathname + (game.legacy11?'?lab11=1&lang=':game.lab&&!game.exchange?'?v112=1&lang=':game.lab?'?lang=':game.neo?'?neo=1&lang=':game.serviceMode?'?pilot=1&lang=':'?classic=1&lang=') + getLang() + '&code=' + encodeURIComponent(game.seed)
     : game.seed;
 const inviteText = () =>
   webGame ? say('Скопировать ссылку', 'Copy link') : say('Скопировать код партии', 'Copy game code');
@@ -181,6 +189,7 @@ function begin(seed, fast=false) {
   if (urlGameCode()) {
     const url = new URL(location.href);
     url.searchParams.set('code', game.seed);
+    if(game.lab && !game.exchange && !game.legacy11) url.searchParams.set('v112','1');
     if(!sameChallenge) url.searchParams.delete('target');
     try {
       window.history.replaceState(null, '', url);
@@ -193,7 +202,7 @@ function begin(seed, fast=false) {
   actual = submitted = false;
   showWelcome();
   if ((game.serviceMode && other) || fast) intro=false;
-  if(fast)markRun('start');
+  if(fast && !game.exchange)markRun('start');
   tab = 'load';
   decisionGroup = 'tariffs';
   modal = '';
@@ -203,7 +212,7 @@ function begin(seed, fast=false) {
 }
 function showWelcome() {
   view = {};
-  guided = intro = true;
+  guided = true; intro = !game.exchange;
   topic = null;
 }
 function headerHtml(r) {
@@ -528,12 +537,15 @@ import { labRecap } from './lab.js';
 // A separate slot prevents an invitation from overwriting the regular game.
 function readGoal(seed) {
   const raw=new URLSearchParams(location.search).get('target');
-  return seed && !exercise && slot()==='v11.1' && /^(0|[1-9]\d{0,14})$/.test(raw) ? Number(raw) : null;
+  return seed && !exercise && ['v11.1','v12'].includes(slot()) && /^(0|[1-9]\d{0,14})$/.test(raw) ? Number(raw) : null;
 }
 function contestUrl(s) {
+  // A local preview cannot challenge players on a different production build.
+  if(s.exchange&&!webGame)return s.seed+'~'+Math.round(score(s));
   const url = new URL(webGame ? location.origin+location.pathname : 'https://ruben-deev.github.io/economics-simulators/games/inference/');
   url.searchParams.set('lang',getLang());
   url.searchParams.set('code',s.seed);
+  url.searchParams.set(s.exchange?'v12':'v112','1');
   url.searchParams.set('target',String(Math.round(score(s))));
   return url.href;
 }
@@ -592,14 +604,14 @@ function closingScene(){
     <div class="finish-actions">
       ${button('analysis',say('Решения и упущенные возможности','Decisions and missed opportunities')+' ↗')}
       ${button('reports',say('Отчёты и экспорт','Reports and exports')+' ↗')}
-      ${lbEndpoint() && !retry?button('world','🏆 '+say('Рейтинг','Leaderboard')):button('records')}
+      ${lbEndpoint() && rankedEdition() && !retry?button('world','🏆 '+say('Рейтинг','Leaderboard')):button('records')}
     </div>
     <div class="poster-wrap" ${view.poster?'':'hidden'}>
       <div id="poster"></div>
       ${button('share',say('Поделиться карточкой','Share result card')+' · PNG','primary')}
       <div class="row"><input id="result-url" readonly aria-label="${say('Ссылка на вызов','Challenge URL')}" value="${contestUrl(s).replaceAll('&','&amp;')}">
-      ${button('challengeLink',say('Скопировать ссылку','Copy link'))}</div>
-      ${note(say('В ссылке только код рынка, язык и сумма. Твои ходы останутся при тебе.','The link includes the market, language and target. Your moves stay private.'))}
+      ${button('challengeLink',s.exchange&&!webGame?inviteText():say('Скопировать ссылку','Copy link'))}</div>
+      ${note(s.exchange&&!webGame?say('Друг может ввести этот код в меню «Партия» своей копии INFERENCE 12. В нём только рынок и твой результат.','A friend can enter this code in Game in their copy of INFERENCE 12. It includes the market and your score only.'):say('В ссылке только код рынка, язык и сумма. Твои ходы останутся при тебе.','The link includes the market, language and target. Your moves stay private.'))}
     </div>
     <div id="lb"></div>
   </div>`;
@@ -872,8 +884,11 @@ function render() {
   view.retryBanner = retryBanner() || (goal!=null && !game.done ? `<div class="race-goal">${say('Цель друга','Friend’s target')} · ${usd(goal,0)}</div>` : '');
   view.retryStart = game.month+1 === retry?.month;
   const prediction = game.done ? lastOf(game) : step(game, plan, true).report;
-  const simple = guided && !game.done;
-  document.body.classList.toggle('is-planning', simple && !intro);
+  const trading = game.exchange && !game.done;
+  document.body.classList.toggle('xactive',!!trading);
+  byId('game').classList.toggle('exchange',!!trading);
+  const simple = (trading || guided) && !game.done;
+  document.body.classList.toggle('is-planning', simple && !intro && !trading);
   document.body.classList.toggle('sheet-open', simple && !!view.sheet);
   byId('header').classList.toggle('story-header', game.done && tab === 'result');
   byId('header').hidden = byId('footer').hidden = simple;
@@ -882,11 +897,26 @@ function render() {
   const showEnd=game.done && !exercise && currentLab(game) && tab==='result' && !view.analysis;
   byId('game').classList.toggle('story-mode',showEnd);
   byId('header').classList.toggle('closing-nav',showEnd);
+  if(trading){
+    const scrollers=['.xcontext','.xleft','.xright'];
+    const offsets=scrollers.map(k=>document.querySelector(k)?.scrollTop||0);
+    byId('header').innerHTML=byId('footer').innerHTML='';
+    view.key=view.key||topic||'seg0';
+    if(view.key==='month'&&!game.month)view.key='seg0';
+    byId('game').innerHTML=exchangeFloor(game,prediction,view,prior,view.retryBanner,getLang(),stored);
+    scrollers.forEach((k,i)=>{document.querySelector(k).scrollTop=(i!==1 && view.changed)?0:offsets[i]});
+    const rail=document.querySelector('.xleft');
+    rail.classList.toggle('xoverflow',rail.scrollHeight>rail.clientHeight+1);
+    rail.scrollTop=offsets[1];
+    view.changed=false;
+    renderModal();
+    return;
+  }
   if(showEnd){
     byId('header').innerHTML=headerHtml(prediction);
     byId('game').innerHTML=closingScene();
     byId('footer').innerHTML=(stored?'':note(say('Не удалось сохранить игру.','Your game could not be saved.')))+
-      `INFERENCE v${VERSION} · ${button('rules',t('welcomeMore'),'small')}`;
+      `INFERENCE v${rulesVersion()} · ${button('rules',t('welcomeMore'),'small')}`;
     paintCard();
     renderModal();
     return;
@@ -1016,6 +1046,14 @@ function render() {
 
 function renderModal() {
   const box = byId('overlay');
+  let resume='';
+  if(game.exchange && modal==='menu'){
+    try{
+      const data=JSON.parse(localStorage.getItem('inference-v11.1'));
+      const prev=data?.log&&readRun(data.log);
+      if(prev && !prev.done && prev.seed!==game.seed)resume=`<a class="btn" href="?v112=1&amp;lang=${getLang()}">${say('Продолжить 11.2','Resume 11.2')} · ${safeGameCode(prev.seed)} M${prev.month+1}</a>`;
+    } catch { /* leave earlier saves untouched */ }
+  }
   const versionQuery='lang='+getLang()+'&amp;code='+encodeURIComponent(game.seed);
   box.hidden = !modal;
   for (const id of ['game', 'header', 'footer']) byId(id).inert = !!modal;
@@ -1024,7 +1062,9 @@ function renderModal() {
     return;
   }
   let body = '';
-  if (modal === 'room') {
+  if(modal==='ledger'){
+    body=exchangeReports(game,view);
+  } else if (modal === 'room') {
     body = roomPanel(step(game, draftPlant, true).report, hall, game);
   } else if (modal === 'funding') {
     body = purchasePanel(game, plan, fundSize);
@@ -1045,7 +1085,7 @@ function renderModal() {
       ) +
       `<div class="row"><input id="seed" maxlength="64" aria-label="${t('code')}" placeholder="${t('code')}" value="${game.month ? '' : game.seed}">${button('newGame', t('newGame'), 'primary')}</div>
       <div class="row">${button('weekly', say('Рынок недели', 'Weekly challenge') + ' · ' + challengeCode())}${button('replay')}</div>
-      <div class="row"><a class="btn" href="?${game.lab&&!game.legacy11?'neo=1&amp;':''}${versionQuery}">${game.lab&&!game.legacy11?say('Открыть 10.1','Open 10.1'):'INFERENCE · 11.2'}</a>
+      <div class="row">${resume}${game.exchange?`<a class="btn" href="?v112=1&amp;${versionQuery}">11.2</a>`:`<a class="btn" href="?${versionQuery}">INFERENCE 12</a>`}<a class="btn" href="?${game.lab&&!game.legacy11?'neo=1&amp;':'v112=1&amp;'}${versionQuery}">${game.lab&&!game.legacy11?say('Открыть 10.1','Open 10.1'):'INFERENCE · 11.2'}</a>
       ${game.lab && !game.legacy11?`<a class="btn" href="?lab11=1&amp;${versionQuery}">11.0</a>`:''}
       ${game.neo?`<a class="btn" href="?classic=1&amp;${versionQuery}">9.4.1</a>`:''}
       ${game.neo && hasPilot()?`<a class="btn" href="?pilot=1&amp;${versionQuery}">${say('Продолжить 10.0','Resume 10.0')}</a>`:''}</div>
@@ -1056,7 +1096,7 @@ function renderModal() {
         <a class="btn" target="_blank" rel="noopener" href="?practice=31&amp;lang=${getLang()}">M31 · ${say('Купить или арендовать?', 'Buy or lease?')} ↗</a>
         ${note(say('Тренировка откроется в новой вкладке. Твоя партия и рекорды сохранятся.', 'Practice opens in a new tab and keeps your save and scores intact.'))}</details>
       <div class="row"><input id="invite" readonly aria-label="${t('code')}" value="${gameUrl().replace(/&/g, '&amp;').replace(/"/g, '&quot;')}">${button('invite', inviteText())}</div>
-      <div class="row">${button('records')}${button('rules', t('welcomeMore'))}${button('lang', langName())}
+      <div class="row">${game.exchange&&rankedEdition()?button('records',say('Рейтинг и рекорды','Leaderboard & records')):button('records')}${button('rules', t('welcomeMore'))}${button('lang', langName())}
       ${window.__homeUrl ? `<a class="btn" href="../../index.html">${say('Все игры', 'All games')}</a>` : ''}</div>`;
   } else if (modal === 'records') {
     const rows = loadRecords(recordKey());
@@ -1069,6 +1109,12 @@ function renderModal() {
             rows.map((x) => [safeGameCode(x.seed), num(Number(x.turns)), usd(Number(x.score))]),
           )
         : note(say('Заверши первую партию.', 'Finish a run to set a record.')));
+  } else if (game.exchange) {
+    body=title(say('36 месяцев на рынке ИИ','36 months in AI'))+
+      note(say('Цель — поднять стоимость собственного капитала. Клиенты платят за токены. Расходы зависят от времени на GPU, включая повторы и проверку. Плата за аренду идёт и ночью, даже без заказов.','Grow the equity value of your company. Customers pay for tokens. GPU time includes retries and verification. Leases cost money even when the GPUs sit idle.'))+
+      note(say('Цвета на карте показывают, кто занял GPU. Полосы за белой чертой — облако и отказы. Нажми на время суток или группу клиентов, чтобы проверить загрузку и цены.','Colors show who uses the GPUs. Past the white line are cloud work and lost orders. Select a time slot or a customer group for usage and pricing.'))+
+      note(say('Сравни сроки поставки и разработки с календарём рынка. Объём рынка — оценка всех заказов у всех поставщиков. Твоя доля зависит от цены, скорости и качества. Сценарии спроса помогают оценить риск. Денег не хватит — придётся продать компанию.','Compare lead times with the market calendar. Market size estimates orders across all providers. Price, speed and quality affect your share. Stress-test cash against different demand levels. Running out of cash forces a sale.'))+
+      note(say('За месяц можно менять несколько условий. Тарифы и лимиты сохраняются. Оформляй новые закупки, аренду и разработки по мере необходимости. После хода нажми на результат, чтобы сравнить его с прежним планом на том же рынке.','Change several terms in a month. Rates and limits carry over. Place new orders for GPUs, leases and engineering as needed. After closing, select the result to compare plans in the same market.'));
   } else {
     body = game.serviceMode && game.month<6 ?
       title(t('welcomeMore')) + note(t('welcomeGoal')) +
@@ -1115,7 +1161,7 @@ function renderModal() {
         ? `<a href="../../docs/inference/${getLang() === 'en' ? 'en/' : ''}economics.html" target="_blank" rel="noopener">${say('Формулы и источники', 'Formulas and sources')} ↗</a>`
         : '');
   }
-  box.innerHTML = `<section class="panel dialog${modal === 'funding' ? ' funding-dialog' : ''}" role="dialog" aria-modal="true" aria-label="INFERENCE"><div class="between"><b>INFERENCE</b>${button('close', t('close') + ' ×', 'small')}</div>${body}</section>`;
+  box.innerHTML = `<section class="panel dialog${modal === 'ledger'?' xledger':''}${modal === 'funding' ? ' funding-dialog' : ''}" role="dialog" aria-modal="true" aria-label="INFERENCE"><div class="between"><b>INFERENCE</b>${button('close', t('close') + ' ×', 'small')}</div>${body}</section>`;
   if (rankedEdition() && !exercise && modal === 'records' && lbEndpoint())
     lbMount({ root: byId('top'), game: scoreTag(), t, money: (n) => usd(n,0), viewOnly: true, seed: game.seed });
   box.querySelector('button').focus();
@@ -1138,7 +1184,7 @@ function advance() {
   if (game.done) markRun('finale');
   plan = decisionsFor(game);
   topic = null;
-  view = { unit: view.unit, segment: view.segment, pane: view.pane, metric: view.metric, measure: view.measure, horizon: view.horizon };
+  view = { ...(game.exchange&&{key:view.key,profile:view.profile,changed:true}),unit: view.unit, segment: view.segment, pane: view.pane, metric: view.metric, measure: view.measure, horizon: view.horizon };
   actual = game.done;
   tab = game.done ? 'result' : 'load';
   if (!exercise && !retry && game.done) addRecord(recordKey(), { seed: game.seed, score: score(game), turns: game.month, line: gameLine() });
@@ -1172,6 +1218,43 @@ async function onClick(e) {
   const b = e.target.closest('button');
   if (!b) return;
   const x = b.dataset;
+  if(game.exchange && !game.done){
+    if(x.jump12){
+      const rail=b.closest('.xleft');
+      const target=rail.querySelector('section [data-x="'+x.jump12+'"]');
+      if(target)rail.scrollTop+=target.getBoundingClientRect().top-rail.getBoundingClientRect().top-rail.querySelector('.xrail').offsetHeight-6;
+      return;
+    }
+    if(x.period12||x.report12){
+      if(x.period12)view.period=Number(x.period12);
+      if(x.report12)view.report=x.report12;
+      renderModal();return;
+    }
+    if(x.x || x.xset || x.profile12 || x.drill==='value'){
+      const k=x.x||x.xset||x.drill;
+      const mobile=matchMedia('(max-width: 1039px)').matches;
+      if(k==='reports'){
+        modal='ledger';view.period=game.month;
+        renderModal();return;
+      }
+      if(k==='dismiss'){view.side='';render();return;}
+      if(k==='edit'){view.side='edit';render();return;}
+      if(k?.startsWith('undo:')){
+        const name=k.slice(5);
+        revise(name,decisionsFor(game)[name]);return;
+      }
+      if(x.profile12){view.profile=x.profile12;render();return}
+      view.changed=view.key!==k;
+      view.key=k;
+      view.side=mobile ? (b.classList.contains('xstep')?'edit':'inspect') : '';
+      if(x.xset){
+        const d=decisionsFor(game,{...plan,[k]:Number(x.v)});
+        plan=step(game,d,true).report.d;
+        saveRun();
+      }
+      render();return;
+    }
+  }
   if (x.bench !== undefined) {
     view.bench=x.bench;
     render();
@@ -1629,7 +1712,7 @@ async function onClick(e) {
     saveRun();
     render();
   }
-  if (action === 'play') advance();
+  if (action === 'play') {if(game.exchange && !game.month)markRun('start');advance()}
   if (['newGame', 'replay', 'weekly'].includes(action)) {
     if (exercise) {
       if (game.done || confirm(say('Вернуться к началу упражнения?', 'Restart this exercise?'))) location.reload();
@@ -1641,6 +1724,16 @@ async function onClick(e) {
       !confirm(say('Начать заново и заменить текущую партию?', 'Start over and replace this run?'))
     )
       return;
+    const invite=game.exchange && action==='newGame' && byId('seed')?.value.trim().match(/^([^~]+)~([0-9]{1,15})$/);
+    if(invite&&safeGameCode(invite[1])===invite[1]){
+      const url=new URL(location.href);
+      url.searchParams.set('lang',getLang());
+      url.searchParams.set('code',invite[1]);
+      url.searchParams.set('v12','1');
+      url.searchParams.set('target',invite[2]);
+      location.href=url.href;
+      return;
+    }
     begin(
       action === 'weekly'
         ? challengeCode()
@@ -1674,7 +1767,7 @@ async function onClick(e) {
     if (action==='challengeLink' && currentLab(game) && !exercise) {
       try {
         await navigator.clipboard.writeText(contestUrl(game));
-        b.textContent=say('Ссылка скопирована','Link copied');
+        b.textContent=game.exchange&&!webGame?say('Код скопирован','Code copied'):say('Ссылка скопирована','Link copied');
         return;
       } catch {
         const panel=document.querySelector('.poster-wrap');
@@ -1724,6 +1817,8 @@ function syncViewportHeight() {
   const height = Math.floor(visual?.height || window.innerHeight);
   if (height > 0) document.documentElement.style.setProperty('--screen-height', height + 'px');
   fitForecast(document.querySelector('.plan-scroll'));
+  const rail=document.querySelector('.xfloor .xleft');
+  if(rail)rail.classList.toggle('xoverflow',rail.scrollHeight>rail.clientHeight+1);
 }
 
 export function init(lesson = null) {
@@ -1769,6 +1864,7 @@ export function init(lesson = null) {
     saved || (classicMode()?createInitialState:pilotMode()?newService:neoMode()?newCloud:startLab)(seed || weeklySeedToPlay('INFERENCE·'+slot().slice(1)) || newSeed());
   if (!saved) plan = decisionsFor(game);
   if (!saved) showWelcome();
+  if(game.exchange)intro=false;
   if (exercise) topic = exercise.topic || exercise.pair[0][0];
   if (game.month)
     prior = replay(
@@ -1785,6 +1881,7 @@ export function init(lesson = null) {
   document.addEventListener('click', onClick);
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
+      if(!modal&&game.exchange&&view.side){view.side='';render();return;}
       if (!modal && view.sheet) {
         view.sheet = '';
         render();
