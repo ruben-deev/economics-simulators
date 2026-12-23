@@ -46,7 +46,7 @@ To hand games out offline, download the single-file build:
 [streaming](https://ruben-deev.github.io/economics-simulators/games/cinema/dist/kinoreka-streaming-simulator-v1.47.0.html) ·
 [ticketing](https://ruben-deev.github.io/economics-simulators/games/tickets/dist/biletville-ticketing-simulator-v1.40.0.html) ·
 [ecosystem](https://ruben-deev.github.io/economics-simulators/games/ecosystem/dist/novograd-ecosystem-simulator-v1.36.0.html) ·
-[INFERENCE](games/inference/dist/inference-ai-simulator-v14.0.0.html).
+[INFERENCE](games/inference/dist/inference-ai-simulator-v14.1.0.html).
 These are self-contained HTML files: double-click and they run with no network.
 
 **For teachers** there is a ready pack in one archive — the game, the guide in both
@@ -109,7 +109,7 @@ page on someone else's machine, with no hint as to why.
 
 # ◈ INFERENCE — AI Infrastructure Economics Simulator
 
-**INFERENCE 14.0.** Start with eight GPUs and your first API customers. The load map shows where demand exceeds capacity and when GPUs sit idle. New workloads are coming, and hardware takes two months to arrive. Who gets the spare hours? Benchmark upgrades on your order mix, set rates and decide when to charge for verified results. Maximize equity value over 36 months.
+**INFERENCE 14.1.** Start with eight GPUs and your first API customers. The load map shows where demand exceeds capacity and when GPUs sit idle. New workloads are coming, and hardware takes two months to arrive. Who gets the spare hours? Benchmark upgrades on your order mix, set rates and decide when to charge for verified results. Maximize equity value over 36 months.
 
 Select a customer or a time slot to see which jobs use the fleet, when you pay for cloud capacity and where you lose sales. Compare your plan with unchanged settings. One team deploys all upgrades. Check how a migration affects the rest of the queue. Version 14 has its own leaderboard. Choose Game → 13.0 to resume a version 13 save.
 

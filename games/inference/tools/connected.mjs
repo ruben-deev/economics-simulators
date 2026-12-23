@@ -224,11 +224,11 @@ try {
   await p.click('#lb-send');
   await p.locator('#lb-table').getByText('Campus QA',{exact:false}).first().waitFor();
   assert.equal(scores()[4][1],'INFERENCE·14');
-  assert.equal(scores()[4][6],'14.0.0');
+  assert.equal(scores()[4][6],'14.1.0');
   assert.equal(await p.evaluate(()=>localStorage.getItem('inference-v11.1')),current);
   await p.goto(challenge.href);
   await p.waitForSelector('.world14[data-month="1"] .race-goal');
   assert.equal(milestoneRows().length,metricsBefore+3);
   assert.deepEqual(failures,[]);
-  console.log('OK: 14.0, previous 13.0 and 12.0 invitations, 11.1, original 11.0 save, 10.1 and classic scores separated, weekly and market views, restore, practice, pilot and retry');
+  console.log('OK: 14.1, previous 13.0 and 12.0 invitations, 11.1, original 11.0 save, 10.1 and classic scores separated, weekly and market views, restore, practice, pilot and retry');
 } finally { await browser.close(); }

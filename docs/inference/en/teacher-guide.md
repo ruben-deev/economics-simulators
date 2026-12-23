@@ -1,10 +1,12 @@
 # INFERENCE · a 50-minute exercise
 
-**INFERENCE 14.0.** Your API serves developers and batch jobs. You own eight GPUs and have $802K in cash and $1.05M in equity. Over 36 months, build a business that a buyer will value. Select a time slot to inspect capacity and a customer group to see how retries affect cost per success.
+**INFERENCE 14.1.** Your API serves developers and batch jobs. You own eight GPUs and have $802K in cash and $1.05M in equity. Over 36 months, build a business that a buyer will value. Select a time slot to inspect capacity and a customer group to see how retries affect cost per success.
 
 The market view shows demand trends up to two months ahead. Use the current cost structure to work out how much business you need to break even. After closing a month, open History to compare your actual results with a replay that leaves one decision unchanged. Customer and competitor responses can differ. The effects of separate decisions overlap.
 
-The map shows work by customer across four time slots. The dark line marks fleet capacity. Purple shows billed cloud capacity and stripes show rejected demand. The lease preview measures how much of the new capacity would cover work above the old fleet limit.
+Each of the four time slots has two bars. The top bar shows demand by customer. The lower bar shows work handled by owned, leased and cloud GPUs. Hatching marks rejected demand. The dark line marks fleet capacity. The cloud bill also includes idle reserves. The lease preview shows how much of the added capacity would cover work above the original fleet limit.
+
+Select Before edits to see the original workload. Return to Plan to close the month. Open Edits to undo one change or discard them all. After a rematch, see how operating earnings, cash and liabilities contributed to the difference in equity value.
 
 One team integrates every upgrade. A new project takes priority and pushes the others back. Completed work carries over. Compatibility checks include orders in transit and services in your current plan. You can start preparing for a new model three months before release. Check the revised launch dates before committing, especially if you run several generations of GPUs or serve both streaming and long-context traffic.
 
@@ -16,7 +18,7 @@ In year three, open Products. If agent workflows are available, compare three st
 
 Before changing the agent, note how many other jobs you serve. Keep the payment method fixed while changing the length. Repeat under the other payment method. Which part of the change in income comes from the rest of the business?
 
-**Earlier runs.** Choose Game → 13.0 or 12.0 for the corresponding save, or Game → 11.2 for versions 11.1 and 11.2. Version 14 has separate saves and a separate leaderboard. All four practice rounds keep their original rules.
+**Earlier runs.** Choose Game → 13.0 or 12.0 for the corresponding save, or Game → 11.2 for versions 11.1 and 11.2. Versions 14.0 and 14.1 share saves and a leaderboard. All four practice rounds keep their original rules.
 
 **Classic 9.4.1.** Choose Game → 9.4.1 to reproduce the examples below. Keep scores and saved games separate.
 

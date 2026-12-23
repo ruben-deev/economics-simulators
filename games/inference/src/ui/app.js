@@ -1,5 +1,5 @@
 import { exchangeFloor, exchangeReports } from './exchange.js';
-import { brand14, campusArt } from './campus.js';
+import { brand14, campusArt, siteHit, mountHarbor } from './campus.js';
 import { rackPlan } from './floorplan.js';
 import { newCampus, newExchange, newFoundry } from '../model/engine.js';
 import { t, getLang, setLang, setStrings, detectLang, tx } from '../../../../shared/i18n.js';
@@ -585,11 +585,12 @@ function closingScene(){
         ${path}
         ${goalCaption(true)}
         <p>${about}</p>
-        ${mark?`<p class="comparison-note">${mark}</p>`:''}
+        ${mark&&!s.campus?`<p class="comparison-note">${mark}</p>`:''}
         <p class="turn-line">${turn}</p>
       </div>
     </section>
     <aside class="continuations">
+      ${mark&&s.campus?`<section class="comparison-note"><div class="end-market">${say('Реванш с М','Rematch from M')}${retry.month}</div>${mark}</section>`:''}
       <section class="again">
         <div class="end-market">${say('Тот же рынок','Same market')} · <span>${s.seed}</span></div>
         <p>${fork.prompt}</p>
@@ -915,6 +916,7 @@ function render() {
     view.key=view.key||topic||(game.foundry?'overview':'seg0');
     if(view.key==='month'&&!game.month)view.key='seg0';
     byId('game').innerHTML=exchangeFloor(game,prediction,view,prior,view.retryBanner,getLang(),stored);
+    mountHarbor();
     scrollers.forEach((k,i)=>{document.querySelector(k).scrollTop=(i!==1 && view.changed)?0:offsets[i]});
     const rail=document.querySelector('.xleft');
     rail.classList.toggle('xoverflow',rail.scrollHeight>rail.clientHeight+1);
@@ -927,6 +929,7 @@ function render() {
   if(showEnd){
     byId('header').innerHTML=headerHtml(prediction);
     byId('game').innerHTML=closingScene();
+    mountHarbor();
     byId('footer').innerHTML=(stored?'':note(say('Не удалось сохранить игру.','Your game could not be saved.')))+
       `INFERENCE v${rulesVersion()} · ${button('rules',t('welcomeMore'),'small')}`;
     paintCard();
@@ -1124,7 +1127,7 @@ function renderModal() {
   } else if (game.exchange) {
     body=title(say('36 месяцев на рынке ИИ','36 months in AI'))+
       note(say('Цель — поднять стоимость собственного капитала. Клиенты платят за токены. Расходы зависят от времени на GPU, включая повторы и проверку. Плата за аренду идёт и ночью, даже без заказов.','Grow the equity value of your company. Customers pay for tokens. GPU time includes retries and verification. Leases cost money even when the GPUs sit idle.'))+
-      note(game.campus?say('Цвет показывает, чья работа заняла GPU. Тёмная черта — предел парка в единицах первого поколения (G1), пунктир — спрос до правки. Фиолетовая полоса показывает оплаченные часы облака, штриховка — отклонённую работу. Нажми на клиента или время суток.','Colors identify workloads. The dark line marks fleet capacity in first-generation GPU equivalents (G1). The dashed mark is demand before edits. Purple shows billed cloud capacity and hatching shows work turned away. Tap a customer or a time slot.'):say('Цвета на карте показывают, кто занял GPU. Полосы за белой чертой — облако и отказы. Нажми на время суток или группу клиентов, чтобы проверить загрузку и цены.','Colors show who uses the GPUs. Past the white line are cloud work and lost orders. Select a time slot or a customer group for usage and pricing.'))+
+      note(game.campus?say('Сверху — спрос по клиентам. Снизу — работа своих GPU, аренды и облака, штриховка — отказы. Черта внизу отмечает мощность парка, пунктир сверху — спрос до правок. Обе шкалы в эквиваленте G1. Цвет клиента не привязан к типу машин. При сравнении сначала вернись к плану. Для отмены открой «Правки».','The top bar shows demand by customer. The lower bar shows owned, leased and cloud work, with hatching for rejected demand. The solid line marks fleet capacity and the dashed line shows demand before edits. Both use G1 equivalents. No customer has dedicated machines. Return to the plan before closing. Use Edits to undo changes.'):say('Цвета на карте показывают, кто занял GPU. Полосы за белой чертой — облако и отказы. Нажми на время суток или группу клиентов, чтобы проверить загрузку и цены.','Colors show who uses the GPUs. Past the white line are cloud work and lost orders. Select a time slot or a customer group for usage and pricing.'))+
       (game.campus?note(say('Одна команда внедряет проекты по очереди. Новая заявка идёт первой. Проверки учитывают услуги последних трёх месяцев, текущий план и оплаченные GPU. Подготовку к миграции можно начать за три месяца до выхода модели. После выхода нужен хотя бы месяц на проверку весов.','One team deploys projects in sequence, newest first. Testing covers the last three months of service, your draft and hardware orders. Migration prep opens three months before release. Testing the released weights takes at least one month.')):game.foundry?note(say('У тебя одна команда интеграции. Каждый новый проект идёт первым и сдвигает остальные. Время на проверки зависит от парка и услуг за последние три месяца. В «Следе решений» можно сравнить бизнес с тем же рынком без одной правки.', 'One team integrates all releases. Starting a project pushes existing work back. Testing depends on your hardware and services over the last three months. Decision history replays the same market without one edit.')):'')+
       note(say('Сравни сроки поставки и разработки с календарём рынка. Объём рынка — оценка всех заказов у всех поставщиков. Твоя доля зависит от цены, скорости и качества. Сценарии спроса помогают оценить риск. Денег не хватит — придётся продать компанию.','Compare lead times with the market calendar. Market size estimates orders across all providers. Price, speed and quality affect your share. Stress-test cash against different demand levels. Running out of cash forces a sale.'))+
       note(say('За месяц можно менять несколько условий. Тарифы и лимиты сохраняются. Оформляй новые закупки, аренду и разработки по мере необходимости. После хода нажми на результат, чтобы сравнить его с прежним планом на том же рынке.','Change several terms in a month. Rates and limits carry over. Place new orders for GPUs, leases and engineering as needed. After closing, select the result to compare plans in the same market.'));
@@ -1230,10 +1233,13 @@ async function onClick(e) {
   }
   const b = e.target.closest('button');
   if (!b) return;
-  const x = game.campus && b.classList.contains('plant14') && e.target.closest('.externalSite14')
-    ? {x:'burst'} : b.dataset;
+  const x = game.campus && b.classList.contains('plant14') ? {x:siteHit(b,e)} : b.dataset;
   if(game.exchange && !game.done){
     if(game.campus && x.scene){
+      if(x.scene==='plan'&&(view.key?.startsWith('trace-')||view.key==='month')){view.key='overview';view.side=''}
+      if(x.scene==='base'&&view.focus==null&&view.slot==null){view.key='edits';view.changed=true}
+      if(x.scene==='last'&&!view.trace&&view.focus==null&&view.slot==null){view.key='month';view.changed=true}
+      if(x.scene==='plan'&&view.scene==='base'&&view.key==='edits'){view.key='overview';view.side=''}
       view.scene=x.scene;
       if(x.scene==='plan'||x.scene==='base')view.trace=null;
       render();return;
@@ -1745,7 +1751,11 @@ async function onClick(e) {
     view.fact = actual;
     render();
   }
+  if(action==='play'&&game.campus&&view.scene&&view.scene!=='plan'){
+    view.scene='plan';view.trace=null;view.side='';render();return;
+  }
   if (action === 'reset') {
+    if(game.campus)Object.assign(view,{scene:'plan',key:'overview',side:'',focus:null,slot:null,trace:null});
     view.fact = false;
     view.comparison = null;
     plan = decisionsFor(game);

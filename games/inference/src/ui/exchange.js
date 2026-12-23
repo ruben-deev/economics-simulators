@@ -5,7 +5,7 @@ import { num } from '../../../../shared/format.js';
 import { available, readiness, recordOf, openingValue, CHANNELS, footprint } from '../model/growth.js';
 import { HOURS, SEGMENTS, PROJECTS, optionsFor, switchReady, SWITCHES, decisionsFor, ratio } from '../model/config.js';
 import { marketAt, marketRows } from '../model/market.js';
-import { brand14, campusArt, pipes14, circuitColors, circuitOrder, icon14 } from './campus.js';
+import { brand14, campusArt, circuitColors, circuitOrder, icon14 } from './campus.js';
 import { rackPlan } from './floorplan.js';
 import { projectAvailable, integration, step } from '../model/engine.js';
 import { benchmark, labProject, chainMarket, workloadFactor } from '../model/lab.js';
@@ -511,7 +511,7 @@ function xSlot(s,r,i){
     xLine(say('Упущенная выручка','Lost sales'),usd(w.loss))+
     `<h4>${say('Занято, часы G1','Used, G1 hours')}</h4>`+
     w.mix.map((u,j)=>u?xLine(xLink('seg'+j,xLabel(SEGMENTS[j].id)),num(u)):'').join('')+
-    xNotes(say('Полоса показывает работу по сегментам. Черта — парк, штриховка — дефицит. После переноса пакетов процент может превышать 100%. Облако покрывает часть пика.', 'Colors show work by customer. The marker is fleet capacity. Stripes show lost demand. Cloud capacity can cover demand above 100%.'))+
+    (s.campus?'':xNotes(say('Полоса показывает работу по сегментам. Черта — парк, штриховка — дефицит. После переноса пакетов процент может превышать 100%. Облако покрывает часть пика.', 'Colors show work by customer. The marker is fleet capacity. Stripes show lost demand. Cloud capacity can cover demand above 100%.')))+
     xButtons(['burst','night','batchDeal','service'],s);
 }
 function xProducts(s,r,focus){
@@ -848,14 +848,30 @@ const fSeries=t=>{
   const high=Math.max(1,...t.points.map(p=>Math.abs(p.profit)));
   return '<span class="bars13">'+t.points.map(p=>`<i style="--h:${Math.max(1,Math.abs(p.profit)/high*49)}%" data-neg="${p.profit<0}" title="M${p.month} · ${usd(p.profit,0)}"></i>`).join('')+'</span>';
 };
-export function newsRank14(a,month){
-  if(a.alternative.month!==month||a.gap)return 0;
-  if(a.flip14)return (a.active?8:6)+(month-a.month<=3?1:0);
-  if(a.shock14||a.launch)return a.active?4:3;
-  return 1;
+// Compare magnitudes on a continuous scale. A tiny change of sign must
+// not outrank a growing, actionable loss. This reads closed months only.
+export function newsRank14(a,month,r={},repeat=0){
+  if(a.alternative.month!==month||a.gap||!a.points.length)return 0;
+  const [p,q,h]=a.points.slice(-3).reverse();
+  const prior=q?.profit||0,amount=Math.abs(p.profit),age=month-a.month;
+  const delta=p.profit-prior,acceleration=h?Math.abs(delta-(prior-h.profit)):0;
+  const threshold=Math.max(1500,(r.revenue||0)*.003);
+  const stake=Math.max(4*threshold,Math.abs(r.profit||0),.035*(r.revenue||0));
+  const relative=Math.min(1.6,amount/stake);
+  const signal=Math.min(1,Math.abs(delta)/(amount+threshold));
+  const turn=a.flip14?1.8:1;
+  const attention=1+relative*.4+signal*.65+.26*Math.min(1,acceleration/(amount+threshold))+
+    (a.masked ? .24 : 0)+(a.launch ? .55 : 0)+(a.shock14 ? .18 : 0);
+  const running=Math.min(amount*1.6,Math.abs(a.total)/Math.sqrt(age+1));
+  const weight=Math.pow(amount+.45*running+.28*Math.min(Math.abs(delta),stake),.8);
+  const stale=1/(1+Math.max(0,age-2)*.38);
+  const timely=a.launch?1:Math.max(stale,a.flip14 ? .88 : a.shock14 ? .44 : .04);
+  const actionable=a.active?1.28:age===0||a.launch?1:.75;
+  const novelty=1/(1+repeat*(a.flip14||a.launch ? .05 : signal>.18 ? .15 : .85));
+  return weight*attention*timely*actionable*turn*novelty;
 }
 function fTraceRows(s){
-  return decisionTraces(s).slice().sort((a,b)=>(s.campus?newsRank14(b,s.month)-newsRank14(a,s.month):0)||b.score-a.score);
+  return decisionTraces(s).slice().sort((a,b)=>(s.campus?newsRank14(b,s.month,s.history.at(-1))-newsRank14(a,s.month,s.history.at(-1)):0)||b.score-a.score);
 }
 function fTraceButton(t,commentary=''){
   const p=t.points.at(-1);
@@ -1051,7 +1067,7 @@ function fSignal(s,r){
 // (G1-equivalent hours). The separate purple track is *aggregate* cloud use.
 // It never attributes any particular customer's jobs to cloud or a rack.
 const laneLabels=i=>xLabel(SEGMENTS[i].id);
-const delta14=(v,n=1)=>(v>.5*10**-n?'+':'')+num(Math.abs(v)<.5*10**-n?0:v,n);
+const delta14=(v,n=1)=>(v>.5*10**-n?'+':'')+num(Math.abs(v)<.5*10**-n?0:v,n).replace('-','−');
 const sum14=(arr,fn)=>arr.reduce((v,x,i)=>v+fn(x,i),0);
 const edit14=(k,title=xLabel(k),cls='')=>`<button class="${cls}" data-x="${k}">${title}</button>`;
 const tick14=(label,pass)=>'<span class="'+(pass?'good14':'bad14')+'">'+label+'</span>';
@@ -1069,53 +1085,62 @@ function gates14(s,r,segment){
 function channelStrip14(s,r,focus,slot){
   return `<div class="sources14">${circuitOrder.map(i=>{
     const a=r.segments[i],w=r.windows[slot],key=a.id,on=a.tasks>0,can=available(s,key);
-    const rate=w?ratio(w.mix[i],w.used):ratio(a.filled,a.tasks);
+    const rate=w?ratio(w.asked[i],w.demand):ratio(a.filled,a.tasks);
     const loss=w?w.lost[i]:a.loss;
-    const metric=on?(w?xRate(rate)+say(' работы',' of work'):xCount(a.filled)):
+    const metric=on?(w?xRate(rate)+say(' спроса',' of demand'):xCount(a.filled)):
       can?say('Открыть','Launch')+' ↗':i===2?'≤ 480 '+say('мс','ms'):i===1?'SLA · 98%':say('Тест ≥80%','Test ≥80%');
     return `<button data-x="seg${i}" class="source14" style="--ink:${circuitColors[i]}" data-selected="${focus===i}" data-idle="${!on}" data-dim="${focus>=0&&focus!==i}">
-      <i>${icon14(key)}</i><span><b>${i===4?say('<span class="long14">Пакетные задачи</span><span class="short14">Пакеты</span>','Batch jobs'):laneLabels(i)}</b><small>${metric}${loss>.5?'<strong>−'+usd(loss)+'</strong>':''}</small></span></button>`;
+      <i>${icon14(key)}</i><span><b class="channel141">${[say('Разраб.','Devs'),say('Бизнес','Firms'), 'API',say('Агенты','Agents'),say('Пакеты','Batch')][i]}</b><b class="full141">${i===4?say('<span class="long14">Пакетные задачи</span><span class="short14">Пакеты</span>','Batch jobs'):laneLabels(i)}</b><small>${metric}${loss>.5?'<strong>−'+usd(loss)+'</strong>':''}</small></span></button>`;
   }).join('')}</div>`;
 }
+// Both lines use the same G1-equivalent hours. Fleet use is proportional
+// to available capacity, independent of the client mix in the first line.
+export function poolSplit14(r,w){
+  const own=r.banks.filter(b=>b.type===0).reduce((a,b)=>a+b.units*[1,1.76,2.95][b.gen-1],0);
+  const local=w.base*ratio(own*HOURS,w.capacity);
+  return [local,Math.max(0,w.base-local),w.burst,Math.max(0,w.demand-w.used)];
+}
 function shiftChart14(r,compare,focus,slot,scale){
-  const high=Math.max(...[r,...(scale?[scale]:[])].flatMap(a=>a.windows.map(w=>Math.max(w.capacity,w.demand,w.provisioned))));
+  const high=Math.max(1,...[r,...(scale?[scale]:[])].flatMap(a=>a.windows.map(w=>Math.max(w.capacity,w.demand,w.provisioned))));
   const pct=v=>Math.max(0,100*v/high)+'%';
-  const dim=(i)=>focus>=0&&i!==focus?'.24':'1';
+  const dim=i=>focus>=0&&i!==focus?'.24':'1';
+  const names=[say('Свои','Owned'),say('Аренда','Leased'),say('Облако','Cloud'),say('Отказы','Lost')];
   return `<div class="time14">
-    <div class="scale14"><b>${focus>=0?laneLabels(focus)+' · '+say('доля','share'):say('Спрос / парк','Demand / fleet')}</b><span><i></i>${say('Парк','Fleet')} ${num(r.capacity/HOURS,1)} G1</span><span class="meter14">${say('Облако','Cloud')}</span><span class="deficit14">${say('Отказы','Rejected')}</span></div>
+    <div class="scale14"><b>${focus>=0?laneLabels(focus)+' · %':say('Спрос / работа GPU','Demand / GPU use')}</b>${names.map((n,i)=>'<span class="key141 c'+i+'">'+n+'</span>').join('')}</div>
     ${r.windows.map((w,j)=>{
-      const flex=focus>=0?w.asked[focus]-w.mix[focus]:w.demand-w.used;
-      const cloud=w.paidHours*r.market.spot;
-      const cost=focus>=0?w.lost[focus]:w.loss;
-      const selected=slot===j;
-      const ref=compare?.windows[j];
-      const word=focus>=0?xRate(ratio(w.mix[focus],w.used)):xRate(w.demand/w.capacity);
-      const lost=w.demand-w.used;
+      const cloud=w.paidHours*r.market.spot,cost=focus>=0?w.lost[focus]:w.loss;
+      const ref=compare?.windows[j],split=poolSplit14(r,w);
+      const word=focus>=0?xRate(ratio(w.asked[focus],w.demand)):xRate(w.demand/w.capacity);
       const spare=Math.max(0,w.capacity-w.used-w.held)/HOURS;
-      return `<button data-x="slot${j}" class="shift14" aria-pressed="${selected}" aria-label="${xWindow(j)} · ${xRate(w.demand/w.capacity)} · ${xLabel('burst')} ${usd(cloud)}">
+      const tooltip=xWindow(j)+' · '+say('Парк ','Fleet ')+num(w.capacity/HOURS,1)+' G1 · '+names.map((n,i)=>n+' '+num(split[i]/HOURS,1)).join(' · ');
+      return `<button data-x="slot${j}" class="shift14" aria-pressed="${slot===j}" title="${tooltip}" aria-label="${tooltip}">
         <span class="when14">${icon14(['night','sun','day','sun'][j])}${xWindow(j)}</span>
-        <span class="lane14">
-          <span class="track14" style="width:${pct(w.capacity)}"></span>
-          ${circuitOrder.map(i=>w.mix[i]>.0001?`<span class="work14" style="background:${circuitColors[i]};width:${pct(w.mix[i])};opacity:${dim(i)}"></span>`:'').join('')}
-          ${flex>.01?`<span class="reject14" style="width:${pct(flex)}"></span>`:''}
-          ${lost-flex>.01?`<span class="reject14" style="width:${pct(lost-flex)};opacity:.24"></span>`:''}
-          ${cloud>.01?`<i class="cloud14" style="left:${pct(w.capacity)};width:${pct(w.provisioned-w.capacity)}"></i>`:''}
-          <i class="barrier14" style="left:${pct(w.capacity)}"></i>
-          ${ref&&Math.abs(ref.demand-w.demand)>high*.008?`<i title="${say('Спрос до правки','Demand before edit')}" class="past14" style="left:${pct(ref.demand)}"></i>`:''}
+        <span class="pair141">
+          <span class="lane14 orders141">
+           ${circuitOrder.map(i=>`<span class="work14" style="background:${circuitColors[i]};width:${pct(w.asked[i])};opacity:${dim(i)}"></span>`).join('')}
+           ${ref&&Math.abs(ref.demand-w.demand)>high*.008?`<i title="${say('Спрос до правки','Demand before edit')}" class="past14" style="left:${pct(ref.demand)}"></i>`:''}
+          </span>
+          <span class="lane14 supply141">
+           <span class="track14" style="width:${pct(w.capacity)}"></span>
+           ${split.map((v,i)=>`<span class="work14 c${i}" style="width:${pct(v)}"></span>`).join('')}
+           <i class="barrier14" style="left:${pct(w.capacity)}"></i>
+          </span>
         </span>
         <b>${word}</b>
-        <strong class="${cost>.5?'bad14':cloud>.5&&focus<0?'external14':''}">${cost>.5?'−'+usd(cost):focus>=0?num(w.mix[focus]/HOURS,1)+' G1':cloud>.5?usd(cloud):spare>=.05?'+'+num(spare,1)+' G1':'—'}</strong>
+        <strong class="${cost>.5?'bad14':cloud>.5&&focus<0?'external14':''}">${cost>.5?'−'+usd(cost):focus>=0?num(w.asked[focus]/HOURS,1)+' G1':cloud>.5?usd(cloud):spare>=.05?'+'+num(spare,1)+' G1':'—'}</strong>
       </button>`;
     }).join('')}</div>`;
 }
 function jobs14(s,r,v,compare,scale){
   const focus=v.focus??-1,slot=v.slot??-1,w=r.windows[slot];
+  const stack=Object.keys(r.tech).filter(k=>k!=='upgrade'&&r.tech[k]).map(xLabel);
+  const count=stack.length?'<span class="installed141">'+stack.map(()=>'<i></i>').join('')+'</span>':'';
   const pending=r.banks.filter(b=>b.date),busy=w?ratio(w.base,w.capacity):r.utilization;
   return `<div class="field14">
     ${channelStrip14(s,r,focus,slot)}
     <div class="island14">
-      <button class="plant14" data-x="fleet" aria-label="${xLabel('fleet')}">${campusArt(r,slot)}</button>
-      ${pipes14(r,slot,focus)}
+      <button class="plant14" data-x="fleet" aria-label="${xLabel('fleet')}">${campusArt(r,slot,false,focus)}</button>
+      <button data-x="project" class="stack141" aria-label="${[xLabel('project'),'V'+(r.generation+1),...stack].join(' · ')}" title="${[xLabel('project'),...stack].join(' · ')}">${icon14('project')} V${r.generation+1}${count}</button>
       <button class="cap14" data-x="fleet"><b>${r.owned+r.rented} GPU</b> <span>${say('занято','busy')} ${rateText(busy)}</span></button>
       <button class="onDemand14" data-x="burst" data-hot="${r.cloud>0}">${icon14('burst')}<span>${xLabel('burst')} · ${r.d.burst}<b>${w?usd(w.paidHours*r.market.spot):usd(fBill(r))}</b></span></button>
       ${pending.length?edit14('buy',pending.map(b=>'+'+b.units+' G'+b.gen+' · M'+b.date).join(' / '),'delivery14'):''}
@@ -1184,9 +1209,11 @@ function catalog14(s,r,v){
         burst:usd(r.market.spot,2)+say(' за час','/h'),
         buy:usd(r.market.unit)+' · M'+(r.month+2)
       }[u];
-      return edit14(u,'<span>'+xLabel(u)+(cost?'<small>'+cost+'</small>':'')+'</span><b>'+amount+' ›</b>',val!==old[u]?'changed14':'');
+      const changed=val!==old[u];
+      const change=edit14(u,'<span>'+xLabel(u)+(cost?'<small>'+cost+'</small>':'')+'</span><b>'+amount+' ›</b>',changed?'changed14':'');
+      return changed?`<div class="revision141">${change}<button data-x="undo:${u}" title="${say('Отменить','Undo')+' · '+xLabel(u)}" aria-label="${say('Отменить','Undo')+' · '+xLabel(u)}">↶</button></div>`:change;
     }).join('');
-    return `<section class="list14">${edit14(key,icon14(key)+(key==='project'?say('Технологии','Technology'):xLabel(key))+' ↗','listTitle14')}${summary||edit14('products',say('Условия запуска','Launch requirements')+' ›')}</section>`;
+    return `<section class="list14" data-group="${key}">${edit14(key,icon14(key)+(key==='project'?say('Технологии','Technology'):xLabel(key))+' ↗','listTitle14')}${summary||edit14('products',say('Условия запуска','Launch requirements')+' ›')}</section>`;
   }).join('');
   return lines+(!all&&k==='fleet'?fCostCurve(s,r):k==='price'?xPricing(s,r):k==='project'?xButtons(['test','invest'],s):k==='products'?xProducts(s,r):'');
 }
@@ -1246,18 +1273,31 @@ function details14(s,r,k,vs){
       xSegment(s,r,a);
   }
   if(k.startsWith('slot')){
-    return `<div class="tiers14">${circuitOrder.map(i=>w.asked[i]?edit14('seg'+i,`<i style="background:${circuitColors[i]}"></i>${laneLabels(i)} <b>${xRate(ratio(w.mix[i],w.used))} · ${w.lost[i]>.5?'−'+usd(w.lost[i]):say('без потерь','served')}</b>`):'').join('')}</div>`+
+    return `<h4>${say('Доля спроса и потери продаж','Demand share and lost sales')}</h4><div class="tiers14">${circuitOrder.map(i=>w.asked[i]?edit14('seg'+i,`<i style="background:${circuitColors[i]}"></i>${laneLabels(i)} <b>${xRate(ratio(w.asked[i],w.demand))} · ${w.lost[i]>.5?'−'+usd(w.lost[i]):say('без потерь','served')}</b>`):'').join('')}</div>`+
       (w.deferred>.001?xLine(say('Отложенные пакеты','Deferred batch jobs'),xCount(w.deferred)):'')+
-      xButtons(['burst','rent','night','batchDeal'],s)+xSlot(s,r,+k[4])+
-      xNotes(say('Все клиенты используют общий парк. Облако оплачивается на весь период нагрузки, без привязки к клиенту.','All customers share the fleet. Cloud costs apply to pooled demand, with no customer assignment.'));
+      xLine(say('Свои / аренда / облако · G1','Owned / leased / cloud · G1'),poolSplit14(r,w).slice(0,3).map(u=>num(u/HOURS,1)).join(' / '))+
+      xLink('rent',xLabel('rent'))+xSlot(s,r,+k[4])+
+      xNotes(say('Сверху — спрос по клиентам. Снизу — работа GPU и отказы. Все клиенты делят один парк. Плата за облачный резерв входит в счёт, хотя эти часы не заняты работой.','Top bar · demand by customer. Bottom bar · shared compute and rejected work. Billed cloud hours include idle reserves.'));
   }
   return '';
+}
+function edits141(s,r){
+  const list=differences(s,r);
+  if(!list.length)return xNotes(say('В плане пока нет правок.','No pending edits.'));
+  return list.map(x=>`<div class="undo141"><div>${xLabel(x.key)} <b>${xValue(x.key,x.before)} → ${xValue(x.key,x.after)}</b></div>${edit14('undo:'+x.key,say('Отменить','Undo'))}</div>`+xNotes(fTerms(s,r,x.key))).join('')+
+    '<button class="change14" data-action="reset">'+say('Отменить все правки','Discard all edits')+'</button>';
 }
 function controls14(s,r,v,prior,stress,scene,other){
   const k=v.key,group=k.startsWith('group-'),all=k==='overview';
   let name=group?xLabel(k.slice(6)):all?say('Решения','Decisions'):xLabel(k);
   let body;
-  if(group||all)body=catalog14(s,r,v);
+  if(v.scene==='base'&&!/^seg[0-4]$|^slot[0-3]$/.test(k)){
+    name=say('Исходные условия','Original settings');
+    body=differences(s,r).length?
+      '<div class="base141">'+say('Карта показывает исходное состояние. Эти правки остаются в плане.','The map shows the original setup. These edits are still in your plan.')+'</div>'+edits141(s,r):
+      xNotes(say('План совпадает с исходным состоянием.','Your plan matches the original setup.'));
+  }
+  else if(group||all)body=catalog14(s,r,v);
   else if(k==='finance') {name=xLabel('cash');body=fOverview(s,r)+xMoney(s,r)}
   else if(/^seg[0-4]$|^slot[0-3]$/.test(k)){
     name=k.startsWith('seg')?laneLabels(+k[3]):xWindow(+k[4]);
@@ -1274,28 +1314,54 @@ function controls14(s,r,v,prior,stress,scene,other){
     body='<h4>'+heading+'</h4><div class="tiers14">'+circuitOrder.map(i=>edit14('seg'+i,'<i style="background:'+circuitColors[i]+'"></i>'+laneLabels(i)+'<b>'+num(r.market.rows[i].volume)+(date>r.month?' → '+num(future.rows[i].volume):'')+'</b>')).join('')+'</div>'+xPricing(s,r);
   }
   else if(k==='products')body=xButtons(['effort','agent','live','corp','deal','billing'],s)+xProducts(s,r);
-  else if(k==='edits')body=(differences(s,r).length?'<button class="change14" data-action="reset">'+say('Отменить все правки','Discard edits')+'</button>':'')+fOrders(s,r)+fExposure(s,r,stress);
+  else if(k==='edits')body=edits141(s,r)+fExposure(s,r,stress);
   else return xFocus(s,r,v,prior,stress);
-  return `<div class="xinspect"><div class="xbetween"><b>${name}</b><button data-x="dismiss" class="xmobile">×</button></div><div class="xbody">${body}</div></div>`;
+  return `<div class="xinspect" data-catalog="${all&&v.scene!=='base'}"><div class="xbetween"><b>${name}</b><button data-x="dismiss" class="xmobile">×</button></div><div class="xbody">${body}</div></div>`;
 }
+const headlines141=new WeakMap();
 function trace14(s){
   const r=s.history.at(-1);
   if(!r)return;
-  // A new sign reversal beats a stale, large gain. Compare each effect
-  // with its own recent history, not with this month's total net income.
-  const sorted=fTraceRows(s).filter(a=>!a.gap && a.alternative.month===r.month&&a.month<r.month);
-  const fresh=a=>a.active&&r.month-a.month<=3;
-  const threshold=Math.max(1500,r.revenue*.003);
-  const large=a=>Math.abs(a.points.at(-1).profit)>threshold;
-  return sorted.find(a=>a.flip14&&fresh(a))||sorted.find(a=>a.flip14&&large(a))||
-    sorted.find(a=>(a.shock14||a.launch)&&large(a))||sorted.find(a=>a.flip14);
+  if(headlines141.has(r))return headlines141.get(r);
+  const traces=decisionTraces(s);
+  // Cached prefixes also give the same editorial choice after a reload.
+  const recent=[1,2].filter(i=>s.month>i).map(i=>trace14({...s,month:s.month-i,history:s.history.slice(0,-i)})?.id);
+  let best,high=0;
+  for(const a of traces){
+    const repeat=recent.filter(k=>k===a.id).length,p=a.points.at(-1),q=a.points.at(-2);
+    const threshold=Math.max(1500,r.revenue*.003);
+    if(Math.abs(p.profit)<threshold&&Math.abs(q?.profit||0)<threshold*3)continue;
+    if(r.month-a.month>3&&!a.flip14&&!a.shock14&&!a.launch&&
+       Math.abs(p.profit-q.profit)<Math.max(threshold,.13*Math.abs(q.profit)))continue;
+    const rank=newsRank14(a,s.month,r,repeat);
+    if(rank>high){best=a;high=rank}
+  }
+  headlines141.set(r,best);
+  return best;
+}
+function effect141(s,t){
+  const p=t.points.at(-1),q=t.points.at(-2),r=s.history.at(-1),alt=t.alternative.history.at(-1);
+  const checks=r.verification-alt.verification;
+  const inputs=[
+    [say('выручка','sales'),p.revenue],[say('облако','cloud bill'),p.cloud],
+    [say('проверки','verification'),checks],[say('аренда','leases'),r.rentCost-alt.rentCost],
+    [say('разработка','engineering'),r.research-alt.research]
+  ].filter(([,v])=>Math.abs(v)>500).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1])).slice(0,2);
+  const details=inputs.sort((a,b)=>Number(b[1]===p.revenue)-Number(a[1]===p.revenue)).map(([k,v])=>k+' <span class="amount141">'+fNeutral(v)+'</span>');
+  if(Math.abs(p.served)>.05)details.unshift(say('задачи ','jobs ')+'<span class="amount141">'+delta14(p.served)+say(' млн','M')+'</span>');
+  const duration=t.points.length;
+  const cumulative=q?' · '+say('за '+duration+' мес. ',duration+' mo total ')+signed(t.total):'';
+  const difference=q&&Math.abs(p.profit-q.profit)>500?signed(q.profit)+' → ':'';
+  const price=t.key==='input'||t.key==='output';
+  const versus=price&&t.active?say('Против тарифа ','Vs rate of ')+xValue(t.key,t.before):
+    say('К повтору без правки','Vs replay without edit');
+  return `<b>${fTitle(t)}</b> · ${say('эффект на прибыль','profit impact')} ${difference}<strong>${signed(p.profit)}${cumulative}</strong> ↗<small>${versus+' · M'+r.month}${details.length?' · '+details.join(' · '):''}</small>`;
 }
 function receipt14(s,prior,v){
   if(!s.month)return `<div class="intro14"><b>${say('Твой бизнес — доступ к ИИ на 8 GPU.','You sell AI inference on 8 GPUs.')}</b> ${say('Клиенты платят за токены. Сколько будет стоить компания через три года?','Customers pay per token. What will your company be worth in three years?')}</div>`;
   const fact=closingFacts(s,prior),r=fact.r,old=fact.prev;
-  const missed=trace14(s),p=missed?.points.at(-1),prev=missed?.points.at(-2);
+  const missed=trace14(s),p=missed?.points.at(-1);
   const gap=r.profit-fact.expected.profit;
-  const checks=missed?r.verification-missed.alternative.history.at(-1).verification:0;
   const change=old?(r.profit-old.profit):gap;
   const info=fact.changes.length?say('Эффект правок ','Edit impact ')+signed(fact.delta)+
     (Math.abs(fBill(r)-fBill(fact.baseline))>1000?' · '+say('облако ','cloud ')+fNeutral(fBill(r)-fBill(fact.baseline)):''):xLesson(fact);
@@ -1303,12 +1369,9 @@ function receipt14(s,prior,v){
   const surprise=fact.changes.length&&Math.abs(fact.delta)>1500&&
     (fact.delta*change<0||fact.delta*fact.estimate<0);
   const last=fact.changes.length===1&&decisionTraces(s).find(t=>t.month===s.month&&!t.gap);
-  const freshTurn=missed?.flip14&&missed.active&&s.month-missed.month<=3;
-  const highlight=missed&&(freshTurn||(!marketShock&&(!surprise||Math.abs(p.profit)>Math.abs(fact.delta))));
-  const note=highlight?edit14('trace-'+missed.id,
-    '<b>'+fTitle(missed)+'</b> · '+say('Δ прибыли','profit Δ')+' '+signed(prev.profit)+' → <strong class="'+(p.profit<0?'negative14':'positive14')+'">'+signed(p.profit)+'</strong>'+
-    (Math.abs(checks)>Math.max(1000,Math.abs(p.cloud))?' · '+say('проверки ','verification ')+fNeutral(checks):
-      Math.abs(p.cloud)>1000?' · '+say('облако ','cloud ')+fNeutral(p.cloud):'')+'&nbsp;↗','turn14'):
+  const highlight=missed&&(!marketShock||Math.abs(p.profit)>Math.max(r.loss*.5,Math.abs(change)*.6))&&
+    (!surprise||Math.abs(p.profit)>Math.abs(fact.delta)*.65);
+  const note=highlight?edit14('trace-'+missed.id,effect141(s,missed),'turn14'):
     edit14(last?'trace-'+last.id:'month',(marketShock?(r.profit<0&&old.profit>=0?say('Убыток ','Loss ')+usd(-r.profit):say('Потери продаж ','Lost sales ')+usd(r.loss))+' · ':'')+info+' ↗','turn14');
   return `<div class="receipt14">${edit14('month','<b>M'+s.month+' · '+t('profit')+' '+signed(r.profit)+'</b><small>'+(old?say('За месяц ','MoM '):say('К оценке ','Vs trend '))+signed(change)+'</small>')}${note}</div>`;
 }
@@ -1352,6 +1415,11 @@ function ribbon14(s,r,ref,v){
     (r.batchShift>.05?' · '+say('перенос пакетов ','deferred ')+xCount(r.batchShift):' · '+say('решено ','solved ')+rateText(ratio(r.success,r.filled)));
 }
 
+function slotLabel141(v){
+  if(v.slot!=null)return xWindow(v.slot);
+  if(v.focus!=null)return laneLabels(v.focus);
+  return say('загрузка за сутки','daily load');
+}
 function campusFloor(s,r,v,prior,retry,lang,stored){
   const n=r.month,edits=differences(s,r),old=s.history.at(-1),stress=dispatchCases(s,r);
   const a=v.trace&&decisionTraces(s).find(t=>t.id===v.trace&&t.alternative.month===s.month);
@@ -1360,19 +1428,19 @@ function campusFloor(s,r,v,prior,retry,lang,stored){
   const mode=v.scene==='shadow'&&shadow?'shadow':v.scene==='last'&&old?'last':v.scene==='base'?'base':'plan';
   const picture={plan:r,last:old,base,shadow}[mode];
   const ref=mode==='plan'?(edits.length?base:null):mode==='last'?shadow:mode==='shadow'?old:null;
-  const buttons=[old&&['last',say('Факт','Actual')+' M'+s.month],shadow&&['shadow',say('Без правки','Without edit')],!shadow&&['base',say('Без изменений','Unchanged')],['plan',say('План','Plan')+' M'+n]].filter(Boolean).map(([m,t])=>`<button data-scene="${m}" aria-pressed="${m===mode}">${t}</button>`).join('');
-  const next=`<button data-action="play" class="xplay">${say('Закрыть М','Close M')+n} →</button>`;
+  const buttons=[old&&['last',say('Факт','Actual')+' M'+s.month],shadow&&['shadow',say('Без правки','Without edit')],!shadow&&['base',say('До правок','Before edits')],['plan',say('План','Plan')+' M'+n]].filter(Boolean).map(([m,t])=>`<button data-scene="${m}" aria-pressed="${m===mode}">${t}</button>`).join('');
+  const next=mode==='plan'?`<button data-action="play" class="xplay">${say('Закрыть М','Close M')+n} →</button>`:`<button data-scene="plan" class="xplay return141">${say('К плану M','View plan M')+n} →</button>`;
   const price=r.d.rent?say('Аренда за год ','12-mo lease ')+usd(r.d.rent*r.market.rent*8640):r.capex?'CAPEX '+usd(r.capex):r.research?say('Разработка ','Engineering ')+usd(r.research):say('Фикс. платежи ','Fixed outlays ')+usd(xCosts(r));
-  const order=edit14('edits','<b>'+price+'</b><span>'+say('Правки','Edits')+' · '+edits.length+' ↗</span>','due14');
+  const order=edit14('edits','<b>'+(mode==='plan'?'':say('План · ','Plan · '))+price+'</b><span>'+say('Правки','Edits')+' · '+edits.length+' ↗</span>','due14');
   const threat=stress.low<0?edit14('risk',say('Риск продажи ','Sale risk ')+usd(stress.low),'alert14'):'';
-  const context=(v.key==='project'?'':impact14(s,r))+controls14(s,r,v,prior,stress,picture,ref);
+  const context=(mode!=='plan'||v.key==='project'?'':impact14(s,r))+controls14(s,r,v,prior,stress,picture,ref);
   const prev=v.origin?.history[s.month-1];
   const bar=rail14(s,r,v);
   const ledgers=[['overview',say('Решения','Decisions')],['finance',say('Финансы','Finance')],['test',xLabel('test')],[s.month?'trail':'risk',s.month?say('Эффекты','History'):say('Риск','Risk')]];
   const fact=mode==='last'||mode==='shadow';
   return `<div class="xfloor f13 world14" data-risk="${!!threat}" data-side="${v.side||''}" data-month="${n}" data-view="${mode}">
   <header class="mast14">
-    <button class="brand14" data-action="menu">${brand14}<span>INFERENCE<small>${s.seed} · 14.0</small></span></button>
+    <button class="brand14" data-action="menu">${brand14}<span>INFERENCE<small>${s.seed} · 14.1</small></span></button>
     ${edit14('events','<b>M'+n+' <small>/ 36</small></b><small>'+xYear(n)+'</small>','month14')}
     ${edit14('finance',t('cash')+xAmount(s.cash),'money14')}
     ${edit14('value',xLabel('value')+xAmount(old?.equityValue??openingValue(s)),'money14')}
@@ -1385,7 +1453,7 @@ function campusFloor(s,r,v,prior,retry,lang,stored){
     <div class="stage14 xleft">
       ${receipt14(s,prior,v)}
       <div class="board14">
-       <div class="modes14"><b>${fact?(mode==='last'?say('Факт','Actual'):say('Повтор','Replay')):say('Оценка','Estimate')} · ${say('нагрузка','workload')}</b><div>${buttons}</div></div>
+       <div class="modes14"><b>${fact?(mode==='last'?say('Факт','Actual'):say('Повтор','Replay')):say('Оценка','Estimate')} · ${slotLabel141(v)}</b><div>${buttons}</div></div>
        ${jobs14(s,picture,v,ref,mode==='base'?r:ref)}
        ${edit14(v.trace?'trace-'+v.trace:v.focus!=null?'seg'+v.focus:v.slot!=null?'slot'+v.slot:r.d.project?'test':'trial',ribbon14(s,picture,ref,v)+'&nbsp;↗','read14')}
       </div>
