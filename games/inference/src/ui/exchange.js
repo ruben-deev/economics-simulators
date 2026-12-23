@@ -5,6 +5,7 @@ import { num } from '../../../../shared/format.js';
 import { available, readiness, recordOf, openingValue, CHANNELS, footprint } from '../model/growth.js';
 import { HOURS, SEGMENTS, PROJECTS, optionsFor, switchReady, SWITCHES, decisionsFor, ratio } from '../model/config.js';
 import { marketAt, marketRows } from '../model/market.js';
+import { brand14, campusArt, pipes14, circuitColors, circuitOrder, icon14 } from './campus.js';
 import { rackPlan } from './floorplan.js';
 import { projectAvailable, integration, step } from '../model/engine.js';
 import { benchmark, labProject, chainMarket, workloadFactor } from '../model/lab.js';
@@ -97,6 +98,9 @@ export function exchangeCalendar(s,r){
     put(x.launch,'seg'+wave,xLabel(SEGMENTS[wave].id),say('Новый спрос','New buyers')+(x.threshold?' · '+xRate(x.threshold):''));
   }
   m.releases.forEach((date,i)=>put(date,'fleet','GPU G'+(i+2),'×'+num([1.76,2.95][i],2)+' G1'));
+  if(s.campus)m.models.forEach((date,i)=>{
+    if(i===r.schedule.filter(p=>p.name==='upgrade').length)put(date-3,'project',say('Подготовка V','Prepare V')+(i+2),say('Модель выйдет в М','Release in M')+date);
+  });
   m.models.forEach((date,i)=>put(date,'project',say('Модели V','Models V')+(i+2),s.foundry?say('Миграция от 2 мес.','Migration ≥2 mo'):say('Разработка · 2 мес.','2 months to migrate')));
   const target=phase.target||phase.next;
   if(target)for(const [k,name,key] of [['business',say('Бизнес и агенты','Business & agents'),'products'],['retail',say('Массовый спрос','Retail demand'),'products'],['cloud',say('Облачная ставка','Cloud rate'),'burst'],['reuse',say('Повторы текста','Prefix reuse'),'test']]){
@@ -287,7 +291,7 @@ function xReceipt(s,prior,r){
 // reserved work, prices and discounts; exclude queues, capacity and idle time.
 function xCandidate(s,r){
   const k=xProjects[r.d.project-1];
-  if(k)return {key:k,launch:r.month+integration(s,k).months,report:labProject(r)};
+  if(k)return {key:k,launch:r.month+integration(s,k,r.d,r.market).months,report:labProject(r)};
   const next=s.projects.filter(x=>x.start>r.month).sort((a,b)=>a.start-b.start)[0];
   if(!next)return {launch:0,report:r};
   const sample={...r,d:{...r.d,project:xProjects.indexOf(next.name)+1}};
@@ -344,11 +348,11 @@ function xRoadmap(s,r){
   return xProjects.map((k,i)=>{
     const entries=(r.schedule||s.projects).filter(x=>x.name===k);
     const pending=entries.find(x=>x.start>n);
-    const [cost,,keep]=PROJECTS[k],lag=integration(s,k).months;
+    const [cost,,keep]=PROJECTS[k],lag=integration(s,k,r.d,r.market).months;
     const reason=k==='cache'?num(a.prefill)+' / 12 000 '+say('ч ввода','prefill h'):
       k==='quant'?num(a.decode)+' / 90 000 '+say('ч генерации или М13','decode h or M13'):
       k==='draft'?num(a.decode)+' / 225 000 '+say('ч генерации или М17','decode h or M17'):
-      k==='upgrade'?m.models[entries.length]?'M'+m.models[entries.length]:'V'+(m.version+1):'';
+      k==='upgrade'?m.models[entries.length]?(s.campus?say('Подготовка с М','Prep from M')+(m.models[entries.length]-3):'M'+m.models[entries.length]):'V'+(m.version+1):'';
     const ok=projectAvailable(s,k,m), chosen=r.d.project===i+1;
     const when=n+lag;
     const price=usd(cost)+' · '+lag+say(' мес.',' mo')+' · '+usd(keep)+say('/мес.','/mo');
@@ -648,6 +652,7 @@ export function exchangeReports(s,v){
     <div class="xchoices"><button data-action="download">JSON</button><button data-action="csv">CSV</button></div></div>`;
 }
 export function exchangeFloor(s,r,v,prior,retryBanner,lang,stored){
+  if(s.campus)return campusFloor(s,r,v,prior,retryBanner,lang,stored);
   if(s.foundry)return foundryFloor(s,r,v,prior,retryBanner,lang,stored);
   const n=r.month,prev=s.history.at(-1),items=exchangeCalendar(s,r),stress=dispatchCases(s,r);
   const edits=differences(s,r).length,opening=openingValue(s);
@@ -778,13 +783,17 @@ function fChoice(s,r,k,group,price,detail,base,changed){
       (Math.abs(r.loss-base.loss)>1?xLine(say('Δ упущенной выручки','Δ lost sales'),fNeutral(r.loss-base.loss)):'')+
       (trade?xNotes(trade):'')+(target>0?xNotes(say('¹ При новой средней выручке на задачу. Реальный состав заказов неизвестен.','¹ At the new estimated sales per job. Actual order mix can change.')):'')+'</div>';
   }
-  return (['input','output'].includes(k)?'<div class="rate13">'+group+'</div>':group)+'<div class="terms13">'+fTerms(s,r,k)+'</div>'+
+  return (['input','output'].includes(k)?'<div class="rate13">'+group+'</div>':group)+'<div class="terms13">'+fTerms(s,r,k)+'</div>'+(s.campus?extra14(s,r,k):'')+
     (r.d[k]!==decisionsFor(s)[k]?xLink('undo:'+k,say('Вернуть ','Restore ')+xValue(k,decisionsFor(s)[k])):'')+impact+
     (price&&!['rent','buy','burst'].includes(k)?xNotes(price):'')+
     (physical?fCostCurve(s,r):'')+
     (physical&&k!=='burst'?xButtons(['fleet','buy','rent','burst','loan'],s)+
     ((k==='buy'?n+2:n+11)>36?xNotes(k==='buy'?say('Поставка после продажи. В цене учтена переуступка заказа.','Delivery after exit. Assignment value counts.'):say('Остаток договора перейдёт покупателю. Аренда дороже рынка снижает оценку.','Above-market leases reduce the price at exit.')):''):detail);
 }
+const testName14=k=>({
+    weights:say('калибровка весов','recalibration'),pair:say('пара моделей','draft pairing'),precision:say('точность ускорителя','decoder precision'),kernels:say('разные поколения GPU','mixed GPU fleet'),routes:say('связка Lite и Pro','dual-model routing'),
+    stream:say('быстрый API','latency target'),long:say('длинный контекст','long contexts')
+  })[k];
 function fProjects(s,r,v){
   const selected=xProjects[r.d.project-1],n=r.month;
   const pending=r.schedule.filter(x=>x.start>n).sort((a,b)=>a.start-b.start);
@@ -792,14 +801,11 @@ function fProjects(s,r,v){
     const earlier=s.projects.find(p=>p.ordered===x.ordered)?.start;
     return xLine(xLabel(x.name), (earlier&&earlier!==x.start?'M'+earlier+' → ':'')+'M'+x.start);
   }).join('');
-  const tests=selected?integration(s,selected).tests.map(k=>({
-    kernels:say('разные поколения GPU','mixed GPU fleet'),routes:say('связка Lite и Pro','dual-model routing'),
-    stream:say('быстрый API','latency target'),long:say('длинный контекст','long contexts')
-  })[k]):[];
+  const tests=selected?integration(s,selected,r.d,r.market).tests.map(testName14):[];
   return (selected?'<div class="terms13">'+fTerms(s,r,'project')+'</div>'+xLink('test',say('Сравнить на своих задачах','Test on your workload'))+
-    (tests.length?xNotes(say('По месяцу на проверку. ','One test month each. ')+tests.join(', ')+'.'):'')+
+    (tests.length?xNotes(say('По месяцу на каждую проверку — ','One month per test for ')+tests.join(', ')+'.'):'')+
     xLink('undo:project',say('Снять с плана','Remove from plan')):'')+
-    active+xNotes(say('Одна команда. Новый проект идёт первым, остальные ждут. Поддержку платишь с запуска, даже если отключишь функцию.','One team. A new project takes priority and delays the rest. Upkeep starts at launch, even if you stop using the feature.'))+
+    (s.campus?'':active)+xNotes(say('Одна команда. Новый проект идёт первым, остальные ждут. Поддержку платишь с запуска, даже если отключишь функцию.','One team. A new project takes priority and delays the rest. Upkeep starts at launch, even if you stop using the feature.'))+
     xRoadmap(s,r);
 }
 function fExposure(s,r,stress){
@@ -842,8 +848,14 @@ const fSeries=t=>{
   const high=Math.max(1,...t.points.map(p=>Math.abs(p.profit)));
   return '<span class="bars13">'+t.points.map(p=>`<i style="--h:${Math.max(1,Math.abs(p.profit)/high*49)}%" data-neg="${p.profit<0}" title="M${p.month} · ${usd(p.profit,0)}"></i>`).join('')+'</span>';
 };
+export function newsRank14(a,month){
+  if(a.alternative.month!==month||a.gap)return 0;
+  if(a.flip14)return (a.active?8:6)+(month-a.month<=3?1:0);
+  if(a.shock14||a.launch)return a.active?4:3;
+  return 1;
+}
 function fTraceRows(s){
-  return decisionTraces(s).slice().sort((a,b)=>b.score-a.score);
+  return decisionTraces(s).slice().sort((a,b)=>(s.campus?newsRank14(b,s.month)-newsRank14(a,s.month):0)||b.score-a.score);
 }
 function fTraceButton(t,commentary=''){
   const p=t.points.at(-1);
@@ -856,6 +868,7 @@ function fTrail(s,k){
   const p=a.points.at(-1),q=s.history[p.month-1],prev=s.history[a.month-1];
   const seg=p.mix.map((v,i)=>({i,v})).sort((x,y)=>Math.abs(y.v)-Math.abs(x.v))[0];
   const first=a.points[0];
+  const checks=s.campus?q.verification-a.alternative.history[p.month-1].verification:0;
   return '<h4>'+fTitle(a)+'</h4>'+
     xLine(say('Факт · прибыль','Actual profit')+' M'+a.month+' → '+p.month,usd(prev.profit)+' → '+usd(q.profit))+
     xNotes(say('Сравнение с повтором без этой правки. ','Replay without this edit. ')+
@@ -870,7 +883,8 @@ function fTrail(s,k){
     xLine(say('Принято','Served'),(p.served>0?'+':'')+xCount(p.served))+
     (Math.abs(seg.v)>.01?xLine(xLabel(SEGMENTS[seg.i].id),(seg.v>0?'+':'')+xCount(seg.v)):'')+
     xLine(t('revenue'),signed(p.revenue))+xLine(say('Расходы на облако','Cloud expense'),fNeutral(p.cloud))+
-    xLine(say('Остальные затраты и налог','Other costs & tax'),fNeutral(p.revenue-p.profit-p.cloud))+
+    (Math.abs(checks)>.5?xLine(say('Проверка результатов','Verification'),fNeutral(checks)):'')+
+    xLine(say('Остальные затраты и налог','Other costs & tax'),fNeutral(p.revenue-p.profit-p.cloud-(Math.abs(checks)>.5?checks:0)))+
     xLine(t('profit'),signed(p.profit))+
     xButtons([a.key,'trail'],s)+
     '<div class="track13"><b>M</b><b>'+t('revenue')+'</b><b>'+say('Облако','Cloud')+'</b><b>'+t('profit')+'</b>'+
@@ -1031,4 +1045,363 @@ function fSignal(s,r){
     xLine(label,last?usd(fBill(last)):usd(r.market.spot/r.market.speed,2))+
     (last?xLine(say('Облако · по тренду','Cloud · trend'),usd(fBill(r))):'')+
     (r.month<36?xLine(xLink('seg'+j.i,xLabel(SEGMENTS[j.i].id)), 'M'+Math.min(36,r.month+2)+' · '+(j.swing>0?'+':'')+xRate(j.swing)):'');
+}
+
+// 14 · dispatch map. Work, capacity and rejected demand use a common unit
+// (G1-equivalent hours). The separate purple track is *aggregate* cloud use.
+// It never attributes any particular customer's jobs to cloud or a rack.
+const laneLabels=i=>xLabel(SEGMENTS[i].id);
+const delta14=(v,n=1)=>(v>.5*10**-n?'+':'')+num(Math.abs(v)<.5*10**-n?0:v,n);
+const sum14=(arr,fn)=>arr.reduce((v,x,i)=>v+fn(x,i),0);
+const edit14=(k,title=xLabel(k),cls='')=>`<button class="${cls}" data-x="${k}">${title}</button>`;
+const tick14=(label,pass)=>'<span class="'+(pass?'good14':'bad14')+'">'+label+'</span>';
+
+function gates14(s,r,segment){
+  const dev=r.segments[0],lat=dev.ttft,served=ratio(dev.filled,dev.tasks),fill=ratio(r.filled,r.tasks);
+  if(segment===2){
+    return say('Первый токен ','First token ')+tick14((dev.filled?xTime(lat):'—')+' / 480 '+say('мс','ms'),dev.filled&&lat<=480)+
+      ' · '+say('принято ','served ')+tick14(rateText(served)+' / 95%',served>=.95);
+  }
+  if(segment===1)return tick14(rateText(fill)+' / 98%',fill>=.98)+' · SLA '+(r.d.service?(fill>=.98?Math.min(2,readiness(s).stable+1):0)+'/2':'—')+' · '+say('тест ','test ')+tick14(rateText(r.segments[1].unit.success)+' / 80%',r.segments[1].unit.success>=.8);
+  const long=r.generation||(r.cacheReady&&r.d.caching)||(r.compressionReady&&(r.d.compression===1||(r.d.compression===2&&!r.d.portfolio)));
+  return tick14(rateText(r.segments[3].unit.success)+' / 80%',r.segments[3].unit.success>=.8)+' · '+say('контекст ','context ')+tick14(long?'✓':'—',long);
+}
+function channelStrip14(s,r,focus,slot){
+  return `<div class="sources14">${circuitOrder.map(i=>{
+    const a=r.segments[i],w=r.windows[slot],key=a.id,on=a.tasks>0,can=available(s,key);
+    const rate=w?ratio(w.mix[i],w.used):ratio(a.filled,a.tasks);
+    const loss=w?w.lost[i]:a.loss;
+    const metric=on?(w?xRate(rate)+say(' работы',' of work'):xCount(a.filled)):
+      can?say('Открыть','Launch')+' ↗':i===2?'≤ 480 '+say('мс','ms'):i===1?'SLA · 98%':say('Тест ≥80%','Test ≥80%');
+    return `<button data-x="seg${i}" class="source14" style="--ink:${circuitColors[i]}" data-selected="${focus===i}" data-idle="${!on}" data-dim="${focus>=0&&focus!==i}">
+      <i>${icon14(key)}</i><span><b>${i===4?say('<span class="long14">Пакетные задачи</span><span class="short14">Пакеты</span>','Batch jobs'):laneLabels(i)}</b><small>${metric}${loss>.5?'<strong>−'+usd(loss)+'</strong>':''}</small></span></button>`;
+  }).join('')}</div>`;
+}
+function shiftChart14(r,compare,focus,slot,scale){
+  const high=Math.max(...[r,...(scale?[scale]:[])].flatMap(a=>a.windows.map(w=>Math.max(w.capacity,w.demand,w.provisioned))));
+  const pct=v=>Math.max(0,100*v/high)+'%';
+  const dim=(i)=>focus>=0&&i!==focus?'.24':'1';
+  return `<div class="time14">
+    <div class="scale14"><b>${focus>=0?laneLabels(focus)+' · '+say('доля','share'):say('Спрос / парк','Demand / fleet')}</b><span><i></i>${say('Парк','Fleet')} ${num(r.capacity/HOURS,1)} G1</span><span class="meter14">${say('Облако','Cloud')}</span><span class="deficit14">${say('Отказы','Rejected')}</span></div>
+    ${r.windows.map((w,j)=>{
+      const flex=focus>=0?w.asked[focus]-w.mix[focus]:w.demand-w.used;
+      const cloud=w.paidHours*r.market.spot;
+      const cost=focus>=0?w.lost[focus]:w.loss;
+      const selected=slot===j;
+      const ref=compare?.windows[j];
+      const word=focus>=0?xRate(ratio(w.mix[focus],w.used)):xRate(w.demand/w.capacity);
+      const lost=w.demand-w.used;
+      const spare=Math.max(0,w.capacity-w.used-w.held)/HOURS;
+      return `<button data-x="slot${j}" class="shift14" aria-pressed="${selected}" aria-label="${xWindow(j)} · ${xRate(w.demand/w.capacity)} · ${xLabel('burst')} ${usd(cloud)}">
+        <span class="when14">${icon14(['night','sun','day','sun'][j])}${xWindow(j)}</span>
+        <span class="lane14">
+          <span class="track14" style="width:${pct(w.capacity)}"></span>
+          ${circuitOrder.map(i=>w.mix[i]>.0001?`<span class="work14" style="background:${circuitColors[i]};width:${pct(w.mix[i])};opacity:${dim(i)}"></span>`:'').join('')}
+          ${flex>.01?`<span class="reject14" style="width:${pct(flex)}"></span>`:''}
+          ${lost-flex>.01?`<span class="reject14" style="width:${pct(lost-flex)};opacity:.24"></span>`:''}
+          ${cloud>.01?`<i class="cloud14" style="left:${pct(w.capacity)};width:${pct(w.provisioned-w.capacity)}"></i>`:''}
+          <i class="barrier14" style="left:${pct(w.capacity)}"></i>
+          ${ref&&Math.abs(ref.demand-w.demand)>high*.008?`<i title="${say('Спрос до правки','Demand before edit')}" class="past14" style="left:${pct(ref.demand)}"></i>`:''}
+        </span>
+        <b>${word}</b>
+        <strong class="${cost>.5?'bad14':cloud>.5&&focus<0?'external14':''}">${cost>.5?'−'+usd(cost):focus>=0?num(w.mix[focus]/HOURS,1)+' G1':cloud>.5?usd(cloud):spare>=.05?'+'+num(spare,1)+' G1':'—'}</strong>
+      </button>`;
+    }).join('')}</div>`;
+}
+function jobs14(s,r,v,compare,scale){
+  const focus=v.focus??-1,slot=v.slot??-1,w=r.windows[slot];
+  const pending=r.banks.filter(b=>b.date),busy=w?ratio(w.base,w.capacity):r.utilization;
+  return `<div class="field14">
+    ${channelStrip14(s,r,focus,slot)}
+    <div class="island14">
+      <button class="plant14" data-x="fleet" aria-label="${xLabel('fleet')}">${campusArt(r,slot)}</button>
+      ${pipes14(r,slot,focus)}
+      <button class="cap14" data-x="fleet"><b>${r.owned+r.rented} GPU</b> <span>${say('занято','busy')} ${rateText(busy)}</span></button>
+      <button class="onDemand14" data-x="burst" data-hot="${r.cloud>0}">${icon14('burst')}<span>${xLabel('burst')} · ${r.d.burst}<b>${w?usd(w.paidHours*r.market.spot):usd(fBill(r))}</b></span></button>
+      ${pending.length?edit14('buy',pending.map(b=>'+'+b.units+' G'+b.gen+' · M'+b.date).join(' / '),'delivery14'):''}
+      <div class="banks14">
+        ${[['buy',say('Свои','Owned'),r.owned],['rent',say('Аренда','Leased'),r.rented]].map(([k,label,value])=>edit14(k,'<i></i>'+label+' <b>'+value+'</b> +')).join('')}
+      </div>
+    </div>
+  </div>
+  ${shiftChart14(r,compare,focus,slot,scale)}`;
+}
+
+// This is the volume over the old fleet boundary. It is not the physical
+// utilization of a particular card (work on permanent machines is pooled).
+export function addedUtilization(r){
+  const add=r.d.rent*HOURS*r.market.speed;
+  const old=r.capacity-add;
+  return {
+    extra:ratio(sum14(r.windows,w=>Math.max(0,w.base-old)),4*add),
+    compute:ratio(sum14(r.windows,w=>w.cloudHours),r.d.burst*720),
+    paid:ratio(r.cloud,r.d.burst*720)
+  };
+}
+function qualification14(s,r){
+  const a=readiness(s),key=r.d,live=r.segments[2];
+  const i=!a.live?2:!a.corp&&(a.agent||s.month<8)?1:!a.agent?3:-1;
+  if(i>=0)return edit14('seg'+i,'<b>'+laneLabels(i)+' · '+(i===2?say('проверка с М2','test from M2'):i===1?say('SLA 2 мес.','2 mo SLA'):say('допуск','eligibility'))+'</b><span>'+gates14(s,r,i)+'</span>','qual14');
+  const a3=r.segments[3],g=key.agent>1?a3:live.tasks?live:r.segments[0];
+  return edit14('seg'+r.segments.indexOf(g),'<b>'+xLabel(g.id)+'</b><span>'+say('Решено ','Solved ')+rateText(ratio(g.success,g.filled))+' · '+(key.agent>1?say('шагов ','steps ')+key.agent:say('первый токен ','first token ')+xTime(g.ttft))+'</span>','qual14');
+}
+function clock14(s,r){
+  const running=r.schedule.filter(x=>x.start>r.month).sort((a,b)=>a.start-b.start);
+  const older=r.schedule.filter(p=>s.projects.some(t=>t.ordered===p.ordered&&t.start!==p.start));
+  const when=running[0],mark=benchmark(r);
+  const extra=older.map(p=>xLabel(p.name)+' M'+s.projects.find(t=>t.ordered===p.ordered).start+' → M'+p.start).join(' · ');
+  const u=r.market.models[r.generation];
+  return edit14('project',icon14('project')+'<span><b>'+ (when?xLabel(when.name)+' → M'+when.start:say('Команда свободна','Engineering available'))+
+    '</b><small>'+(extra|| (u&&r.month>=u-4?say('Выпуск V','Release V')+(r.generation+2)+' · M'+u:say('Внедрение технологий','Deploy upgrades')) )+'</small></span>','eng14')+
+    edit14('test','<b>'+xLabel('test')+'</b><small>16 G1 · API · '+xCount(mark.solved)+'</small>','bench14');
+}
+
+const nav14=[
+ ['fleet',['burst','rent','buy','service','loan']],
+ ['price',['input','output','night','batchDeal','billing']],
+ ['project',['project','portfolio','caching','compression','effort']],
+ ['products',['live','corp','agent','deal','sales']]
+];
+function rail14(s,r,v){
+  const old=decisionsFor(s);
+  return `<nav class="toolrail14">${nav14.map(([k,keys])=>{
+    const items=keys.filter(a=>xFlag(a,s));
+    const selected=k===v.key||items.includes(v.key);
+    const changed=items.some(a=>r.d[a]!==old[a]);
+    const title=k==='project'?say('Технологии','Tech'):k==='fleet'?say('Мощности','Capacity'):xLabel(k);
+    return edit14('group-'+k,icon14(k)+'<span>'+title+'</span>'+(changed?'<i></i>':''),selected||v.key==='group-'+k?'active14':'');
+  }).join('')}</nav>`;
+}
+function catalog14(s,r,v){
+  const k=v.key.replace('group-',''),old=decisionsFor(s),all=k==='overview';
+  const lines=nav14.map(([key,keys])=>{
+    if(!all&&key!==k)return '';
+    const options=keys.filter(u=>xFlag(u,s));
+    const summary=options.map(u=>{
+      const val=r.d[u],amount=u==='project'?val?xValue(u,val):say('Выбрать','Choose'):u==='buy'||u==='rent'? '+'+val+' GPU':xValue(u,val);
+      const cost={
+        rent:usd(r.market.rent*720,0)+say(' в мес. × 12','/mo × 12'),
+        burst:usd(r.market.spot,2)+say(' за час','/h'),
+        buy:usd(r.market.unit)+' · M'+(r.month+2)
+      }[u];
+      return edit14(u,'<span>'+xLabel(u)+(cost?'<small>'+cost+'</small>':'')+'</span><b>'+amount+' ›</b>',val!==old[u]?'changed14':'');
+    }).join('');
+    return `<section class="list14">${edit14(key,icon14(key)+(key==='project'?say('Технологии','Technology'):xLabel(key))+' ↗','listTitle14')}${summary||edit14('products',say('Условия запуска','Launch requirements')+' ›')}</section>`;
+  }).join('');
+  return lines+(!all&&k==='fleet'?fCostCurve(s,r):k==='price'?xPricing(s,r):k==='project'?xButtons(['test','invest'],s):k==='products'?xProducts(s,r):'');
+}
+function launch14(s,r){
+  const upcoming=r.schedule.filter(p=>p.start>r.month).sort((a,b)=>a.start-b.start);
+  const a=upcoming[0],z=r.market.models[r.generation];
+  const end=Math.max(36,...upcoming.map(t=>t.start));
+  let start=r.month;
+  const row=upcoming.map((p,i)=>{
+    const color=['#76dbc6','#f3b264','#8fb6ee','#e8a4c0','#bcacfc'][i];
+    const left=100*(start-r.month)/(end+1-r.month);
+    const width=100*(p.start-start)/(end+1-r.month);start=p.start;
+    return `<div class="build14"><span>${xLabel(p.name)} <b>M${p.start}</b></span><i><u style="background:${color};width:${width}%;left:${left}%"></u></i></div>`;
+  }).join('');
+  return (a?'<div class="queue14">'+row+'</div>':'')+
+    impact14(s,r,true)+(z?xLine('V'+(r.generation+2)+' · '+say('подготовка / выпуск','prep / release'),'M'+(z-3)+' / M'+z):'');
+}
+function impact14(s,r,inQueue=false){
+  const waits=r.schedule.map(p=>{
+    const before=s.projects.find(job=>job.ordered===p.ordered);
+    if(!before||before.start===p.start)return '';
+    const delta=p.tests.filter(k=>!before.tests.includes(k));
+    const wait=p.start-before.start-delta.length;
+    return '<b>'+xLabel(p.name)+' · M'+before.start+' → M'+p.start+'</b> '+
+      [wait?say('ожидание ','waiting ')+wait+say(' мес.',' mo'):'',...delta.map(k=>testName14(k)+say(' +1 мес.',' +1 mo'))].filter(Boolean).join(' · ');
+  }).filter(Boolean);
+  if(!waits.length)return '';
+  const content=waits.join('<br>');
+  return inQueue?'<div class="impact14">'+content+'</div>':edit14('project',content+' ↗','impact14');
+}
+function extra14(s,r,k){
+  const u=addedUtilization(r),d=r.d,cloud=k==='burst';
+  if(!['rent','burst','buy'].includes(k))return '';
+  const edge=k==='rent'&&d.rent?xLine(say('Занято сверх старого парка','Above old fleet / lease'),rateText(u.extra)):
+    cloud&&d.burst?xLine(say('Облако · работа / оплачено¹','Cloud · busy / billed¹'),rateText(u.compute)+' / '+rateText(u.paid)):
+    k==='buy'&&d.buy?xLine(say('После поставки · добавится','On delivery · added capacity'),'+'+num(d.buy*r.market.speed,1)+' G1'):'';
+  return `<div class="meterBox14">${xLine(say('Загрузка парка','Fleet utilization'),rateText(r.utilization))}${edge}
+    ${edge&&k!=='buy'?'<i><u style="width:'+100*(cloud?u.compute:u.extra)+'%"></u></i>':''}
+    ${cloud?xLine(say('Счёт за облако','Cloud bill'),usd(fBill(r))):''}
+    <div class="double14">${qualification14(s,r)}</div>
+    ${edge&&cloud?xNotes(say('¹ Доли лимита. Оплаченные часы включают резерв.','¹ Shares of the cap. Billed hours include reserves.')):edge&&k==='rent'?xNotes(say('Доля новых часов, без которых работа вышла бы за прежнюю мощность.','Share of new hours needed for work beyond your old capacity.')):''}
+  </div>`+xButtons(['rent','burst','buy'].filter(x=>x!==k),s);
+}
+function details14(s,r,k,vs){
+  const a=+k[3],g=r.segments[a],w=r.windows[+k[4]];
+  if(k.startsWith('seg')){
+    const next=marketAt(s.seed,Math.min(36,r.month+2),true).rows[a];
+    const current=r.market.rows[a];
+    const choices=[['input','output','portfolio','service'],['corp','deal','billing','service'],['live','service','burst','rent'],['agent','effort','billing','caching'],['batchDeal','night','input','burst']][a];
+    return xButtons(choices,s)+
+      xLine(say('Рынок, млн · M','Market, M · M')+r.month+(r.month<36?' → M'+Math.min(36,r.month+2):''), num(current.volume)+(r.month<36?' → '+num(next.volume):''))+
+      (g.tasks?xLine(say('Принято / спрос, млн','Served / demand, M'),num(g.filled,1)+' / '+num(g.tasks,1))+
+      xLine(say('Упущенная выручка','Lost sales'),usd(g.loss))+
+      xLine(say('Маржа / час GPU','Contribution / GPU h'),g.hours?usd(g.cm/g.hours,2):'—')+
+      xLine(say('Первый токен','First token'),g.filled&&a!==4?xTime(g.ttft):'—')+
+      (vs?xLine(say('Δ работы · G1·ч','Δ work · G1 h'),delta14(sum14(r.windows,(p,j)=>p.mix[a]-vs.windows[j].mix[a]),0)):''):'')+
+      xSegment(s,r,a);
+  }
+  if(k.startsWith('slot')){
+    return `<div class="tiers14">${circuitOrder.map(i=>w.asked[i]?edit14('seg'+i,`<i style="background:${circuitColors[i]}"></i>${laneLabels(i)} <b>${xRate(ratio(w.mix[i],w.used))} · ${w.lost[i]>.5?'−'+usd(w.lost[i]):say('без потерь','served')}</b>`):'').join('')}</div>`+
+      (w.deferred>.001?xLine(say('Отложенные пакеты','Deferred batch jobs'),xCount(w.deferred)):'')+
+      xButtons(['burst','rent','night','batchDeal'],s)+xSlot(s,r,+k[4])+
+      xNotes(say('Все клиенты используют общий парк. Облако оплачивается на весь период нагрузки, без привязки к клиенту.','All customers share the fleet. Cloud costs apply to pooled demand, with no customer assignment.'));
+  }
+  return '';
+}
+function controls14(s,r,v,prior,stress,scene,other){
+  const k=v.key,group=k.startsWith('group-'),all=k==='overview';
+  let name=group?xLabel(k.slice(6)):all?say('Решения','Decisions'):xLabel(k);
+  let body;
+  if(group||all)body=catalog14(s,r,v);
+  else if(k==='finance') {name=xLabel('cash');body=fOverview(s,r)+xMoney(s,r)}
+  else if(/^seg[0-4]$|^slot[0-3]$/.test(k)){
+    name=k.startsWith('seg')?laneLabels(+k[3]):xWindow(+k[4]);
+    body=details14(s,scene,k,other);
+  } else if(k.startsWith('trace-')){
+    name=xLabel('trail');
+    const t=decisionTraces(s).find(t=>'trace-'+t.id===k);
+    body=(t?edit14(t.key,say('Открыть решение · ','Edit plan · ')+xLabel(t.key)+' ↗','change14'):'')+fTrail(s,k);
+  } else if(k==='project')body=launch14(s,r)+fProjects(s,r,v);
+  else if(k==='fleet')body=xButtons(['rent','buy','burst','service','loan'],s)+fCostCurve(s,r)+xFleet(s,r);
+  else if(k==='market'){
+    const date=Math.min(36,r.month+2),future=marketAt(s.seed,date,true);
+    const heading=say('Рынок, млн задач','Market, M jobs')+' · M'+r.month+(date>r.month?' → M'+date:'');
+    body='<h4>'+heading+'</h4><div class="tiers14">'+circuitOrder.map(i=>edit14('seg'+i,'<i style="background:'+circuitColors[i]+'"></i>'+laneLabels(i)+'<b>'+num(r.market.rows[i].volume)+(date>r.month?' → '+num(future.rows[i].volume):'')+'</b>')).join('')+'</div>'+xPricing(s,r);
+  }
+  else if(k==='products')body=xButtons(['effort','agent','live','corp','deal','billing'],s)+xProducts(s,r);
+  else if(k==='edits')body=(differences(s,r).length?'<button class="change14" data-action="reset">'+say('Отменить все правки','Discard edits')+'</button>':'')+fOrders(s,r)+fExposure(s,r,stress);
+  else return xFocus(s,r,v,prior,stress);
+  return `<div class="xinspect"><div class="xbetween"><b>${name}</b><button data-x="dismiss" class="xmobile">×</button></div><div class="xbody">${body}</div></div>`;
+}
+function trace14(s){
+  const r=s.history.at(-1);
+  if(!r)return;
+  // A new sign reversal beats a stale, large gain. Compare each effect
+  // with its own recent history, not with this month's total net income.
+  const sorted=fTraceRows(s).filter(a=>!a.gap && a.alternative.month===r.month&&a.month<r.month);
+  const fresh=a=>a.active&&r.month-a.month<=3;
+  const threshold=Math.max(1500,r.revenue*.003);
+  const large=a=>Math.abs(a.points.at(-1).profit)>threshold;
+  return sorted.find(a=>a.flip14&&fresh(a))||sorted.find(a=>a.flip14&&large(a))||
+    sorted.find(a=>(a.shock14||a.launch)&&large(a))||sorted.find(a=>a.flip14);
+}
+function receipt14(s,prior,v){
+  if(!s.month)return `<div class="intro14"><b>${say('Твой бизнес — доступ к ИИ на 8 GPU.','You sell AI inference on 8 GPUs.')}</b> ${say('Клиенты платят за токены. Сколько будет стоить компания через три года?','Customers pay per token. What will your company be worth in three years?')}</div>`;
+  const fact=closingFacts(s,prior),r=fact.r,old=fact.prev;
+  const missed=trace14(s),p=missed?.points.at(-1),prev=missed?.points.at(-2);
+  const gap=r.profit-fact.expected.profit;
+  const checks=missed?r.verification-missed.alternative.history.at(-1).verification:0;
+  const change=old?(r.profit-old.profit):gap;
+  const info=fact.changes.length?say('Эффект правок ','Edit impact ')+signed(fact.delta)+
+    (Math.abs(fBill(r)-fBill(fact.baseline))>1000?' · '+say('облако ','cloud ')+fNeutral(fBill(r)-fBill(fact.baseline)):''):xLesson(fact);
+  const marketShock=old&&((r.profit<0&&old.profit>=0)||(old.loss<.5&&r.loss>Math.max(5000,r.revenue*.04)));
+  const surprise=fact.changes.length&&Math.abs(fact.delta)>1500&&
+    (fact.delta*change<0||fact.delta*fact.estimate<0);
+  const last=fact.changes.length===1&&decisionTraces(s).find(t=>t.month===s.month&&!t.gap);
+  const freshTurn=missed?.flip14&&missed.active&&s.month-missed.month<=3;
+  const highlight=missed&&(freshTurn||(!marketShock&&(!surprise||Math.abs(p.profit)>Math.abs(fact.delta))));
+  const note=highlight?edit14('trace-'+missed.id,
+    '<b>'+fTitle(missed)+'</b> · '+say('Δ прибыли','profit Δ')+' '+signed(prev.profit)+' → <strong class="'+(p.profit<0?'negative14':'positive14')+'">'+signed(p.profit)+'</strong>'+
+    (Math.abs(checks)>Math.max(1000,Math.abs(p.cloud))?' · '+say('проверки ','verification ')+fNeutral(checks):
+      Math.abs(p.cloud)>1000?' · '+say('облако ','cloud ')+fNeutral(p.cloud):'')+'&nbsp;↗','turn14'):
+    edit14(last?'trace-'+last.id:'month',(marketShock?(r.profit<0&&old.profit>=0?say('Убыток ','Loss ')+usd(-r.profit):say('Потери продаж ','Lost sales ')+usd(r.loss))+' · ':'')+info+' ↗','turn14');
+  return `<div class="receipt14">${edit14('month','<b>M'+s.month+' · '+t('profit')+' '+signed(r.profit)+'</b><small>'+(old?say('За месяц ','MoM '):say('К оценке ','Vs trend '))+signed(change)+'</small>')}${note}</div>`;
+}
+function ribbon14(s,r,ref,v){
+  const d=r.d,a=r.segments[v.focus],w=r.windows[v.slot];
+  if(a)return '<b>'+xLabel(a.id)+'</b> · '+(a.tasks?say('доля работы ','work share ')+xRate(ratio(sum14(r.windows,p=>p.mix[v.focus]),sum14(r.windows,p=>p.used)))+' · '+(a.loss>.5?say('потери ','lost ')+usd(a.loss):say('без отказов','no rejections')):say('Объём рынка ','Total market ')+xCount(r.market.rows[v.focus].volume));
+  if(w)return '<b>'+xWindow(v.slot)+'</b> · '+say('очередь ','queue ')+xTime(w.wait)+
+    (w.deferred>.05?' · '+say('перенос ','deferred ')+xCount(w.deferred):'')+
+    (w.paidHours>.1?' · '+say('облако ','cloud ')+usd(w.paidHours*r.market.spot):'')+
+    (w.loss>.5?' · '+say('потери ','lost ')+usd(w.loss):' · '+say('без отказов','no rejections'));
+  const trace=v.trace&&decisionTraces(s).find(t=>t.id===v.trace);
+  if(trace&&ref){
+    const real=s.history.at(-1),alt=trace.alternative.history.at(-1);
+    const windows=real.windows.map((w,j)=>({j,bill:(w.paidHours-alt.windows[j].paidHours)*real.market.spot}));
+    const peak=windows.sort((a,b)=>Math.abs(b.bill)-Math.abs(a.bill))[0];
+    const byClient=real.windows[peak.j].mix.map((n,i)=>({i,work:n-alt.windows[peak.j].mix[i]}));
+    const hot=byClient.sort((a,b)=>Math.abs(b.work)-Math.abs(a.work))[0];
+    return '<b>'+say('Факт − повтор','Actual − replay')+'</b> · '+(Math.abs(peak.bill)>10?
+      xWindow(peak.j)+' · '+say('облако ','cloud ')+fNeutral(peak.bill)+(Math.abs(hot.work)>=1?' · '+laneLabels(hot.i)+' '+delta14(hot.work,0)+say(' G1·ч',' G1 h'):''):
+      say('принято ','served ')+delta14(real.filled-alt.filled)+say(' млн · решено ','M · solved ')+delta14(real.success-alt.success)+say(' млн','M'));
+  }
+  if(ref&&d.buy&&!ref.d.buy&&(v.key==='buy'||(!d.rent&&!d.project)))return '<b>+'+d.buy+' GPU · M'+(r.month+2)+'</b> · '+say('сегодня −','today −')+usd(r.capex)+' · '+say('до поставки мощность прежняя','no extra capacity until delivery');
+  if(ref&&d.night!==ref.d.night&&(v.key==='night'||!d.project&&!d.rent&&!d.buy))return '<b>'+xLabel('night')+'</b> · '+say('Δ перенос ','Δ moved ')+delta14(r.moved-ref.moved)+say(' млн · новый спрос ','M · new ')+delta14(r.added-ref.added)+say(' млн','M');
+  if(ref&&d.project&&d.project!==ref.d.project&&!['agent','rent','burst','effort','compression','output','input'].includes(v.key)){
+    const [a,b]=basketTest(s,r);
+    return '<b>'+xValue('project',d.project)+' · M'+r.schedule.at(-1).start+'</b> · '+say('на тех же задачах ','same jobs ')+delta14(b.work-a.work,0)+' G1·h · '+say('решено ','solved ')+delta14(b.solved-a.solved)+say(' млн','M');
+  }
+  if(ref&&(d.rent||d.burst!==ref.d.burst)&&!['agent','effort','compression','output','input'].includes(v.key)){
+    const u=addedUtilization(r);
+    return (d.rent?say('Занято ','Using ')+rateText(u.extra)+say(' новых часов',' of new hours'):say('Занято в облаке ','Busy in cloud ')+rateText(u.compute))+' · '+say('принято ','served ')+xCount(r.filled)+' · '+(r.loss>.5?say('потери ','lost ')+usd(r.loss):say('без отказов','no rejections'));
+  }
+  if(ref&&d.agent>1&&(d.agent!==ref.d.agent||v.key==='effort')){
+    const chain=sum14(r.windows,w=>w.chain);
+    const removed=(r.products.chain?.removed||0)-(ref.products.chain?.removed||0);
+    return '<b>'+xValue('agent',d.agent)+' · '+xRate(ratio(chain,sum14(r.windows,w=>w.used)))+'</b> '+say('работы','of work')+' · '+
+      say('замещение вызовов ','calls displaced ')+delta14(removed)+say(' млн','M');
+  }
+  if(ref&&d.compression!==ref.d.compression)return say('Работа ','Work ')+delta14(sum14(r.windows,(p,i)=>p.used-ref.windows[i].used),0)+say(' G1·ч · решено ',' G1 h · solved ')+rateText(ratio(ref.success,ref.filled))+' → '+rateText(ratio(r.success,r.filled));
+  if(ref)return say('Спрос ','Demand ')+delta14(r.tasks-ref.tasks)+say(' млн · решено ','M · solved ')+delta14(r.success-ref.success)+say(' млн · облако ','M · cloud ')+fNeutral(fBill(r)-fBill(ref));
+  return say('Принято ','Served ')+'<b>'+xCount(r.filled)+'</b>'+(r.loss>.5?' · '+say('отказы на ','lost sales ')+usd(r.loss):' · '+say('без отказов','no rejections'))+
+    (r.batchShift>.05?' · '+say('перенос пакетов ','deferred ')+xCount(r.batchShift):' · '+say('решено ','solved ')+rateText(ratio(r.success,r.filled)));
+}
+
+function campusFloor(s,r,v,prior,retry,lang,stored){
+  const n=r.month,edits=differences(s,r),old=s.history.at(-1),stress=dispatchCases(s,r);
+  const a=v.trace&&decisionTraces(s).find(t=>t.id===v.trace&&t.alternative.month===s.month);
+  const shadow=a?.alternative?.history?.at(-1);
+  const base=edits.length?step(s,{},true).report:r;
+  const mode=v.scene==='shadow'&&shadow?'shadow':v.scene==='last'&&old?'last':v.scene==='base'?'base':'plan';
+  const picture={plan:r,last:old,base,shadow}[mode];
+  const ref=mode==='plan'?(edits.length?base:null):mode==='last'?shadow:mode==='shadow'?old:null;
+  const buttons=[old&&['last',say('Факт','Actual')+' M'+s.month],shadow&&['shadow',say('Без правки','Without edit')],!shadow&&['base',say('Без изменений','Unchanged')],['plan',say('План','Plan')+' M'+n]].filter(Boolean).map(([m,t])=>`<button data-scene="${m}" aria-pressed="${m===mode}">${t}</button>`).join('');
+  const next=`<button data-action="play" class="xplay">${say('Закрыть М','Close M')+n} →</button>`;
+  const price=r.d.rent?say('Аренда за год ','12-mo lease ')+usd(r.d.rent*r.market.rent*8640):r.capex?'CAPEX '+usd(r.capex):r.research?say('Разработка ','Engineering ')+usd(r.research):say('Фикс. платежи ','Fixed outlays ')+usd(xCosts(r));
+  const order=edit14('edits','<b>'+price+'</b><span>'+say('Правки','Edits')+' · '+edits.length+' ↗</span>','due14');
+  const threat=stress.low<0?edit14('risk',say('Риск продажи ','Sale risk ')+usd(stress.low),'alert14'):'';
+  const context=(v.key==='project'?'':impact14(s,r))+controls14(s,r,v,prior,stress,picture,ref);
+  const prev=v.origin?.history[s.month-1];
+  const bar=rail14(s,r,v);
+  const ledgers=[['overview',say('Решения','Decisions')],['finance',say('Финансы','Finance')],['test',xLabel('test')],[s.month?'trail':'risk',s.month?say('Эффекты','History'):say('Риск','Risk')]];
+  const fact=mode==='last'||mode==='shadow';
+  return `<div class="xfloor f13 world14" data-risk="${!!threat}" data-side="${v.side||''}" data-month="${n}" data-view="${mode}">
+  <header class="mast14">
+    <button class="brand14" data-action="menu">${brand14}<span>INFERENCE<small>${s.seed} · 14.0</small></span></button>
+    ${edit14('events','<b>M'+n+' <small>/ 36</small></b><small>'+xYear(n)+'</small>','month14')}
+    ${edit14('finance',t('cash')+xAmount(s.cash),'money14')}
+    ${edit14('value',xLabel('value')+xAmount(old?.equityValue??openingValue(s)),'money14')}
+    ${edit14('market',[r.market.index,...s.rivals.map(x=>x.price)].map((a,i)=>'<span>'+[xLabel('market'),'Flux','Meridian'][i]+'<b>'+xRate(a)+'</b></span>').join(''),'rates14')}
+    <div class="tools14">${s.month?edit14('reports',xLabel('reports')):''}<button data-action="menu">${say('Партия','Game')}</button><button data-action="rules">?</button><button data-action="lang">${lang==='ru'?'EN':'RU'}</button></div>${next}
+    <div class="progress13" style="--pct:${s.month/36*100}%"></div></header>
+   ${retry||''}${v.challenge||''}${stored?'':xNotes(say('Не удалось сохранить партию.','Save failed.'))}
+   ${prev?edit14('value','M'+s.month+say(' · Прежняя стоимость ',' · Previous equity ')+usd(prev.equityValue)+' · Δ '+signed(old.equityValue-prev.equityValue)+' ↗','race13'):''}
+   <div class="studio14">
+    <div class="stage14 xleft">
+      ${receipt14(s,prior,v)}
+      <div class="board14">
+       <div class="modes14"><b>${fact?(mode==='last'?say('Факт','Actual'):say('Повтор','Replay')):say('Оценка','Estimate')} · ${say('нагрузка','workload')}</b><div>${buttons}</div></div>
+       ${jobs14(s,picture,v,ref,mode==='base'?r:ref)}
+       ${edit14(v.trace?'trace-'+v.trace:v.focus!=null?'seg'+v.focus:v.slot!=null?'slot'+v.slot:r.d.project?'test':'trial',ribbon14(s,picture,ref,v)+'&nbsp;↗','read14')}
+      </div>
+      ${!fact?qualification14(s,picture):'<div class="storyNote14">'+say('История нагрузки · М','Workload history · M')+picture.month+'</div>'}
+      <div class="timeline14">${xCalendarStrip(s,r,exchangeCalendar(s,r))}</div>
+      <div class="buildstrip14">${clock14(s,r)}</div>
+      ${edit14('market',xLabel('market')+' '+xRate(r.market.index)+' · Flux '+xRate(s.rivals[0].price)+' · Meridian '+xRate(s.rivals[1].price)+' ↗','market14')}
+      ${n>=23?xMarketDesk(s,r):''}
+    </div>
+    <aside class="xright inspector14">
+      <div class="tabs14">${ledgers.map(([k,label])=>edit14(k,label,k===v.key?'active14':'')).join('')}</div>
+      ${bar}
+      <div class="xcontext" data-project="${v.key==='project'&&!!r.d.project}">${context}</div>
+      ${threat}${order}
+    </aside>
+   </div>
+   <div class="hand14">${threat}${order}<div>${v.side?edit14('dismiss',say('К карте ↑','Map ↑')):edit14('overview',xLabel('edit'))}${v.side?edit14('overview',xLabel('edit')):edit14('events',xLabel('events'))}${next}</div></div>
+  </div>`;
 }

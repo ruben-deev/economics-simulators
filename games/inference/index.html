@@ -25,6 +25,7 @@
   <link rel="stylesheet" href="src/ui/game.css" />
   <link rel="stylesheet" href="src/ui/exchange.css" />
   <link rel="stylesheet" href="src/ui/foundry.css" />
+  <link rel="stylesheet" href="src/ui/campus.css" />
   <script id="js-flag">
     // Метка «скрипты работают». Ставится до всего остального: если страницу
     // открыли в режиме предпросмотра (Быстрый просмотр на маке, «Готово» на
@@ -79,7 +80,7 @@
     (function () {
       var hint = document.getElementById('file-hint');
       var gameUp = function () {
-        return document.querySelector('#kpis .kpi, #game .guide') || document.querySelector('.crash:not([hidden])');
+        return document.querySelector('#kpis .kpi, #game .guide, #game .xfloor, #game.finished') || document.querySelector('.crash:not([hidden])');
       };
       var delay = location.protocol === 'file:' ? 600 : 4000;
       setTimeout(function tick() {
