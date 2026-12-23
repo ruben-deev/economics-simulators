@@ -295,7 +295,7 @@ export function policyWindow(state, pick, until) {
 export function exportRun(s) {
   return JSON.stringify({
     game: 'INFERENCE',
-    version: s.foundry ? VERSION : s.exchange ? '12.0.0' : s.legacy11 ? '11.0.0' : '11.2.0',
+    version: s.campus ? VERSION : s.foundry ? '13.0.0' : s.exchange ? '12.0.0' : s.legacy11 ? '11.0.0' : '11.2.0',
     ...(s.serviceMode && {mode:s.lab?'lab':s.neo?'neo':'service'}),
     seed: s.seed,
     moves: s.history.map((r) => r.d),
@@ -306,7 +306,7 @@ export function readRun(raw, seed) {
   if (
     !x ||
     x.game !== 'INFERENCE' ||
-    ![VERSION, '12.0.0', '11.2.0', '11.1.0', '11.0.0', '10.1.0', '10.0.0', '9.4.1', '9.4.0', '9.3.0', '9.2.1', '9.2.0', '9.1.0', '9.0.0', '8.0.0', '7.0.0', '6.0.0', '5.0.0', '4.0.0', '3.0.0', '2.0.0', '1.1.0', '1.0.0'].includes(x.version) ||
+    ![VERSION, '13.0.0', '12.0.0', '11.2.0', '11.1.0', '11.0.0', '10.1.0', '10.0.0', '9.4.1', '9.4.0', '9.3.0', '9.2.1', '9.2.0', '9.1.0', '9.0.0', '8.0.0', '7.0.0', '6.0.0', '5.0.0', '4.0.0', '3.0.0', '2.0.0', '1.1.0', '1.0.0'].includes(x.version) ||
     typeof x.seed !== 'string' ||
     x.seed !== safeGameCode(x.seed) ||
     !x.seed ||
@@ -316,11 +316,11 @@ export function readRun(raw, seed) {
     x.moves.some((d) => !d || typeof d !== 'object')
   )
     throw new Error('Invalid run');
-  if (![VERSION, '12.0.0', '11.2.0', '11.1.0', '11.0.0', '10.1.0', '10.0.0', '9.4.1', '9.4.0', '9.3.0', '9.2.1', '9.2.0', '9.1.0', '9.0.0', '8.0.0', '7.0.0', '6.0.0', '5.0.0'].includes(x.version)) {
+  if (![VERSION, '13.0.0', '12.0.0', '11.2.0', '11.1.0', '11.0.0', '10.1.0', '10.0.0', '9.4.1', '9.4.0', '9.3.0', '9.2.1', '9.2.0', '9.1.0', '9.0.0', '8.0.0', '7.0.0', '6.0.0', '5.0.0'].includes(x.version)) {
     x.moves = x.moves.map((d) => ({ caching: 1, compression: 1, ...d }));
   }
-  if (x.mode !== undefined && !(x.mode==='service' && ['10.0.0','10.1.0','11.0.0','11.1.0','11.2.0','12.0.0',VERSION].includes(x.version) || x.mode==='neo' && ['10.1.0','11.0.0','11.1.0','11.2.0','12.0.0',VERSION].includes(x.version) || x.mode==='lab' && ['11.0.0','11.1.0','11.2.0','12.0.0',VERSION].includes(x.version))) throw Error('Invalid rules');
-  const s = replay({seed:x.seed,foundry:x.mode==='lab' && x.version===VERSION,exchange:x.mode==='lab' && [VERSION,'12.0.0'].includes(x.version),serviceMode:x.mode==='service',neo:x.mode==='neo',lab:x.mode==='lab',legacy11:x.version==='11.0.0'}, x.moves);
+  if (x.mode !== undefined && !(x.mode==='service' && ['10.0.0','10.1.0','11.0.0','11.1.0','11.2.0','12.0.0','13.0.0',VERSION].includes(x.version) || x.mode==='neo' && ['10.1.0','11.0.0','11.1.0','11.2.0','12.0.0','13.0.0',VERSION].includes(x.version) || x.mode==='lab' && ['11.0.0','11.1.0','11.2.0','12.0.0','13.0.0',VERSION].includes(x.version))) throw Error('Invalid rules');
+  const s = replay({seed:x.seed,campus:x.mode==='lab' && x.version===VERSION,foundry:x.mode==='lab' && [VERSION,'13.0.0'].includes(x.version),exchange:x.mode==='lab' && [VERSION,'13.0.0','12.0.0'].includes(x.version),serviceMode:x.mode==='service',neo:x.mode==='neo',lab:x.mode==='lab',legacy11:x.version==='11.0.0'}, x.moves);
   // Do not trust supplied scores, descriptions or numbers. Only allowed moves.
   if (
     s.month !== x.moves.length ||
@@ -697,7 +697,7 @@ export function equityPath(s, offset = 0) {
 // Only compare observed months. Neither a forced sale nor a longer source
 // run licenses extrapolating one path to the end of the other.
 export function replayPath(s, origin, offset = 0) {
-  if (!origin || !!s.foundry!==!!origin.foundry || !!s.exchange!==!!origin.exchange || s.seed !== origin.seed || !!s.legacy11!==!!origin.legacy11 || !!s.lab!==!!origin.lab || !!s.neo!==!!origin.neo || !!s.serviceMode !== !!origin.serviceMode || offset > origin.month) return null;
+  if (!origin || !!s.campus!==!!origin.campus || !!s.foundry!==!!origin.foundry || !!s.exchange!==!!origin.exchange || s.seed !== origin.seed || !!s.legacy11!==!!origin.legacy11 || !!s.lab!==!!origin.lab || !!s.neo!==!!origin.neo || !!s.serviceMode !== !!origin.serviceMode || offset > origin.month) return null;
   const {player} = equityPath(s,offset);
   const through = Math.min(s.month,origin.month);
   const original = [origin.history[offset-1]?.equityValue ?? openingValue(s),
@@ -710,7 +710,7 @@ export function replayPath(s, origin, offset = 0) {
 
 // Prefill just the disputed month. Never auto-play the user's later turns.
 export function restartAt(state, choice) {
-  if (!state.done || !choice?.valid || choice.run.seed !== state.seed || !!choice.run.foundry!==!!state.foundry || !!choice.run.exchange!==!!state.exchange || !!choice.run.legacy11!==!!state.legacy11 || !!choice.run.lab!==!!state.lab || !!choice.run.neo!==!!state.neo || !!choice.run.serviceMode !== !!state.serviceMode ||
+  if (!state.done || !choice?.valid || choice.run.seed !== state.seed || !!choice.run.campus!==!!state.campus || !!choice.run.foundry!==!!state.foundry || !!choice.run.exchange!==!!state.exchange || !!choice.run.legacy11!==!!state.legacy11 || !!choice.run.lab!==!!state.lab || !!choice.run.neo!==!!state.neo || !!choice.run.serviceMode !== !!state.serviceMode ||
       choice.month < 1 || choice.month > state.month) throw new RangeError('Invalid replay');
   const prefix = state.history.slice(0,choice.month-1).map(r => r.d);
   const game = replay(state, prefix);
@@ -754,6 +754,11 @@ export function decisionTraces(state) {
       const weight=(turn?6:flipped?3:1)*(masked?1.7:1)*(launch?3:1);
       const reversal=t.reversal||((first.profit>500&&flipped)?a.month:0);
       return {...t,points,alternative,gap,active,total,fcf,reversal,masked,turn,launch,
+        ...(state.campus&&{
+          flip14:!!prev&&prev.profit*profit<0&&Math.abs(profit)>1500&&Math.abs(prev.profit)>300,
+          shock14:!!prev&&(Math.abs(profit-prev.profit)>Math.max(threshold*3,Math.abs(prev.profit)*.55)||
+            (prev.cloud<=1&&point.cloud>threshold&&profit<0))
+        }),
         score:Math.abs(profit)*weight/(1+Math.max(0,points.length-3)*.65)};
     });
     real=step(real,a.d).state;

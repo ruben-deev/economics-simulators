@@ -1,6 +1,7 @@
 import { exchangeFloor, exchangeReports } from './exchange.js';
+import { brand14, campusArt } from './campus.js';
 import { rackPlan } from './floorplan.js';
-import { newExchange, newFoundry } from '../model/engine.js';
+import { newCampus, newExchange, newFoundry } from '../model/engine.js';
 import { t, getLang, setLang, setStrings, detectLang, tx } from '../../../../shared/i18n.js';
 import { num } from '../../../../shared/format.js';
 import { syncPolicy } from '../../../../shared/controls.js';
@@ -77,12 +78,13 @@ const oldLab = () => new URLSearchParams(location.search).has('lab11');
 // targets on the rules they were earned under, even after a restart.
 const previousLab = () => {
   const q = new URLSearchParams(location.search);
-  return q.has('v112') || (webGame && q.has('target') && !q.has('v12') && !q.has('v13'));
+  return q.has('v112') || (webGame && q.has('target') && !q.has('v12') && !q.has('v13') && !q.has('v14'));
 };
+const oldFoundry=()=>new URLSearchParams(location.search).has('v13');
 const oldExchange=()=>new URLSearchParams(location.search).has('v12');
-const startLab = seed => oldLab() || previousLab() ? newLab(seed,oldLab()) : oldExchange()?newExchange(seed):newFoundry(seed);
-const slot = () => classicMode()?'v9':pilotMode()?'v10':neoMode()?'v10.1':oldLab()?'v11':previousLab()?'v11.1':oldExchange()?'v12':'v13';
-const edition = s => s.foundry?'13':s.exchange?'12':s.legacy11?'11':s.lab?'11.1':s.neo?'10.1':s.serviceMode?'10':'9';
+const startLab = seed => oldLab() || previousLab() ? newLab(seed,oldLab()) : oldExchange()?newExchange(seed):oldFoundry()?newFoundry(seed):newCampus(seed);
+const slot = () => classicMode()?'v9':pilotMode()?'v10':neoMode()?'v10.1':oldLab()?'v11':previousLab()?'v11.1':oldExchange()?'v12':oldFoundry()?'v13':'v14';
+const edition = s => s.campus?'14':s.foundry?'13':s.exchange?'12':s.legacy11?'11':s.lab?'11.1':s.neo?'10.1':s.serviceMode?'10':'9';
 const scoreTag = () => 'INFERENCE·'+edition(game);
 const rankedEdition = () => game.exchange ? webGame && !!lbEndpoint() : game.neo || !game.serviceMode;
 const recordKey = () => 'inference-top-v'+edition(game);
@@ -121,7 +123,7 @@ let impacts = null,
   card,
   prior,
   stored = true;
-const rulesVersion = () => game.legacy11 ? '11.0.0' : game.foundry ? VERSION : game.exchange ? '12.0.0' : '11.2.0';
+const rulesVersion = () => game.legacy11 ? '11.0.0' : game.campus ? VERSION : game.foundry ? '13.0.0' : game.exchange ? '12.0.0' : '11.2.0';
 const gameLine = () =>
   resultString({ tag: retry ? scoreTag() + '·R' : exercise ? scoreTag() + '·M' + (exercise.moves.length + 1) : scoreTag(), version: rulesVersion(), seed: game.seed, score: score(game), turns: game.month });
 // Local files have no public URL. Use a portable seed instead of linking
@@ -131,7 +133,7 @@ const gameUrl = () =>
   exercise && webGame
     ? location.origin + location.pathname + '?lang=' + getLang() + '&practice=' + (exercise.moves.length + 1)
     : webGame
-    ? location.origin + location.pathname + (game.legacy11?'?lab11=1&lang=':game.lab&&!game.exchange?'?v112=1&lang=':game.lab&&!game.foundry?'?v12=1&lang=':game.lab?'?lang=':game.neo?'?neo=1&lang=':game.serviceMode?'?pilot=1&lang=':'?classic=1&lang=') + getLang() + '&code=' + encodeURIComponent(game.seed)
+    ? location.origin + location.pathname + (game.legacy11?'?lab11=1&lang=':game.lab&&!game.exchange?'?v112=1&lang=':game.lab&&!game.foundry?'?v12=1&lang=':game.foundry&&!game.campus?'?v13=1&lang=':game.lab?'?lang=':game.neo?'?neo=1&lang=':game.serviceMode?'?pilot=1&lang=':'?classic=1&lang=') + getLang() + '&code=' + encodeURIComponent(game.seed)
     : game.seed;
 const inviteText = () =>
   webGame ? say('Скопировать ссылку', 'Copy link') : say('Скопировать код партии', 'Copy game code');
@@ -228,7 +230,7 @@ function headerHtml(r) {
       t('profit') + ' M' + (actual ? r.month : game.month),
       signed(actual ? r.profit : lastOf(game).profit),
     ]);
-  return `<div class="brand"><div class="chip"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  return `<div class="brand">${game.campus?brand14:'<div class="chip"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>'}
     <div><div class="brand-title">INFERENCE</div><div class="brand-sub">AI Infrastructure Economics</div></div></div>
     <div id="kpis" class="kpis">${values.map(([k, v]) => `<div class="kpi"><div class="k-label">${k}</div><div class="k-value">${v}</div></div>`).join('')}</div>
     <div class="topbar-actions">${lbEndpoint() && rankedEdition() && !exercise ? `<button type="button" class="btn trophy" data-action="records" aria-label="${t('lbTitle')}" title="${t('lbTitle')}">🏆</button>` : ''}${game.done ? `<button type="button" class="btn back-head" data-top aria-label="${say('Наверх', 'Back to top')}">↑</button>` : button('guide', say('К плану', 'Back to plan'))}${button('menu', say('Партия', 'Game'))}${button('lang', getLang() === 'ru' ? 'EN' : 'RU')}
@@ -539,7 +541,7 @@ import { labRecap } from './lab.js';
 // A separate slot prevents an invitation from overwriting the regular game.
 function readGoal(seed) {
   const raw=new URLSearchParams(location.search).get('target');
-  return seed && !exercise && ['v11.1','v12','v13'].includes(slot()) && /^(0|[1-9]\d{0,14})$/.test(raw) ? Number(raw) : null;
+  return seed && !exercise && ['v11.1','v12','v13','v14'].includes(slot()) && /^(0|[1-9]\d{0,14})$/.test(raw) ? Number(raw) : null;
 }
 function contestUrl(s) {
   // A local preview cannot challenge players on a different production build.
@@ -547,7 +549,7 @@ function contestUrl(s) {
   const url = new URL(webGame ? location.origin+location.pathname : 'https://ruben-deev.github.io/economics-simulators/games/inference/');
   url.searchParams.set('lang',getLang());
   url.searchParams.set('code',s.seed);
-  url.searchParams.set(s.foundry?'v13':s.exchange?'v12':'v112','1');
+  url.searchParams.set(s.campus?'v14':s.foundry?'v13':s.exchange?'v12':'v112','1');
   url.searchParams.set('target',String(Math.round(score(s))));
   return url.href;
 }
@@ -576,8 +578,8 @@ function closingScene(){
       <div class="skyline"><div>
         <div class="end-market">${span} · <span>${s.seed}</span></div>
         <h1 class="run-story">${name}</h1>
-        <p>${focus} · ${r.owned+r.rented===8?'':'8 → '}${r.owned+r.rented} GPU</p>
-        </div>${s.foundry?rackPlan(s,r,2,'finish'):hallScene(r,0,'finish')}</div>
+        <p>${focus} · <span style="white-space:nowrap">${r.owned+r.rented===8?'':'8 → '}${r.owned+r.rented} GPU</span></p>
+        </div>${s.campus?campusArt(r,-1,true):s.foundry?rackPlan(s,r,2,'finish'):hallScene(r,0,'finish')}</div>
       <div class="story-core">
         <div class="exit-price" data-exit="${game.cash<0}"><span>${display}${scale}</span><strong>${fullValue(s)}</strong></div>
         ${path}
@@ -887,6 +889,7 @@ function render() {
   view.origin = rematchBaseline();
   view.challenge=goalCaption();
   document.documentElement.classList.toggle('plant-root',!!game.foundry);
+  document.body.classList.toggle('campus-mode',!!game.campus);
   document.body.classList.toggle('plant-mode',!!game.foundry);
   view.fork = retry?.free ? retry.month : 0;
   view.retryBanner = retryBanner() || (goal!=null && !game.done ? `<div class="race-goal">${say('Цель друга','Friend’s target')} · ${usd(goal,0)}</div>` : '');
@@ -897,7 +900,7 @@ function render() {
   byId('game').classList.toggle('exchange',!!trading);
   const simple = (trading || guided) && !game.done;
   document.body.classList.toggle('is-planning', simple && !intro && !trading);
-  document.body.classList.toggle('sheet-open', simple && !!view.sheet);
+  document.body.classList.toggle('sheet-open', simple && (!!view.sheet || (game.campus && view.side==='inspect')));
   byId('header').classList.toggle('story-header', game.done && tab === 'result');
   byId('header').hidden = byId('footer').hidden = simple;
   byId('game').classList.toggle('guided', simple);
@@ -1058,9 +1061,9 @@ function renderModal() {
   let resume='';
   if(game.exchange && modal==='menu'){
     try{
-      const data=JSON.parse(localStorage.getItem(game.foundry?'inference-v12':'inference-v11.1'));
+      const data=JSON.parse(localStorage.getItem(game.campus?'inference-v13':game.foundry?'inference-v12':'inference-v11.1'));
       const prev=data?.log&&readRun(data.log);
-      if(prev && !prev.done && prev.seed!==game.seed)resume=`<a class="btn" href="?${game.foundry?'v12':'v112'}=1&amp;lang=${getLang()}">${say('Продолжить ','Resume ')}${game.foundry?'12.0':'11.2'} · ${safeGameCode(prev.seed)} M${prev.month+1}</a>`;
+      if(prev && !prev.done && prev.seed!==game.seed)resume=`<a class="btn" href="?${game.campus?'v13':game.foundry?'v12':'v112'}=1&amp;lang=${getLang()}">${say('Продолжить ','Resume ')}${game.campus?'13.0':game.foundry?'12.0':'11.2'} · ${safeGameCode(prev.seed)} M${prev.month+1}</a>`;
     } catch { /* leave earlier saves untouched */ }
   }
   const versionQuery='lang='+getLang()+'&amp;code='+encodeURIComponent(game.seed);
@@ -1094,7 +1097,7 @@ function renderModal() {
       ) +
       `<div class="row"><input id="seed" maxlength="64" aria-label="${t('code')}" placeholder="${t('code')}" value="${game.month ? '' : game.seed}">${button('newGame', t('newGame'), 'primary')}</div>
       <div class="row">${button('weekly', say('Рынок недели', 'Weekly challenge') + ' · ' + challengeCode())}${button('replay')}</div>
-      <div class="row">${resume}${(game.foundry?`<a class="btn" href="?v12=1&amp;${versionQuery}">12.0</a><a class="btn" href="?v112=1&amp;${versionQuery}">11.2</a>`:`<a class="btn" href="?${versionQuery}">INFERENCE 13</a>`)}<a class="btn" href="?${game.lab&&!game.legacy11?'neo=1&amp;':'v112=1&amp;'}${versionQuery}">${game.lab&&!game.legacy11?say('Открыть 10.1','Open 10.1'):'INFERENCE · 11.2'}</a>
+      <div class="row">${resume}${game.campus?`<a class="btn" href="?v13=1&amp;${versionQuery}">13.0</a>`:game.foundry?`<a class="btn" href="?${versionQuery}">INFERENCE 14</a>`:''}${(game.foundry?`<a class="btn" href="?v12=1&amp;${versionQuery}">12.0</a><a class="btn" href="?v112=1&amp;${versionQuery}">11.2</a>`:`<a class="btn" href="?${versionQuery}">INFERENCE 14</a>`)}<a class="btn" href="?${game.lab&&!game.legacy11?'neo=1&amp;':'v112=1&amp;'}${versionQuery}">${game.lab&&!game.legacy11?say('Открыть 10.1','Open 10.1'):'INFERENCE · 11.2'}</a>
       ${game.lab && !game.legacy11?`<a class="btn" href="?lab11=1&amp;${versionQuery}">11.0</a>`:''}
       ${game.neo?`<a class="btn" href="?classic=1&amp;${versionQuery}">9.4.1</a>`:''}
       ${game.neo && hasPilot()?`<a class="btn" href="?pilot=1&amp;${versionQuery}">${say('Продолжить 10.0','Resume 10.0')}</a>`:''}</div>
@@ -1121,8 +1124,8 @@ function renderModal() {
   } else if (game.exchange) {
     body=title(say('36 месяцев на рынке ИИ','36 months in AI'))+
       note(say('Цель — поднять стоимость собственного капитала. Клиенты платят за токены. Расходы зависят от времени на GPU, включая повторы и проверку. Плата за аренду идёт и ночью, даже без заказов.','Grow the equity value of your company. Customers pay for tokens. GPU time includes retries and verification. Leases cost money even when the GPUs sit idle.'))+
-      note(say('Цвета на карте показывают, кто занял GPU. Полосы за белой чертой — облако и отказы. Нажми на время суток или группу клиентов, чтобы проверить загрузку и цены.','Colors show who uses the GPUs. Past the white line are cloud work and lost orders. Select a time slot or a customer group for usage and pricing.'))+
-      (game.foundry?note(say('У тебя одна команда интеграции. Каждый новый проект идёт первым и сдвигает остальные. Время на проверки зависит от парка и услуг за последние три месяца. В «Следе решений» можно сравнить бизнес с тем же рынком без одной правки.', 'One team integrates all releases. Starting a project pushes existing work back. Testing depends on your hardware and services over the last three months. Decision history replays the same market without one edit.')):'')+
+      note(game.campus?say('Цвет показывает, чья работа заняла GPU. Тёмная черта — предел парка в единицах первого поколения (G1), пунктир — спрос до правки. Фиолетовая полоса показывает оплаченные часы облака, штриховка — отклонённую работу. Нажми на клиента или время суток.','Colors identify workloads. The dark line marks fleet capacity in first-generation GPU equivalents (G1). The dashed mark is demand before edits. Purple shows billed cloud capacity and hatching shows work turned away. Tap a customer or a time slot.'):say('Цвета на карте показывают, кто занял GPU. Полосы за белой чертой — облако и отказы. Нажми на время суток или группу клиентов, чтобы проверить загрузку и цены.','Colors show who uses the GPUs. Past the white line are cloud work and lost orders. Select a time slot or a customer group for usage and pricing.'))+
+      (game.campus?note(say('Одна команда внедряет проекты по очереди. Новая заявка идёт первой. Проверки учитывают услуги последних трёх месяцев, текущий план и оплаченные GPU. Подготовку к миграции можно начать за три месяца до выхода модели. После выхода нужен хотя бы месяц на проверку весов.','One team deploys projects in sequence, newest first. Testing covers the last three months of service, your draft and hardware orders. Migration prep opens three months before release. Testing the released weights takes at least one month.')):game.foundry?note(say('У тебя одна команда интеграции. Каждый новый проект идёт первым и сдвигает остальные. Время на проверки зависит от парка и услуг за последние три месяца. В «Следе решений» можно сравнить бизнес с тем же рынком без одной правки.', 'One team integrates all releases. Starting a project pushes existing work back. Testing depends on your hardware and services over the last three months. Decision history replays the same market without one edit.')):'')+
       note(say('Сравни сроки поставки и разработки с календарём рынка. Объём рынка — оценка всех заказов у всех поставщиков. Твоя доля зависит от цены, скорости и качества. Сценарии спроса помогают оценить риск. Денег не хватит — придётся продать компанию.','Compare lead times with the market calendar. Market size estimates orders across all providers. Price, speed and quality affect your share. Stress-test cash against different demand levels. Running out of cash forces a sale.'))+
       note(say('За месяц можно менять несколько условий. Тарифы и лимиты сохраняются. Оформляй новые закупки, аренду и разработки по мере необходимости. После хода нажми на результат, чтобы сравнить его с прежним планом на том же рынке.','Change several terms in a month. Rates and limits carry over. Place new orders for GPUs, leases and engineering as needed. After closing, select the result to compare plans in the same market.'));
   } else {
@@ -1227,8 +1230,14 @@ async function onClick(e) {
   }
   const b = e.target.closest('button');
   if (!b) return;
-  const x = b.dataset;
+  const x = game.campus && b.classList.contains('plant14') && e.target.closest('.externalSite14')
+    ? {x:'burst'} : b.dataset;
   if(game.exchange && !game.done){
+    if(game.campus && x.scene){
+      view.scene=x.scene;
+      if(x.scene==='plan'||x.scene==='base')view.trace=null;
+      render();return;
+    }
     if(x.jump12){
       const rail=b.closest('.xleft');
       const target=rail.querySelector('section [data-x="'+x.jump12+'"]');
@@ -1248,12 +1257,26 @@ async function onClick(e) {
         renderModal();return;
       }
       if(k==='dismiss'){view.side='';render();return;}
+      if(game.campus){
+        if(!view.side&&k===view.key&&(b.classList.contains('shift14')||b.classList.contains('source14'))){
+          view.slot=null;view.focus=null;view.key='overview';view.changed=true;render();return;
+        }
+        if(k?.startsWith('trace-')){view.trace=k.slice(6);view.scene='last';view.focus=null;view.slot=null}
+        else if(k==='month'&&game.month){view.trace=null;view.scene='last';view.focus=null;view.slot=null}
+        else if(/^seg[0-4]$/.test(k)){view.focus=+k[3];view.slot=null}
+        else if(/^slot[0-3]$/.test(k)){view.slot=+k[4];view.focus=null}
+        else if(k!=='reports'){
+          if(k!=='trail'){view.scene='plan';view.trace=null;}
+          view.focus=null;view.slot=null;
+        }
+        if(x.xset){view.scene='plan';view.trace=null;}
+      }
       if(k==='edit'){view.side='edit';render();return;}
       if(k?.startsWith('undo:')){
         const name=k.slice(5);
         revise(name,decisionsFor(game)[name]);return;
       }
-      if(game.foundry && /^slot[0-3]$/.test(k)){
+      if(game.foundry && !game.campus && /^slot[0-3]$/.test(k)){
         const index=+k[4];
         if(mobile && b.classList.contains('xzone') && index!==view.slot){
           view.slot=index;render();return;
@@ -1263,7 +1286,8 @@ async function onClick(e) {
       if(x.profile12){view.profile=x.profile12;render();return}
       view.changed=view.key!==k||!!(game.foundry&&x.xset==='project');
       view.key=k;
-      view.side=mobile ? (b.classList.contains('xstep')?'edit':'inspect') : '';
+      view.side=(game.campus ? matchMedia('(max-width: 899px)').matches : mobile) ? (b.classList.contains('xstep')?'edit':'inspect') : '';
+      if(game.campus && ['edit','dismiss'].includes(k))view.side='';
       if(x.xset){
         const d=decisionsFor(game,{...plan,[k]:Number(x.v)});
         plan=step(game,d,true).report.d;
@@ -1746,7 +1770,7 @@ async function onClick(e) {
       const url=new URL(location.href);
       url.searchParams.set('lang',getLang());
       url.searchParams.set('code',invite[1]);
-      url.searchParams.set(game.foundry?'v13':'v12','1');
+      url.searchParams.set(game.campus?'v14':game.foundry?'v13':'v12','1');
       url.searchParams.set('target',invite[2]);
       location.href=url.href;
       return;

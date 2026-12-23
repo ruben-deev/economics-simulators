@@ -1,10 +1,12 @@
 # INFERENCE · API economics
 
-**INFERENCE 13.0.** Your API serves developers and batch jobs. You own eight GPUs and have $802K in cash and $1.05M in equity. Over 36 months, build a business that a buyer will value. Select a time slot to inspect capacity and a customer group to see how retries affect cost per success.
+**INFERENCE 14.0.** Your API serves developers and batch jobs. You own eight GPUs and have $802K in cash and $1.05M in equity. Over 36 months, build a business that a buyer will value. Select a time slot to inspect capacity and a customer group to see how retries affect cost per success.
 
 The market view shows demand trends up to two months ahead. Use the current cost structure to work out how much business you need to break even. After closing a month, open History to compare your actual results with a replay that leaves one decision unchanged. Customer and competitor responses can differ. The effects of separate decisions overlap.
 
-One team integrates every upgrade. A new project takes priority and pushes the others back. Completed work carries over. Check the revised launch dates before committing, especially if you run several generations of GPUs or serve both streaming and long-context traffic.
+The map shows work by customer across four time slots. The dark line marks fleet capacity. Purple shows billed cloud capacity and stripes show rejected demand. The lease preview measures how much of the new capacity would cover work above the old fleet limit.
+
+One team integrates every upgrade. A new project takes priority and pushes the others back. Completed work carries over. Compatibility checks include orders in transit and services in your current plan. You can start preparing for a new model three months before release. Check the revised launch dates before committing, especially if you run several generations of GPUs or serve both streaming and long-context traffic.
 
 Low latency, enterprise reliability and long contexts each require a different combination of measured performance and model capabilities. Dedicated teams cost $23K, $46K and $43K per month while active. New hardware arrives two months after purchase. Extra rack space is billed in blocks of 16 GPUs from delivery. A 12-month lease includes hosting.
 
@@ -16,7 +18,7 @@ Buyers have a limited number of actions to automate. Short workflows and end-to-
 
 The lease floor covers financing, hosting, depreciation and power. Closing enterprise sales leaves existing contracts in force and retains 60% of the support bill until expiry. Numerical assumptions are specific to the game. See the [model notes and sources](https://github.com/ruben-deev/economics-simulators/blob/claude/delivery-simulator-prototype-qy5zst/games/inference/LAB.md).
 
-**Earlier runs.** Choose Game → 12.0 for a version 12 save or Game → 11.2 for versions 11.1 and 11.2. Version 13 has separate saves and a separate leaderboard. All four practice rounds keep their original rules.
+**Earlier runs.** Choose Game → 13.0 or 12.0 for the corresponding save, or Game → 11.2 for versions 11.1 and 11.2. Version 14 has separate saves and a separate leaderboard. All four practice rounds keep their original rules.
 
 **Classic 9.4.1.** Choose Game → 9.4.1 to reproduce the examples below. Keep scores and saved games separate.
 
