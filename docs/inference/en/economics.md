@@ -1,6 +1,8 @@
 # INFERENCE · API economics
 
-**INFERENCE 14.1.** Your API serves developers and batch jobs. You own eight GPUs and have $802K in cash and $1.05M in equity. Over 36 months, build a business that a buyer will value. Select a time slot to inspect capacity and a customer group to see how retries affect cost per success.
+**INFERENCE 14.1.1.** Your API serves developers and batch jobs. You own eight GPUs and have $802K in cash and $1.05M in equity. Over 36 months, build a business that a buyer will value. Select a time slot to inspect capacity and a customer group to see how retries affect cost per success.
+
+“Start game” opens the map. A forecast compares the full plan with the original settings. To isolate one edit, the game keeps every other edit in place. Serving a rejected job recovers sales, but compute can cost more than those sales. Open “Month in review” to compare actual net income with the forecast and the same market without edits.
 
 The market view shows demand trends up to two months ahead. Use the current cost structure to work out how much business you need to break even. After closing a month, open History to compare your actual results with a replay that leaves one decision unchanged. Customer and competitor responses can differ. The effects of separate decisions overlap.
 

@@ -72,13 +72,27 @@ test('An imported 14.0 run retains its entire history and the valuation bridge r
   const s=newCampus('play-83');
   const {state:one,report:a}=step(s,{rent:8});
   const b=step(s,{burst:8}).report;
-  const previous=JSON.stringify({...JSON.parse(exportRun(one)),version:'14.0.0'});
-  assert.deepEqual(readRun(previous),one);
+  for(const version of ['14.0.0','14.1.0']) {
+    const previous=JSON.stringify({...JSON.parse(exportRun(one)),version});
+    assert.deepEqual(readRun(previous),one);
+  }
   near(sum(Object.values(valueBridge(b,a))),a.equityValue-b.equityValue);
   for(const l of ['ru','en']){
     setLang(l);
     const html=rematchBridge(a,b);
     assert.match(html,/EBIT/);
     assert.doesNotMatch(html,/undefined|NaN|Infinity/);
+  }
+});
+
+test('Current-month earnings and rejected sales are distinct on pilot-debut-1',()=>{
+  const s=newCampus('pilot-debut-1');
+  setLang('ru');
+  for(const [key,n,profit] of [['burst',0,6160],['rent',8,4631],['burst',4,9648]]){
+    const r=step(s,{[key]:n},true).report;
+    assert.equal(Math.round(r.profit),profit);
+    const html=exchangeFloor(s,r,{key},null,'','ru',true).replace(/\s/g,'');
+    assert.ok(html.includes('Чистаяприбыль')&&html.includes('$'+profit));
+    if(n===8)assert.ok(html.includes('Отказовменьше'));
   }
 });

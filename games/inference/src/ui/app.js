@@ -144,6 +144,7 @@ function saveRun() {
     localStorage.setItem(
       saveKey(),
       JSON.stringify({ log: exportRun(game), submitted, plan, guided, topic, intro,
+        ...(game.campus && { sawGameIntro: !intro }),
         retry: retry && { origin: exportRun(retry.origin), suggested: retry.suggested ? exportRun(retry.suggested) : null,
           free:!!retry.free, rival:retry.rival ? exportRun(retry.rival) : undefined,
           month: retry.month, submitted: retry.submitted } }),
@@ -214,9 +215,60 @@ function begin(seed, fast=false) {
   render();
   window.scrollTo(0, 0);
 }
+// The title is independent of the first month's report and decisions.
+function harborWelcome(report) {
+  const draft = decisionsFor(game);
+  const continuing = game.month || view.key || Object.keys(draft).some(k => plan[k] !== draft[k]);
+  const start = continuing
+    ? say('Продолжить игру · М','Resume game · M') + report.month
+    : say('Начать игру','Start game');
+  const lease = usd(report.market.rent, 2);
+  const cloud = usd(report.market.spot, 2);
+  return `<section class="first141" aria-labelledby="first-title">
+    <div class="first-nav">
+      <div>${brand14}<span>INFERENCE<small>${say('Экономическая игра','Economic strategy game')}</small></span></div>
+      <button data-action="lang">${langName()}</button>
+    </div>
+    <div class="first-hero">
+      <div class="first-lead">
+        <h1 id="first-title" tabindex="-1">${say('Ты запускаешь ИИ-сервис','You’re starting an AI company')}</h1>
+        <p>${say('В твоём дата-центре восемь видеокарт (GPU). Магазины через твой API создают описания товаров, службы поддержки отвечают в чатах. Они платят за объём текста на входе и на выходе. Ты выбираешь модели, назначаешь цены и решаешь, когда расширяться.', 'You own eight GPUs. Stores use your API to write product descriptions. Support teams use it to answer chats. They pay for the text they send and the replies your models generate. You set prices, choose models and decide when to expand.')}</p>
+        <p class="first-goal">${say('У тебя три года, чтобы вырастить компанию и продать её как можно дороже.', 'You have three years to build the company and sell it for the highest price you can.')}</p>
+        <button data-action="firstMap">${start}<span aria-hidden="true">→</span></button>
+        <div class="first-pace">${say('Один ход — месяц. В партии 36 ходов.', 'One turn per month. 36 turns in a game.')}</div>
+      </div>
+      <div class="first-picture" aria-hidden="true">${campusArt(report,-1,true)}</div>
+    </div>
+    ${goalCaption()}
+    <div class="first-story">
+      <section>
+        <h2>${say('Зачем играть','Why play')}</h2>
+        <p>${say('Чтобы разобраться, как зарабатывают на ИИ. Почему заказов стало больше, а прибыли меньше? Когда выгоднее ускорить модель, чем купить ещё восемь видеокарт?', 'Find out how AI companies make money. Why can more orders mean less profit? When does speeding up a model beat buying eight more graphics cards?')}</p>
+        <p>${say('После партии можно вернуться к спорному ходу, поступить иначе и сравнить результат на том же рынке.', 'After the game, go back to a decision, try a different move and compare the results on the same market.')}</p>
+      </section>
+      <section>
+        <h2>${say('В чём подвох','The catch')}</h2>
+        <p>${say(`Час работы видеокарты в аренде стоит <b>${lease}</b>, в облаке — <b>${cloud}</b>. ${report.market.spot>report.market.rent?'Почему же облако иногда обходится дешевле?':'Какой вариант в итоге обойдётся дешевле?'}`, `One hour on a leased graphics card costs <b>${lease}</b>. The same hour in the cloud costs <b>${cloud}</b>. ${report.market.spot>report.market.rent?'So how can the cloud sometimes cost less?':'Which one will cost less overall?'}`)}</p>
+        <p>${say('За аренду платишь круглосуточно целый год. В облаке — за часы работы и резерв. А что, если дополнительные видеокарты нужны всего на пару часов в день?', 'A lease bills you around the clock for a year. In the cloud, you pay for hours used plus a standby fee. What if you only need extra capacity for two hours a day?')}</p>
+      </section>
+    </div>
+    <div class="first-guide">
+      <p><b>${say('Первый ход можно сделать без изменений.','You can leave the first plan as it is.')}</b> ${say('Просто нажми «Закрыть М1». Увидишь, какие заказы удалось выполнить, сколько они принесли и на что ушли деньги.', 'Select “Close M1” without edits. You’ll see which orders you served, how much you earned and where the money went.')}</p>
+      <p><b>${say('Что такое инференс?','What is inference?')}</b> ${say('Когда уже обученная нейросеть получает вопрос и пишет ответ, это и есть инференс. На твоих видеокартах он происходит миллионы раз в месяц.', 'Every time a trained AI model reads a question and generates an answer, that’s inference. Your graphics cards do this millions of times a month.')}</p>
+      <details>
+        <summary>${say('Подробнее о правилах и счёте','More about the rules and scoring')}</summary>
+        <p><b>${say('Как сделать ход.','Taking a turn.')}</b> ${say('На карте видно, когда не хватает видеокарт (GPU). Меняй цены и мощности, сравнивай прогноз с вариантом «До правок». До закрытия месяца план можно менять сколько угодно.', 'The map shows when you run out of graphics cards (GPUs). Change prices or capacity and compare with “Before edits”. You can revise your plan until you close the month.')}</p>
+        <p><b>${say('За что платят.','What you sell.')}</b> ${say('Текст измеряют в токенах — коротких фрагментах слов. Ты отдельно назначаешь цену за текст запроса и за ответ. Со временем сможешь предложить клиентам ИИ-агентов, которые решают задачу за несколько шагов.', 'Text is measured in tokens, small pieces of words. Set separate prices for reading prompts and generating replies. Later you can offer AI agents that complete a task in several steps.')}</p>
+        <p><b>${say('Как считается результат.','Your score.')}</b> ${say('Покупатель смотрит на прибыль за последние полгода и год. К оценке бизнеса прибавляют деньги на счету и то, что должны клиенты, затем вычитают долги компании. Если к концу любого месяца денег останется меньше нуля, партия закончится досрочно.', 'The buyer looks at operating profits over six and twelve months. Cash and unpaid invoices add to the value of the business. Debt reduces it. If cash is negative at the end of any month, the game ends early.')}</p>
+        <p>${say('Это учебная игра. Компании вымышлены, цены и спрос заданы игровой моделью.', 'This is an educational game. The companies are fictional. Prices and demand come from the game model.')}</p>
+      </details>
+    </div>
+  </section>`;
+}
+
 function showWelcome() {
   view = {};
-  guided = true; intro = !game.exchange;
+  guided = true; intro = !game.exchange || (game.campus && !exercise);
   topic = null;
 }
 function headerHtml(r) {
@@ -901,7 +953,10 @@ function render() {
   byId('game').classList.toggle('exchange',!!trading);
   const simple = (trading || guided) && !game.done;
   document.body.classList.toggle('is-planning', simple && !intro && !trading);
-  document.body.classList.toggle('sheet-open', simple && (!!view.sheet || (game.campus && view.side==='inspect')));
+  if (game.campus) document.title = 'INFERENCE · ' + say('Экономическая игра об ИИ', 'Economic strategy game about AI');
+  const firstScreen = trading && game.campus && intro && !exercise && !retry;
+  byId('game').classList.toggle('first-open', !!firstScreen);
+  document.body.classList.toggle('sheet-open', simple && !firstScreen && (!!view.sheet || (game.campus && view.side==='inspect')));
   byId('header').classList.toggle('story-header', game.done && tab === 'result');
   byId('header').hidden = byId('footer').hidden = simple;
   byId('game').classList.toggle('guided', simple);
@@ -909,6 +964,13 @@ function render() {
   const showEnd=game.done && !exercise && currentLab(game) && tab==='result' && !view.analysis;
   byId('game').classList.toggle('story-mode',showEnd);
   byId('header').classList.toggle('closing-nav',showEnd);
+  if(firstScreen){
+    byId('header').innerHTML=byId('footer').innerHTML='';
+    byId('game').innerHTML=harborWelcome(prediction);
+    mountHarbor();
+    renderModal();
+    return;
+  }
   if(trading){
     const scrollers=['.xcontext','.xleft','.xright'];
     const offsets=scrollers.map(k=>document.querySelector(k)?.scrollTop||0);
@@ -1092,6 +1154,7 @@ function renderModal() {
   } else if (modal === 'menu') {
     body =
       title(t('code') + ' · ' + game.seed) +
+      (game.campus && !game.done && !retry ? button('firstShow',say('Как играть','How to play')) : '') +
       note(
         say(
           'Код задаёт внешние условия рынка. Конкуренты реагируют на твои решения.',
@@ -1126,6 +1189,7 @@ function renderModal() {
         : note(say('Заверши первую партию.', 'Finish a run to set a record.')));
   } else if (game.exchange) {
     body=title(say('36 месяцев на рынке ИИ','36 months in AI'))+
+      (game.campus && !game.done && !exercise && !retry ? button('firstShow',say('Как играть','How to play')) : '') +
       note(say('Цель — поднять стоимость собственного капитала. Клиенты платят за токены. Расходы зависят от времени на GPU, включая повторы и проверку. Плата за аренду идёт и ночью, даже без заказов.','Grow the equity value of your company. Customers pay for tokens. GPU time includes retries and verification. Leases cost money even when the GPUs sit idle.'))+
       note(game.campus?say('Сверху — спрос по клиентам. Снизу — работа своих GPU, аренды и облака, штриховка — отказы. Черта внизу отмечает мощность парка, пунктир сверху — спрос до правок. Обе шкалы в эквиваленте G1. Цвет клиента не привязан к типу машин. При сравнении сначала вернись к плану. Для отмены открой «Правки».','The top bar shows demand by customer. The lower bar shows owned, leased and cloud work, with hatching for rejected demand. The solid line marks fleet capacity and the dashed line shows demand before edits. Both use G1 equivalents. No customer has dedicated machines. Return to the plan before closing. Use Edits to undo changes.'):say('Цвета на карте показывают, кто занял GPU. Полосы за белой чертой — облако и отказы. Нажми на время суток или группу клиентов, чтобы проверить загрузку и цены.','Colors show who uses the GPUs. Past the white line are cloud work and lost orders. Select a time slot or a customer group for usage and pricing.'))+
       (game.campus?note(say('Одна команда внедряет проекты по очереди. Новая заявка идёт первой. Проверки учитывают услуги последних трёх месяцев, текущий план и оплаченные GPU. Подготовку к миграции можно начать за три месяца до выхода модели. После выхода нужен хотя бы месяц на проверку весов.','One team deploys projects in sequence, newest first. Testing covers the last three months of service, your draft and hardware orders. Migration prep opens three months before release. Testing the released weights takes at least one month.')):game.foundry?note(say('У тебя одна команда интеграции. Каждый новый проект идёт первым и сдвигает остальные. Время на проверки зависит от парка и услуг за последние три месяца. В «Следе решений» можно сравнить бизнес с тем же рынком без одной правки.', 'One team integrates all releases. Starting a project pushes existing work back. Testing depends on your hardware and services over the last three months. Decision history replays the same market without one edit.')):'')+
@@ -1262,7 +1326,14 @@ async function onClick(e) {
         modal='ledger';view.period=game.month;
         renderModal();return;
       }
-      if(k==='dismiss'){view.side='';render();return;}
+      if(k==='dismiss'){
+        view.side='';
+        if(game.campus && !game.month && ['burst','rent','output'].includes(view.key)){
+          view.key='overview';
+          view.changed=true;
+        }
+        render();return;
+      }
       if(game.campus){
         if(!view.side&&k===view.key&&(b.classList.contains('shift14')||b.classList.contains('source14'))){
           view.slot=null;view.focus=null;view.key='overview';view.changed=true;render();return;
@@ -1670,6 +1741,27 @@ async function onClick(e) {
   }
   const action = x.action;
   if (!action) return;
+  if (game.campus && !game.done && !exercise && !retry) {
+    if (action === 'firstShow') {
+      modal = '';
+      intro = true;
+      render();
+      window.scrollTo(0,0);
+      byId('first-title').focus({preventScroll:true});
+      return;
+    }
+    if (intro && action === 'firstMap') {
+      intro = false;
+      modal = '';
+      // Starting a game opens the draft. Only closing M1 counts as a turn.
+      saveRun();
+      render();
+      window.scrollTo(0,0);
+      const target = document.querySelector(view.side === 'inspect' ? '.inspector14 .xcontext' : '.mast14');
+      if (target) { target.tabIndex = -1; target.focus({preventScroll:true}); }
+      return;
+    }
+  }
   if (action === 'world') {
     jumpTo('lb');
     byId('lb-name')?.focus({preventScroll:true});
@@ -1904,7 +1996,8 @@ export function init(lesson = null) {
       submitted = !!data.submitted;
       guided = data.guided !== false;
       topic = data.topic || null;
-      intro = !saved.month && (data.intro ?? data.guided === undefined);
+      // Old 14.x saves always have intro=false, even for an untouched draft.
+      intro = !saved.month && (saved.campus ? !data.sawGameIntro : (data.intro ?? data.guided === undefined));
       plan = decisionsFor(saved, data.plan || {});
     }
   } catch {
@@ -1915,7 +2008,7 @@ export function init(lesson = null) {
     saved || (classicMode()?createInitialState:pilotMode()?newService:neoMode()?newCloud:startLab)(seed || weeklySeedToPlay('INFERENCE·'+slot().slice(1)) || newSeed());
   if (!saved) plan = decisionsFor(game);
   if (!saved) showWelcome();
-  if(game.exchange)intro=false;
+  if(game.exchange && (!game.campus || exercise || retry || game.month))intro=false;
   if (exercise) topic = exercise.topic || exercise.pair[0][0];
   if (game.month)
     prior = replay(

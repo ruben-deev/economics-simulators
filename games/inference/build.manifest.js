@@ -1,6 +1,6 @@
 export default {
   name: 'inference',
-  version: '14.1.0',
+  version: '14.1.1',
   title: 'INFERENCE · AI Infrastructure Economics Simulator',
   html: 'index.html',
   output: 'dist/inference-ai-simulator-v{version}.html',

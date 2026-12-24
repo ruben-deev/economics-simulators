@@ -23,13 +23,13 @@ const xLabel=k=>/^seg[0-4]$/.test(k)?xLabel(SEGMENTS[Number(k[3])].id):({overvie
   corp:say('Компании','Enterprise'),agent:say('Агенты','Agents'),burst:say('Облако','Cloud limit'),buy:say('Купить','Buy GPUs'),
   rent:say('Аренда','Lease GPUs'),loan:say('Кредит','Loan'),project:say('Разработка','Engineering'),
   night:say('Ночная скидка','Night discount'),batchDeal:say('Пакетная скидка','Batch discount'),
-  input:say('Входные токены','Input tokens'),output:say('Выходные токены','Output tokens'),
+  input:say('Цена ввода','Input price'),output:say('Цена ответа','Output price'),
   service:say('Запас под SLA','Headroom'),effort:say('Обдумывание','Reasoning'),portfolio:say('Модели','Models'),
   billing:say('Оплата','Billing'),sales:say('Продажи','Sales'),deal:say('Контракт','Contract'),caching:say('Кеш','Cache'),compression:say('Квантование','Quantization'),
   cache:say('Кеш префиксов','Prefix cache'),batch:say('Группировка','Batching'),draft:say('Ускорение генерации','Speculative decoding'),
   quant:say('Квантование','Quantization'),upgrade:say('Новая модель','Model upgrade'),
   fleet:say('Парк GPU','GPU fleet'),cash:say('Деньги','Cash'),trial:say('Нагрузка','Workload'),
-  products:say('Продукты','Products'),events:say('Календарь','Calendar'),month:say('Итоги месяца','Monthly results'),
+  products:say('Продукты','Products'),events:say('Календарь','Calendar'),month:say('Разбор месяца','Month in review'),
   test:say('Бенчмарк','Benchmark'),risk:say('План месяца','Monthly plan'),price:say('Тарифы','Rates'),
   value:say('Стоимость','Equity'),reports:say('Отчёты','Reports'),edit:say('Решения','Decisions'),
   load:say('Загрузка','Utilization'),units:say('На задачу','Unit costs'),bridge:say('Факторы','Drivers'),market:say('Рынок','Market'),
@@ -596,18 +596,102 @@ function xChoice(s,r,k,v,stress){
     ${trade?xNotes(say('При обычном спросе. ','At trend demand. ')+trade):''}</div>`:'';
   return group+entry+(price?xNotes(price):'')+facts+detail;
 }
+// Compare like with like. Accounting movements below are observed differences;
+// only the no-edit rerun holds the realized market fixed.
+function bridge141(r,b){
+  const cloud=fBill(r)-fBill(b);
+  const items=[
+    ['price',say('выручка','revenue'),r.revenue-b.revenue],
+    ['burst',say('счёт за облако','cloud bill'),cloud],
+    ['rent',say('аренда','lease cost'),r.rentCost-b.rentCost],
+    ['project',say('разработка','engineering'),r.research-b.research],
+    ['finance',say('налог','tax'),r.tax-b.tax],
+    ['trial',say('переменные расходы без облака','other variable costs'),r.variable-b.variable-r.cloudCost+b.cloudCost],
+    ['project',say('поддержка технологий','technology upkeep'),r.upkeep-b.upkeep],
+    ['products',say('поддержка услуг','service overhead'),r.payroll-b.payroll],
+    ['portfolio',say('обслуживание моделей','model costs'),r.stack-b.stack],
+    ['sales',say('расходы на продажи','sales team cost'),r.commercial-b.commercial],
+    ['service',say('резерв для SLA','SLA coverage'),r.support-b.support],
+    ['loan',say('проценты','interest'),r.interest-b.interest],
+    ['fleet',say('амортизация','depreciation'),r.dep-b.dep],
+    ['fleet',say('стойки и питание в простое','racks and idle power'),r.fixed-b.fixed-r.standby+b.standby-r.payroll+b.payroll-r.stack+b.stack]
+  ];
+  const delta=r.profit-b.profit;
+  const drivers=items.filter(([,label,n],i)=>Math.abs(n)>=.5&&(i?-n:n)*delta>0).sort((a,b)=>Math.abs(b[2])-Math.abs(a[2]));
+  const [key,label,value]=drivers[0]||[];
+  if(!key)return {key:'finance',text:say('разница в прибыли меньше $1','net income differs by less than $1')};
+  const jobs=r.filled-b.filled;
+  const detail=key==='price'&&Math.abs(jobs)>.05?say(', принято ',', served ')+delta14(jobs)+say(' млн задач','M jobs'):'';
+  // More jobs can still mean less revenue. Show the realized yield rather
+  // than guessing whether prices, customer mix or discounts caused it.
+  const yieldChange=detail&&value*jobs<0&&b.filled>0&&r.filled>0?
+    say(' Выручка на 1 000 принятых задач ',' Revenue per 1,000 served ')+
+      usd(b.revenue/b.filled/1000,2)+' → '+usd(r.revenue/r.filled/1000,2)+'.':'';
+  const forecast=label[0].toUpperCase()+label.slice(1)+
+    (value<0?say(' ниже прогноза на ',' came in below forecast by '):say(' выше прогноза на ',' exceeded forecast by '))+usd(Math.abs(value))+
+    (detail?say('. Принято на ','. The company served ')+xCount(Math.abs(jobs))+
+      (jobs<0?say(' задач меньше',' fewer jobs'):say(' задач больше',' more jobs')):'')+'.'+yieldChange;
+  return {key,text:label+' '+fNeutral(value)+detail,forecast};
+}
+function recap141(f){
+  const {r,prev,expected:e,baseline:b,delta,changes}=f;
+  const gap=r.profit-e.profit;
+  const change=prev?r.profit-prev.profit:0;
+  const drop=(prior,diff)=>prior&&((r.profit<0&&prior.profit>=0)||diff < -Math.max(1000,Math.abs(prior.profit)*.10,prior.revenue*.015));
+  const shock=drop(e,gap),decline=drop(prev,change);
+  const month=decline&&(!shock||Math.abs(change)>Math.abs(gap)*2);
+  const driver=bridge141(r,month?prev:e);
+  const lead=month?say('Прибыль к М','Profit vs M')+prev.month+' '+signed(change)+' · '+driver.text:driver.forecast||driver.text;
+  const impact=changes.length?bridge141(r,b):null;
+  const context=month||shock||Math.abs(gap)>=Math.max(500,.02*Math.abs(e.profit))||!changes.length;
+  const reason=context?lead:
+    Math.abs(delta)>=.5?say('Эффект правок · ','Edits · ')+impact.text:lead;
+  const priority=!!(shock||decline||f.opened.length||(prev&&prev.loss<.5&&r.loss>Math.max(5000,r.revenue*.04))||
+    (Math.abs(delta)>1500&&changes.length&&(delta*(prev?change:gap)<0||delta*f.estimate<0)));
+  return {gap,change,reason,priority,driver,impact};
+}
+function review141(s,f){
+  const {r,prev,expected:e,baseline:b,changes,delta}=f;
+  const {gap,change,driver,impact}=recap141(f);
+  const forecast=bridge141(r,e);
+  const links=[driver.key,...changes.map(x=>x.key),impact?.key,
+    ...(r.loss>.5?['burst','rent','output']:[]),...f.opened.map(x=>x.key)];
+  const line=(name,value)=>xLine(name,signed(value));
+  const event=f.opened.length||changes.some(x=>['project','buy','night','agent','effort','portfolio','billing'].includes(x.key));
+  const lesson=event?xLesson(f):'';
+  return `<h4>M${r.month} · ${say('Чистая прибыль','Net income')}</h4>
+    ${xLine(say('Прогноз → факт','Forecast → actual'),money141(e.profit)+' → '+money141(r.profit))}
+    ${line(say('Отклонение от прогноза','Actual vs forecast'),gap)}
+    ${xNotes(forecast.forecast||forecast.text)}
+    ${prev?line(say('К М','Vs M')+prev.month,change)+xNotes(say('За месяц · ','Month over month · ')+bridge141(r,prev).text):''}
+    <h4>${say('Решения на том же рынке','Decisions on the same market')}</h4>
+    ${changes.length?
+      xLine(say('Прибыль без правок','Net income without edits'),money141(b.profit))+
+      line(say('Весь план · влияние на прибыль','Full plan · net impact'),delta)+
+      xLine(say('Выручка / расходы с налогом','Sales / costs incl. tax'),fNeutral(r.revenue-b.revenue)+' / '+fNeutral(r.revenue-b.revenue-delta))+
+      (Math.abs(r.cash-b.cash-delta)>.5?line(say('Влияние на остаток денег','Change in closing cash'),r.cash-b.cash):'')+
+      xLine(say('Прогноз эффекта правок','Expected impact of edits'),signed(f.estimate)):
+      xNotes(say('План не менялся.','You kept the original plan.'))}
+    ${lesson?xNotes(lesson):''}
+    ${changes.length>1?'<h4>'+say('По одной правке · прибыль','Individual edits · net income')+'</h4>'+
+      changes.map(x=>xLine(xLabel(x.key)+' · '+xValue(x.key,x.after),signed(x.profit))).join('')+
+      xNotes(say('Отменяем по одной правке, сохраняя остальные. Эти эффекты нельзя складывать.','We undo one edit at a time, keeping the others. Effects overlap.')):''}
+    ${f.started.filter(x=>xMilestone(x)!==lesson).map(x=>xNotes(xMilestone(x))).join('')}
+    <h4>${say('К решениям М','Open decisions for M')+(r.month+1)}</h4>
+    ${xButtons([...new Set(links.filter(Boolean))],s)}`;
+}
 function xMonthly(s,prior){
   if(!s.month)return '';
   const f=closingFacts(s,prior),{r,prev,baseline:b,expected:e,changes}=f;
   const was=prev||e;
   const details=xLesson(f);
-  return xNotes(details)+
+  return (s.campus?review141(s,f):xNotes(details)+
     xLine(say('Прибыль · расчёт → факт','Net income · estimate → actual'),usd(e.profit)+' → '+usd(r.profit))+
     (prev?xLine(say('К прошлому месяцу','Month over month'),signed(r.profit-prev.profit)):'')+
     (changes.length?xLine(say('Без новых решений','Without edits'),usd(b.profit))+xLine(say('Эффект плана · расчёт → факт','Plan impact · estimate → actual'),signed(f.estimate)+' → '+signed(f.delta))+xLine(say('Эффект на деньги','Cash impact'),signed(r.cash-b.cash))+
       changes.map(x=>xLine(xLabel(x.key)+' · '+xValue(x.key,x.after),signed(x.profit))).join('')+
       xNotes(say('При том же рынке отменяем по одному изменению. Эффекты пересекаются.','Each edit is undone in isolation on the same market. Effects overlap.')):'')+
-    f.started.filter(x=>xMilestone(x)!==details).map(x=>xNotes(xMilestone(x))).join('')+
+    f.started.filter(x=>xMilestone(x)!==details).map(x=>xNotes(xMilestone(x))).join(''))+
     `<h4>${prev?'M'+prev.month:say('Расчёт','Estimate')} → M${r.month}</h4>`+
     [[say('Спрос, млн','Demand, M'),x=>num(x.tasks,1)],[say('Решено от спроса','Solved / demand'),x=>rateText(ratio(x.success,x.tasks))],[say('Загрузка','Utilization'),x=>rateText(x.utilization)],['$/1M '+say('токенов','tokens'),x=>usd(x.costPerMillion,3)],[say('Облако','Cloud'),x=>usd(x.cloudCost+x.standby)],['FCF',x=>usd(x.fcf)],['Flux / Meridian',x=>x.rivals.map(y=>xRate(y.price)).join(' / ')]].map(([name,fmt])=>xLine(name,fmt(was)+' → '+fmt(r))).join('')+
     `<h4>${say('Изменение маржи','Contribution change')}</h4>`+
@@ -757,17 +841,80 @@ function fTerms(s,r,k){
   if(fixed!=null)return fMonthly(fixed)+' · '+change;
   if(k==='input'||k==='output'){
     const rates=k==='input'?[.3,.96]:[1.1,3.5];
-    return 'Lite '+usd(rates[0]*v/100,3)+' · Pro '+usd(rates[1]*v/100,3)+say(' за 1 млн. ',' per 1M. ')+change;
+    return 'Lite '+usd(rates[0]*v/100,3)+' · Pro '+usd(rates[1]*v/100,3)+(k==='input'?say(' за 1 млн входных токенов. ',' per 1M input tokens. '):say(' за 1 млн выходных токенов. ',' per 1M output tokens. '))+change;
   }
   return change;
 }
 function fOrders(s,r){
   return differences(s,r).map(x=>xLink(x.key,xLabel(x.key)+' · '+xValue(x.key,x.after))+xNotes(fTerms(s,r,x.key))).join('');
 }
+// The baseline for a single edit keeps all other controls at their planned values.
+// The whole plan starts from the saved settings, including ongoing commitments.
+function why141(k,hint){
+  const reason={
+    burst:say('Облако подхватывает пики. За готовность платишь даже при простое. Часы резерва тоже входят в счёт.','Cloud GPUs cover peaks. Even idle capacity incurs a standby fee. Reserved hours also count toward the bill.'),
+    rent:say('GPU доступны сразу и сокращают очередь. Если пик длится два часа, аренду всё равно платишь за полные сутки весь год.','Leased GPUs cut queues immediately. A two-hour peak still costs you a full day of rent, every day for a year.'),
+    buy:say('Платишь сразу. Через два месяца начнутся амортизация и расходы на питание GPU. До поставки очередь не сократится.','Cash leaves now. Depreciation and power bills start on delivery in two months. Until then the queue stays the same.'),
+    loan:say('Кредит пополняет счёт. Прибыль снижают проценты, а при продаже из стоимости компании вычтут остаток долга.','Borrowing adds cash. Interest reduces earnings and outstanding debt comes out of your sale proceeds.'),
+    input:say('Длинные запросы особенно чувствительны к цене ввода. При скидке за прежний объём текста ты получишь меньше.','Long prompts make input prices matter. Lower rates also cut what you earn on existing traffic.'),
+    output:say('Длинные ответы занимают GPU дольше. Низкая цена может привлечь больше заказов, чем выдержит парк. Высокая оставит часть GPU без работы.','Long replies tie up GPUs. Lower rates can bring in more work than the fleet can handle. Higher rates can leave GPUs idle.'),
+    night:say('Перенос освобождает дневные часы. Экономия зависит от того, понадобилось ли бы облако. Скидку получат и прежние ночные клиенты.','Shifting jobs frees daytime capacity. Savings depend on how much cloud time you avoid. Existing nighttime customers get the discount too.'),
+    batchDeal:say('Пакеты могут ждать до 18 часов. Если свободных часов мало, ты дашь скидку, а разгрузить парк не получится. Ночью действует большая из двух скидок.','Batches can wait up to 18 hours. If there is little spare capacity, you give up revenue for little relief. The larger discount applies at night.'),
+    live:say('Быстрый API привлекает приложения, которым важен первый токен. Очереди отпугивают клиентов, а расходы на поддержку остаются.','Interactive apps need a fast first token. Queues can cost you customers while support costs continue.'),
+    corp:say('Компании платят с отсрочкой. Пока ждёшь денег, вычисления оплачиваешь сам. Действующие контракты сохраняются и при отключении услуги.','Enterprise customers pay later. You fund compute in the meantime. Existing commitments survive a shutdown.'),
+    service:say('Запас сокращает ожидание первого токена. В час пик свободные GPU для резерва могут обойтись в дополнительные часы облака.','Headroom reduces time to first token. At peak times, keeping capacity in reserve can increase billed cloud hours.'),
+    effort:say('Модель тратит токены на планирование до ответа. Сложные задачи чаще удаются с первой попытки, но клиенты ждут дольше, а парк успевает меньше.','Reasoning consumes tokens before the answer. It can improve first-pass accuracy on hard tasks at the cost of latency and capacity.'),
+    agent:say('Агент на каждом шаге перечитывает историю. Оплата приходит через месяц. Даже прибыльная цепочка может вытеснить более выгодные заказы.','Agents reread context at each step. Payment comes a month later. A profitable workflow can displace higher-margin jobs.'),
+    portfolio:say('Lite → Pro передаёт неудачные попытки на доработку. Разделение по клиентам оставляет Pro компаниям и агентам. Сравни затраты на решённую задачу, включая повторы.','Lite → Pro sends failures to Pro. Segment routing reserves Pro for enterprise and agents. Compare cost per success including retries.'),
+    caching:say('Кеш экономит вычисления при повторе начала запроса, но занимает память. За повторный ввод клиент платит на 85% меньше.','A prefix cache saves compute on repeated text but uses memory. Customers pay 85% less for cached input.'),
+    compression:say('Квантование освобождает память и ускоряет обработку. Потеря точности может съесть экономию на повторных попытках.','Quantization frees memory and speeds up inference. Retries after a drop in accuracy can eat into the savings.'),
+    project:say('Команда берётся за новый проект первой. Остальные ждут. Сравни даты запуска и результат на тех же задачах в бенчмарке. С запуска платишь за поддержку.','A new project takes priority, pushing back other releases. Check the dates and benchmark on the same jobs. Upkeep starts at launch.')
+  }[k]||hint;
+  return reason?`<details class="why141"><summary>${say('Зачем это?','Why does this matter?')}</summary>${xNotes(reason)}</details>`:'';
+}
+const money141=x=>usd(x,Math.abs(x)<100000?0:undefined);
+const amount141=x=>(x>=.5?'+':'')+money141(Math.abs(x)<.5?0:x);
+function plan141(s,r,k,base){
+  const edits=differences(s,r);
+  const changed=edits.some(x=>x.key===k);
+  const full=edits.length>1||(!changed&&edits.length);
+  const start=full?step(s,{},true).report:base;
+  const pair=(field,fmt=money141)=>edits.length?fmt(start[field])+' → '+fmt(r[field]):fmt(r[field]);
+  const whole=`<div class="forecast141"><b>${say('Прогноз М'+r.month,'M'+r.month+' estimate')}</b>${edits.length?say(' · до правок → весь план',' · before edits → full plan'):''}
+    ${xLine(say('Упущенная выручка','Lost sales'),pair('loss'))}
+    ${xLine(say('Чистая прибыль','Net income'),pair('profit'))}</div>`;
+  if(!changed)return whole;
+  const sales=r.revenue-base.revenue, profit=r.profit-base.profit;
+  const extra=r.filled-base.filled;
+  const bill=fBill(r)-fBill(base);
+  const target=['input','output'].includes(k)&&r.revenue>0?base.revenue*r.filled/r.revenue:0;
+  const trade=['agent','effort'].includes(k)?xProductDifference(r,base,k==='agent'?'chain':'reason'):'';
+  const byJob=(field)=>delta14(r[field]-base[field],1);
+  const warning=r.tasks-r.filled<base.tasks-base.filled&&r.loss<base.loss-.5&&profit<-.5&&sales>0?
+    xNotes(say('Отказов меньше, но расходы выросли сильнее выручки.','Fewer jobs were rejected, but costs rose faster than sales.')):'';
+  return whole+`<div class="editImpact141">
+    <strong>${xLabel(k)} · ${xValue(k,base.d[k])} → ${xValue(k,r.d[k])}</strong>
+    ${full?xNotes(say('Эффект одной правки при прочих равных.','Effect of this edit with all others held fixed.')):''}
+    ${full?xLine(say('Упущенная выручка · разница','Change in lost sales'),fNeutral(r.loss-base.loss)):''}
+    ${xLine(say('Спрос / принято / решено, млн','Demand / served / solved, M'),[byJob('tasks'),byJob('filled'),byJob('success')].join(' / '))}
+    ${xLine(say('Выручка','Revenue'),amount141(sales))}
+    ${xLine(say('Расходы с налогом','Costs incl. tax'),amount141(sales-profit))}
+    ${Math.abs(bill)>.5?xLine(say('в том числе облако','of which cloud'),amount141(bill)):''}
+    ${xLine(say('Влияние на прибыль','Net income impact'),signed(profit))}
+    ${['buy','loan','deal','corp','agent'].includes(k)?xLine(say('На счёте к концу месяца · разница','Change in closing cash'),fNeutral(r.cash-base.cash)):''}
+    ${warning}${trade?xNotes(trade):''}
+    <details class="why141"><summary>${say('Как посчитано','How this works')}</summary>
+    ${xNotes(say('Упущенная выручка — стоимость отклонённых заказов. Влияние на прибыль считаем отдельно. Из изменения выручки вычитаем изменение расходов с налогом. Спрос может отличаться от прогноза.','Lost sales are the value of rejected jobs. To measure this edit’s profit impact, subtract the change in costs including tax from the change in revenue. Actual demand may differ.'))}
+    ${Math.abs(xCosts(r)-xCosts(base))>.5?xLine(say('Изменение фикс. платежей','Change in fixed outlays'),fNeutral(xCosts(r)-xCosts(base))):''}
+    ${extra>.01?xLine(say('Переменные расходы на 1 тыс. доп. задач','Variable cost per 1k extra jobs'),usd((r.variable-base.variable)/(extra*1000),2)):''}
+    ${target?xLine(say('Для прежней выручки при новом среднем чеке','Jobs to match sales at new average rate'),xCount(target)):''}</details>
+  </div>`;
+}
 function fChoice(s,r,k,group,price,detail,base,changed){
   const d=r.d,n=r.month,physical=['rent','burst','buy'].includes(k);
   let impact='';
-  if(changed){
+  if(s.campus)impact=plan141(s,r,k,base);
+  else if(changed){
     const extra=r.filled-base.filled;
     const variable=r.variable-base.variable;
     const cost=xCosts(r)-xCosts(base);
@@ -783,9 +930,9 @@ function fChoice(s,r,k,group,price,detail,base,changed){
       (Math.abs(r.loss-base.loss)>1?xLine(say('Δ упущенной выручки','Δ lost sales'),fNeutral(r.loss-base.loss)):'')+
       (trade?xNotes(trade):'')+(target>0?xNotes(say('¹ При новой средней выручке на задачу. Реальный состав заказов неизвестен.','¹ At the new estimated sales per job. Actual order mix can change.')):'')+'</div>';
   }
-  return (['input','output'].includes(k)?'<div class="rate13">'+group+'</div>':group)+'<div class="terms13">'+fTerms(s,r,k)+'</div>'+(s.campus?extra14(s,r,k):'')+
-    (r.d[k]!==decisionsFor(s)[k]?xLink('undo:'+k,say('Вернуть ','Restore ')+xValue(k,decisionsFor(s)[k])):'')+impact+
-    (price&&!['rent','buy','burst'].includes(k)?xNotes(price):'')+
+  return (['input','output'].includes(k)?'<div class="rate13">'+group+'</div>':group)+'<div class="terms13">'+fTerms(s,r,k)+'</div>'+(s.campus?why141(k,price)+impact+extra14(s,r,k):'')+
+    (r.d[k]!==decisionsFor(s)[k]?xLink('undo:'+k,say('Вернуть ','Restore ')+xValue(k,decisionsFor(s)[k])):'')+(s.campus?'':impact)+
+    (!s.campus&&price&&!['rent','buy','burst'].includes(k)?xNotes(price):'')+
     (physical?fCostCurve(s,r):'')+
     (physical&&k!=='burst'?xButtons(['fleet','buy','rent','burst','loan'],s)+
     ((k==='buy'?n+2:n+11)>36?xNotes(k==='buy'?say('Поставка после продажи. В цене учтена переуступка заказа.','Delivery after exit. Assignment value counts.'):say('Остаток договора перейдёт покупателю. Аренда дороже рынка снижает оценку.','Above-market leases reduce the price at exit.')):''):detail);
@@ -805,7 +952,8 @@ function fProjects(s,r,v){
   return (selected?'<div class="terms13">'+fTerms(s,r,'project')+'</div>'+xLink('test',say('Сравнить на своих задачах','Test on your workload'))+
     (tests.length?xNotes(say('По месяцу на каждую проверку — ','One month per test for ')+tests.join(', ')+'.'):'')+
     xLink('undo:project',say('Снять с плана','Remove from plan')):'')+
-    (s.campus?'':active)+xNotes(say('Одна команда. Новый проект идёт первым, остальные ждут. Поддержку платишь с запуска, даже если отключишь функцию.','One team. A new project takes priority and delays the rest. Upkeep starts at launch, even if you stop using the feature.'))+
+    (s.campus?why141('project')+(selected?plan141(s,r,'project',step(s,{...r.d,project:0},true).report):''):
+      active+xNotes(say('Одна команда. Новый проект идёт первым, остальные ждут. Поддержку платишь с запуска, даже если отключишь функцию.','One team. A new project takes priority and delays the rest. Upkeep starts at launch, even if you stop using the feature.')))+
     xRoadmap(s,r);
 }
 function fExposure(s,r,stress){
@@ -1284,7 +1432,7 @@ function details14(s,r,k,vs){
 function edits141(s,r){
   const list=differences(s,r);
   if(!list.length)return xNotes(say('В плане пока нет правок.','No pending edits.'));
-  return list.map(x=>`<div class="undo141"><div>${xLabel(x.key)} <b>${xValue(x.key,x.before)} → ${xValue(x.key,x.after)}</b></div>${edit14('undo:'+x.key,say('Отменить','Undo'))}</div>`+xNotes(fTerms(s,r,x.key))).join('')+
+  return plan141(s,r,null,r)+list.map(x=>`<div class="undo141"><div>${xLabel(x.key)} <b>${xValue(x.key,x.before)} → ${xValue(x.key,x.after)}</b></div>${edit14('undo:'+x.key,say('Отменить','Undo'))}</div>`+xNotes(fTerms(s,r,x.key))).join('')+
     '<button class="change14" data-action="reset">'+say('Отменить все правки','Discard all edits')+'</button>';
 }
 function controls14(s,r,v,prior,stress,scene,other){
@@ -1315,7 +1463,7 @@ function controls14(s,r,v,prior,stress,scene,other){
   }
   else if(k==='products')body=xButtons(['effort','agent','live','corp','deal','billing'],s)+xProducts(s,r);
   else if(k==='edits')body=edits141(s,r)+fExposure(s,r,stress);
-  else return xFocus(s,r,v,prior,stress);
+    else return xFocus(s,r,v,prior,stress);
   return `<div class="xinspect" data-catalog="${all&&v.scene!=='base'}"><div class="xbetween"><b>${name}</b><button data-x="dismiss" class="xmobile">×</button></div><div class="xbody">${body}</div></div>`;
 }
 const headlines141=new WeakMap();
@@ -1343,7 +1491,7 @@ function effect141(s,t){
   const p=t.points.at(-1),q=t.points.at(-2),r=s.history.at(-1),alt=t.alternative.history.at(-1);
   const checks=r.verification-alt.verification;
   const inputs=[
-    [say('выручка','sales'),p.revenue],[say('облако','cloud bill'),p.cloud],
+    [say('выручка','sales'),p.revenue],[say('счёт за облако','cloud bill'),p.cloud],
     [say('проверки','verification'),checks],[say('аренда','leases'),r.rentCost-alt.rentCost],
     [say('разработка','engineering'),r.research-alt.research]
   ].filter(([,v])=>Math.abs(v)>500).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1])).slice(0,2);
@@ -1357,23 +1505,43 @@ function effect141(s,t){
     say('К повтору без правки','Vs replay without edit');
   return `<b>${fTitle(t)}</b> · ${say('эффект на прибыль','profit impact')} ${difference}<strong>${signed(p.profit)}${cumulative}</strong> ↗<small>${versus+' · M'+r.month}${details.length?' · '+details.join(' · '):''}</small>`;
 }
-function receipt14(s,prior,v){
-  if(!s.month)return `<div class="intro14"><b>${say('Твой бизнес — доступ к ИИ на 8 GPU.','You sell AI inference on 8 GPUs.')}</b> ${say('Клиенты платят за токены. Сколько будет стоить компания через три года?','Customers pay per token. What will your company be worth in three years?')}</div>`;
-  const fact=closingFacts(s,prior),r=fact.r,old=fact.prev;
-  const missed=trace14(s),p=missed?.points.at(-1);
-  const gap=r.profit-fact.expected.profit;
-  const change=old?(r.profit-old.profit):gap;
-  const info=fact.changes.length?say('Эффект правок ','Edit impact ')+signed(fact.delta)+
-    (Math.abs(fBill(r)-fBill(fact.baseline))>1000?' · '+say('облако ','cloud ')+fNeutral(fBill(r)-fBill(fact.baseline)):''):xLesson(fact);
-  const marketShock=old&&((r.profit<0&&old.profit>=0)||(old.loss<.5&&r.loss>Math.max(5000,r.revenue*.04)));
-  const surprise=fact.changes.length&&Math.abs(fact.delta)>1500&&
-    (fact.delta*change<0||fact.delta*fact.estimate<0);
-  const last=fact.changes.length===1&&decisionTraces(s).find(t=>t.month===s.month&&!t.gap);
-  const highlight=missed&&(!marketShock||Math.abs(p.profit)>Math.max(r.loss*.5,Math.abs(change)*.6))&&
-    (!surprise||Math.abs(p.profit)>Math.abs(fact.delta)*.65);
-  const note=highlight?edit14('trace-'+missed.id,effect141(s,missed),'turn14'):
-    edit14(last?'trace-'+last.id:'month',(marketShock?(r.profit<0&&old.profit>=0?say('Убыток ','Loss ')+usd(-r.profit):say('Потери продаж ','Lost sales ')+usd(r.loss))+' · ':'')+info+' ↗','turn14');
-  return `<div class="receipt14">${edit14('month','<b>M'+s.month+' · '+t('profit')+' '+signed(r.profit)+'</b><small>'+(old?say('За месяц ','MoM '):say('К оценке ','Vs trend '))+signed(change)+'</small>')}${note}</div>`;
+function receipt14(s,prior,v,base,plan,edited){
+  if(!s.month){
+    if (v.scene!=='base' && !v.origin) {
+      const busiest = base.windows.reduce((a,w,i,all) => w.loss > all[a].loss ? i : a,0);
+      const time = xWindow(busiest);
+      const message = base.loss > .5
+        ? say(`Твоих ${base.owned} видеокарт не хватает, особенно с ${time.slice(0,2)} до ${time.slice(3)} ч. За месяц можно упустить <b>${usd(base.loss,0)}</b> выручки. Стоит ли брать все заказы?`,
+              `Your ${base.owned} GPUs are busiest from ${time.slice(0,2)}:00 to ${time.slice(3)}:00. You could miss <b>${usd(base.loss,0)}</b> in sales this month. Is every order worth taking?`)
+        : say('По прогнозу, мощности хватит на все заказы. Можно ли заработать на них больше?', 'Your GPUs can serve all forecast orders. Could you earn more on them?');
+      const paths = [
+        ['burst',say('Облако','Cloud'),say('Часы и резерв','Use and standby')],
+        ['rent',say('Аренда','Lease'),say('Договор на год','12 months of fees')],
+        ['output',xLabel('output'),say('Риск потери заказов','Risk losing users')]
+      ];
+      return `<section class="first-turn">
+        <p>${edited?say('Весь план · прогноз М1','Full plan · M1 forecast')+' · '+say('прибыль ','net income ')+money141(base.profit)+' → '+money141(plan.profit):message}</p>
+        <div>${paths.map(([key,title,note]) => `<button data-x="${key}" class="${plan.d[key]!==base.d[key]?'planned':''}"><b>${title}</b>${plan.d[key]!==base.d[key]?xValue(key,plan.d[key]):note}</button>`).join('')}</div>
+      </section>`;
+    }
+    const guide=v.scene==='base'?say('Это исходный прогноз. Нажми «К плану», чтобы вернуться к правкам.', 'This is your original forecast. Select View plan to return to your edits.'):
+      say('Штриховка показывает отказы. Попробуй изменить облако, аренду или цену и нажми «До правок» для сравнения.', 'Hatching shows lost orders. Try cloud, a lease or a price change, then compare with Before edits.');
+    return `<div class="intro14">${guide}${v.origin?'':' <button class="first-again" data-action="firstShow">'+say('Как играть','How to play')+'</button>'}</div>`;
+  }
+  const fact=closingFacts(s,prior),r=fact.r;
+  const {gap,reason,priority}=recap141(fact);
+  const missed=trace14(s);
+  const showTrace=missed&&!priority&&missed.month!==s.month&&!fact.changes.length;
+  const edits=fact.changes.length?say('Влияние решений ','Decision impact ')+signed(fact.delta):say('План без правок','No edits');
+  const summary=edit14('month',`<b>M${s.month} · ${say('Прибыль','Net income')} ${money141(r.profit)}</b>
+    <small>${say('Факт минус прогноз ','Actual vs forecast ')+signed(gap)}</small><small>${edits}</small>`,'actual141');
+  const secondary=missed&&!showTrace&&(missed.flip14||missed.shock14)&&missed.month!==s.month;
+  const opening=fact.opened.length?' · '+say('Открыто · ','Unlocked · ')+fact.opened.map(x=>xLabel(x.key)).join(', '):'';
+  const note=showTrace?edit14('trace-'+missed.id,effect141(s,missed),'turn14'):
+    '<div class="turn14">'+edit14('month',reason+opening)+(secondary?
+      edit14('trace-'+missed.id,'<small>'+fTitle(missed)+' · '+say('влияние на прибыль ','profit impact ')+signed(missed.points.at(-1).profit)+' ↗</small>'):'')+'</div>';
+  const review=edit14('month',xLabel('month')+' ↗','review141');
+  return `<div class="receipt14">${summary}${note}${review}</div>`;
 }
 function ribbon14(s,r,ref,v){
   const d=r.d,a=r.segments[v.focus],w=r.windows[v.slot];
@@ -1440,7 +1608,7 @@ function campusFloor(s,r,v,prior,retry,lang,stored){
   const fact=mode==='last'||mode==='shadow';
   return `<div class="xfloor f13 world14" data-risk="${!!threat}" data-side="${v.side||''}" data-month="${n}" data-view="${mode}">
   <header class="mast14">
-    <button class="brand14" data-action="menu">${brand14}<span>INFERENCE<small>${s.seed} · 14.1</small></span></button>
+    <button class="brand14" data-action="menu">${brand14}<span>INFERENCE<small>${s.seed} · 14.1.1</small></span></button>
     ${edit14('events','<b>M'+n+' <small>/ 36</small></b><small>'+xYear(n)+'</small>','month14')}
     ${edit14('finance',t('cash')+xAmount(s.cash),'money14')}
     ${edit14('value',xLabel('value')+xAmount(old?.equityValue??openingValue(s)),'money14')}
@@ -1451,9 +1619,9 @@ function campusFloor(s,r,v,prior,retry,lang,stored){
    ${prev?edit14('value','M'+s.month+say(' · Прежняя стоимость ',' · Previous equity ')+usd(prev.equityValue)+' · Δ '+signed(old.equityValue-prev.equityValue)+' ↗','race13'):''}
    <div class="studio14">
     <div class="stage14 xleft">
-      ${receipt14(s,prior,v)}
+      ${receipt14(s,prior,v,base,r,edits.length)}
       <div class="board14">
-       <div class="modes14"><b>${fact?(mode==='last'?say('Факт','Actual'):say('Повтор','Replay')):say('Оценка','Estimate')} · ${slotLabel141(v)}</b><div>${buttons}</div></div>
+       <div class="modes14"><b>${fact?(mode==='last'?say('Факт','Actual'):say('Повтор','Replay')):mode==='plan'&&edits.length?say('Весь план','Full plan'):say('Прогноз','Forecast')} · ${slotLabel141(v)}</b><div>${buttons}</div></div>
        ${jobs14(s,picture,v,ref,mode==='base'?r:ref)}
        ${edit14(v.trace?'trace-'+v.trace:v.focus!=null?'seg'+v.focus:v.slot!=null?'slot'+v.slot:r.d.project?'test':'trial',ribbon14(s,picture,ref,v)+'&nbsp;↗','read14')}
       </div>
