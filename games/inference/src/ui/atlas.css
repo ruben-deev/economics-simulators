@@ -204,3 +204,79 @@ th:first-child{text-align:left}
   table.data th{grid-column:1/-1;color:var(--mint)}
   table.data td[data-label]::before{display:block;content:attr(data-label);font-size:11px;color:var(--dim)}
 }
+
+/* Same five markets, two lenses. */
+.views,.guard,.impact>b,.mix16>div,.pair,.timeline,.pivots{display:flex;align-items:center;gap:7px}
+.views{background:#dce7df;padding:7px 12px;font-weight:700}
+.views button,.trend,.map .guard{background:transparent;color:#185752;border:1px solid transparent;font-weight:700}
+.views button:hover,.trend:hover,.map .guard:hover{border-color:#168172}
+.views .selected,.map .guard.on{background:#106a60;color:white}
+.views span{margin-left:auto;font-size:12px}
+.views .rivals,.trend{font-size:12px}
+.maphead{padding:10px 16px}
+.maphead h2{font-size:20px}
+.mix16{padding:10px 16px 5px}
+.mix16>div:not(.legend){display:grid;grid-template-columns:58px 1fr 84px;font-size:13px;margin:3px 0}
+.mix16 strong,.amount{text-align:right}
+.stack{display:flex;height:21px;border-radius:4px;background:#d6e0d9;overflow:hidden}
+.stack i{color:#071e2a;text-align:center;font-style:normal;font-weight:800;font-size:12px;line-height:21px;overflow:hidden}
+.stack i:first-child,.stack i:nth-child(3){color:white}
+.mix16 .legend{column-gap:13px;row-gap:0;margin:6px 0}
+.trend{margin-left:auto;padding:2px 6px;min-height:26px}
+.map .note{color:#4d5f64}
+.business{position:relative}
+.firm.marketrow{grid-template-columns:1.04fr 1.15fr .46fr;gap:15px;padding-right:64px}
+.quiet{grid-column:2/-1;color:#4d6467;font-size:13px}
+.pair{margin:4px 0;font-size:12px}
+.pair>span{display:block;flex:1;background:#d3dfdc;border-radius:4px;overflow:hidden}
+.pair i{height:10px;display:block}
+.pair b{width:60px;text-align:right}
+.cycles{background:#435a85}
+.earned{background:#008876}
+.loss16,.meter .loss16{background:repeating-linear-gradient(135deg,#a93520 0 4px,#e49071 4px 7px)!important}
+.business>.guard,.business>.protected{position:absolute;right:11px;top:50%;transform:translateY(-50%)}
+.guard{display:inline-flex;font-weight:700}
+.guard.on{background:#91e4cd;color:#102c32}
+.protected{color:#037362;vertical-align:middle}
+.impact{background:#13313d;border-left:4px solid var(--orange);padding:7px 12px;margin:0 0 8px;font-size:12px;border-radius:5px}
+.impact>b{color:#ffc482}.impact span{display:inline-block;margin:2px 12px 3px 0}
+details summary{cursor:pointer;font-weight:650;padding:7px 0;color:var(--mint)}
+.map summary{color:#15655e}
+.inspector .mix16,.end .mix16{padding:4px 0}
+.inspector .trend,.end .trend{color:var(--mint)}
+.timeline{width:100%;font-size:12px;justify-content:space-between}
+.timeline>span{width:64%}.timeline .stack{height:8px;margin:3px 0}
+.pivots{align-items:stretch;margin:12px 0;flex-wrap:wrap}
+.pivots>div{flex:1 1 165px;border:1px solid #41626b;border-radius:9px;padding:10px;font-size:13px}
+.pivots button.primary{font-size:13px;margin:2px;padding:7px}
+.line .spark{vertical-align:middle;width:45px}
+@media(max-width:740px){
+  .views{gap:1px;padding:6px;font-size:12px}
+  .views button{padding:5px}.views .rivals{font-size:10px}
+  .views span{font-size:10px}
+  .mix16{padding:5px 9px}.mix16>div:not(.legend){grid-template-columns:45px 1fr 62px;font-size:11px}
+  .stack i{font-size:10px}.mix16 .legend{column-gap:5px;font-size:10px}
+  .firm.marketrow{grid-template-columns:1.1fr 1fr .65fr;gap:4px;padding-right:41px;min-height:67px}
+  .firm .topic .scene{width:27%}.firm .topic strong{font-size:10.5px}
+  .pair{display:block;font-size:10px;margin:2px 0}.pair b{display:block;width:auto}.pair i{height:6px}
+  .amount,.quiet{font-size:11px}.business>.guard{padding:5px;right:4px}
+  .impact span{display:block}.pivots{display:block}.pivots>div{margin:5px 0}
+}
+.trade .marketrow,.marketrow.keys{padding-right:49px}
+.trade .chev{display:none}
+.shieldkey{display:flex;align-items:center;gap:6px;padding:3px 15px;background:#edf0e7;color:#235850;font-size:12px}
+.shieldkey svg{flex-shrink:0}
+.receipt{gap:4px;padding:9px 12px}
+.receipt .effect{width:100%;text-align:left;color:#c5dedb}
+.receipt b{white-space:nowrap}
+.sources>small{margin-bottom:12px}
+@media(max-width:740px){
+ .trade .marketrow,.marketrow.keys{padding-right:38px;grid-template-columns:1.55fr .68fr .72fr .69fr}
+ .trade .topic .scene{width:26%}
+ .trade .topic strong{font-size:10px}
+ .trade .guard{padding:6px 4px;right:4px}
+ .trade .protected{right:7px}
+ .shieldkey{font-size:10px;padding:4px 8px;line-height:1.2}
+ .shieldkey button{font-size:10px;flex-shrink:0}
+ .receipt strong{font-size:11px}
+}

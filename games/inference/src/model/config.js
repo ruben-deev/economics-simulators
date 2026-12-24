@@ -76,6 +76,7 @@ const PILOT_CAPS = [0,2,4,6,8,12];
 const SERVICE_CAPS = [...PILOT_CAPS,24,64,160];
 export function optionsFor(key,s) {
   if(s?.atlas){
+    if(key==='protect')return [0,1,2,3,4,5];
     if(key.startsWith('route'))return [-1,0,1,2];
     if(key==='agent')return [0,1,3,6];
     if(key==='effort')return [0,256,1024,3072];
@@ -101,5 +102,6 @@ export function decisionsFor(state, input = {}) {
   const d = { ...state.policy, ...ACTIONS };
   for (const k of Object.keys(d))
     if (available(state,k) && (!SWITCHES[k] || switchReady(state, k)) && optionsFor(k,state).includes(input[k])) d[k] = input[k];
+  if(d.protect && d[SEGMENTS[d.protect-1].id]===0)d.protect=0;
   return d;
 }

@@ -432,7 +432,7 @@ export function labOrders(state, m, d, tech, g, rows, offers, workloads) {
         x.want = x.tasks * x.u.hours * x.factor;
       }
     }
-    for (const k of ['demand', 'moved', 'base']) offer[k] *= 1 - fraction;
+    for (const k of ['demand', 'moved', 'base', ...(state.atlas?['repeat']:[])]) offer[k] *= 1 - fraction;
     offer.rivals = keep.slice(1);
   }
 }

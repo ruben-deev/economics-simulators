@@ -270,7 +270,12 @@ function orderBook(o,part,q,tasks){
   const contract=totalOf(part,x=>x.reserved?x.tasks:0);
   const pool=q.volume-displaced+totalOf(awards,x=>x.pool)+Math.max(0,contract-o.contracted);
   const rivals=o.rivals.map((n,j)=>n+totalOf(awards,x=>x.rivals[j]));
-  return {pool,rivals,other:pool-tasks-rivals[0]-rivals[1],
+  const profile=part.filter(x=>x.filled>0).map(x=>({
+    kind:x.kind||'api',
+    reserved:!!x.reserved, count:x.filled, mix:x.mix||0, night:!x.w,
+    bill:x.bill, work:x.used, cm:x.revenue-x.variable
+  }));
+  return {profile,repeat:o.repeat,pool,rivals,other:pool-tasks-rivals[0]-rivals[1],
     migrated:totalOf(awards,x=>x.ownLost),displaced,
     products:awards.map(x=>({kind:x.kind,steps:x.steps,pool:x.pool,won:x.won,rivals:x.rivals}))};
 }
@@ -291,7 +296,7 @@ function produce(state, d, m, plant, deal, tech, generation) {
   const rows = scheduleBatch(requested, plant.capacity, d.burst * HOURS * m.speed, d.service);
   const windows = [0, 1, 2, 3].map((w) => {
     const group = rows.filter((x) => (x.slot ?? x.w) === w);
-    const a = dispatch(group, plant.capacity, d.burst * HOURS * m.speed, d.service);
+    const a = dispatch(group, plant.capacity, d.burst * HOURS * m.speed, d.service, d.protect);
     // Physical load by execution window, after deferral and admission.
     // Demand that did not fit stays in its original window.
     if(state.exchange) a.mix=SEGMENTS.map((_,i)=>totalOf(group,x=>x.i===i?x.used:0));
@@ -365,7 +370,10 @@ function produce(state, d, m, plant, deal, tech, generation) {
       revenue,
       variable,
       cm: revenue - variable,
-      rep: state.serviceMode && !tasks ? state.reputation[i] : rep,
+      // Keep the same memory horizon while closed. With no service
+      // observations the quality signal fades towards the initial prior.
+      rep: state.atlas && d[s.id]===0 ? 1+.69*(state.reputation[i]-1)
+        : state.serviceMode && !tasks ? state.reputation[i] : rep,
       next,
       bad,
       attempts: ratio(requests, filled),
@@ -434,7 +442,7 @@ function produce(state, d, m, plant, deal, tech, generation) {
   return {
     ...all,
     ...(state.lab && {products:productReport(rows)}),
-    ...(state.atlas && {sample:tariffSample(rows)}),
+    ...(state.atlas && {sample:tariffSample(rows),quotes:state.rivals.map(r=>r.price)}),
     utilization,
     verifiable: ratio(
       totalOf(m.rows, (x) => x.volume * x.verifiable),

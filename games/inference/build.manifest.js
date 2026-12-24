@@ -1,9 +1,9 @@
 export default {
   name: 'inference',
-  version: '15.0.0',
+  version: '16.0.0',
   title: 'INFERENCE · The intelligence market',
   html: 'index.html',
-  output: 'dist/inference-market-v{version}.html',
+  output: 'dist/inference-company-v{version}.html',
   css: ['src/ui/atlas.css'],
   modules: [
     '../../shared/rng.js',
@@ -20,6 +20,8 @@ export default {
     'src/model/atlas.js',
     'src/ui/campus.js',
     'src/ui/scenes.js',
+    'src/model/company.js',
+    'src/ui/company.js',
     'src/ui/atlas.js',
   ],
   entry: 'initAtlas();',
