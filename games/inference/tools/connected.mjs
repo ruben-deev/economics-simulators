@@ -206,6 +206,7 @@ try {
   await p.goto(url+'?v13=1&lang=en&code=play-83&target=1000000');
   await p.waitForSelector('.xfloor.f13:not(.world14) .race-goal');
   await p.goto(url+'?lang=en&code=play-83');
+  await move('firstMap');
   await p.waitForSelector('.world14[data-month="1"]');
   await move('menu');
   await p.click('#overlay [data-action=records]');
@@ -224,9 +225,10 @@ try {
   await p.click('#lb-send');
   await p.locator('#lb-table').getByText('Campus QA',{exact:false}).first().waitFor();
   assert.equal(scores()[4][1],'INFERENCE·14');
-  assert.equal(scores()[4][6],'14.1.0');
+  assert.equal(scores()[4][6],'14.1.1');
   assert.equal(await p.evaluate(()=>localStorage.getItem('inference-v11.1')),current);
   await p.goto(challenge.href);
+  await move('firstMap');
   await p.waitForSelector('.world14[data-month="1"] .race-goal');
   assert.equal(milestoneRows().length,metricsBefore+3);
   assert.deepEqual(failures,[]);

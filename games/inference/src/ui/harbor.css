@@ -163,3 +163,113 @@ body.campus-mode,.world14 .mast14{background:#10222b}
  .campus-mode .closing .continuations .comparison-note{padding:10px;font-size:13px}
  .campus-mode .comparison-note .sum141{font-size:14px}
 }
+
+/* Title page. No turn controls, stats or overlays until the game starts. */
+.campus-mode #game.guided.exchange.first-open {
+  padding:0 max(22px,env(safe-area-inset-left)) max(26px,env(safe-area-inset-bottom)) max(22px,env(safe-area-inset-right));
+  max-width:1100px;
+}
+.first141 {color:#ebf4f4;font:16px/1.49 system-ui,sans-serif}
+.first141 h1,.first141 h2,.first141 p {margin:0}
+.first141 button,.world14 .first-again,.world14 .first-turn button {font:inherit;cursor:pointer;color:inherit;background:none;border:0;text-transform:none;text-align:left;letter-spacing:normal}
+.first141 :is(button,summary):focus-visible,.world14 :is(.first-again,.first-turn button):focus-visible {outline:3px solid #61cab7;outline-offset:3px}
+.first-nav,.first-nav>div,.first-lead button {display:flex;align-items:center;justify-content:space-between;gap:12px}
+.first-nav {padding:clamp(12px,2.1vh,23px) 0}
+.first-nav>div {font-size:18px;font-weight:800;letter-spacing:.13em;line-height:1.28}
+.first-nav small {display:block;font-weight:550;letter-spacing:0;font-size:15px;color:#a8e7d9}
+.first-nav button {font-size:14px;font-weight:650;border-radius:9px;padding:8px 14px;border:1px solid #4d6971}
+.first-nav button:hover {background:#234651;border-color:#76c6be}
+.first-hero {display:grid;grid-template-columns:46% 54%;align-items:center;background:#f8f6ea;color:#13313c;border-radius:18px;overflow:hidden}
+.first-picture {grid-column:2;grid-row:1;align-self:stretch;position:relative;min-height:260px;isolation:isolate;overflow:hidden}
+.first-lead {padding:clamp(21px,2.3vw,32px)}
+.first141 h1,.first141 h2 {font-weight:770;line-height:1.12;letter-spacing:-.03em}
+.first141 h1 {font-size:clamp(26px,2.5vw,31px);margin:0 0 12px;outline:none}
+.first-lead p {color:#304f57}
+.first-lead .first-goal {color:#113c43;font-weight:680;margin:11px 0 18px}
+.first-lead button {border-radius:10px;justify-content:center;width:100%;padding:13px 10px 14px;color:#152933;background:#ffb160;box-shadow:inset 0 -3px #44210821;font-weight:750;font-size:17px}
+.first-lead button span {font:700 21px/1 system-ui}
+.first-lead button:hover {background:#ffbf7c}
+.first-pace {text-align:center;color:#45616a;font-size:14px;margin-top:8px}
+.first-story {display:grid;grid-template-columns:1fr 1fr;gap:5%;padding:clamp(22px,3.8vh,38px) 0 clamp(20px,3.4vh,30px)}
+.first141 h2 {font-size:24px;color:#fbf9ed;margin-bottom:10px}
+.first-story p,.first-guide {color:#c7dce0}
+.first-story p+p,.first-guide p+p,.first-guide details,.first-guide details p {margin-top:9px}
+.first-story b {color:#ffcb90;white-space:nowrap;font-weight:700}
+.first-guide {border-top:1px solid #3c555f;padding-top:18px;font-size:15px}
+.first-guide b {color:#ebf4f4}
+.first-guide summary {width:fit-content;color:#8ee3d6;font-weight:675;cursor:pointer;line-height:1.4;padding-block:6px}
+.first-guide summary:hover {text-decoration:underline}
+.first-guide details p:last-child {color:#abc4cd}
+.world14 .intro14 .first-again {font-weight:650;text-decoration:underline;text-underline-offset:3px;padding:0 0 0 6px;color:#ffca91;white-space:nowrap}
+.world14 .first-turn {color:#d2e6e8;font-size:15px;line-height:1.35;margin:0 0 11px}
+.world14 .first-turn strong {font-weight:730;color:#ffcb90}
+.world14 .first-turn p {margin:0 0 8px}
+.world14 .first-turn p b {white-space:nowrap}
+.world14 .first-turn>div {display:flex;gap:6px;flex-wrap:wrap}
+.world14 .first-turn button {display:flex;flex-direction:column;justify-content:center;flex:1 1 0;gap:2px;line-height:1.27;padding:8px 10px;color:#bcd8de;font-size:13px;border:1px solid #41626b;background:#1a3540;border-radius:9px;white-space:normal}
+.world14 .first-turn button b {font-weight:720;color:#fbf9ed;font-size:14px}
+.world14 .first-turn button:hover {background:#234651;border-color:#76c6be}
+@media(min-width:781px) and (max-width:970px) {
+  .first141 {font-size:15px}
+  .first-hero {grid-template-columns:48% 52%}
+  .first-picture .view141 {width:137%;left:-18.5%}
+}
+@media(max-width:780px) {
+  .campus-mode #game.guided.exchange.first-open {padding-inline:max(14px,env(safe-area-inset-left)) max(14px,env(safe-area-inset-right));max-width:560px}
+  .first141 {font-size:15px;line-height:1.42}
+  .first-nav {padding:11px 0}
+  .first-nav>div {font-size:16px;gap:9px}
+  .first-nav small {font-size:13px}
+  .first-nav .mark14 {width:30px;height:34px}
+  .first-nav button {padding:8px 11px;font-size:13px;min-height:38px}
+  .first-hero {display:flex;flex-direction:column-reverse;border-radius:14px}
+  .first-picture {min-height:0;height:clamp(116px,39vw,215px)}
+  .first-picture .view141 {height:118%;top:-9%}
+  .first-lead {padding:15px 16px}
+  .first141 h1 {font-size:clamp(21px,6.25vw,30px);margin-bottom:8px}
+  .first-lead .first-goal {margin:8px 0 12px}
+  .first-lead button {padding-block:11px;font-size:16px}
+  .first-pace {font-size:13px;margin-top:6px}
+  .first-story {display:block;padding:21px 2px 17px}
+  .first-story section+section {margin-top:19px}
+  .first141 h2 {font-size:21px;margin-bottom:7px}
+  .first-story p+p {margin-top:6px}
+  .first-guide {padding:16px 2px 0}
+}
+@media(max-width:600px) {
+  .world14 .first-turn {font-size:14px;margin:2px 1px 9px}
+  .world14 .first-turn>div {gap:4px}
+  .world14 .first-turn button {padding:7px 4px;align-items:center;text-align:center;font-size:12px}
+  .world14 .first-turn button b {font-size:13px}
+}
+@media(max-width:355px) {
+  .first-nav {padding-block:8px}
+  .first141,.first-guide {font-size:14px}
+  .first-lead {padding:12px}
+  .first-pace {font-size:12px}
+  .world14 .first-turn button {padding-inline:2px}
+  .world14 .first-turn button b {font-size:12px}
+}
+
+/* Context stays inside the selected decision, on the same scroll surface. */
+.world14 .first-turn button.planned {border-color:#81cfbd;background:#184449;color:#bbf6eb}
+.world14 .why141 {margin:3px 0}
+.world14 .why141 summary {color:#93e5d7;cursor:pointer;line-height:1.35;font-weight:600;padding:8px 0}
+.world14 .why141 summary:hover,.world14 .why141 summary:focus-visible {text-decoration:underline}
+.world14 .forecast141,.world14 .editImpact141 {border-top:1px solid #446273;padding:9px 0 4px;font-size:14px;line-height:1.35;color:#c7dce1}
+.world14 .forecast141>b,.world14 .editImpact141>strong {color:#fff7e2}
+.world14 :is(.forecast141,.editImpact141) .xline {align-items:baseline;gap:4px 10px;flex-wrap:wrap}
+.world14 :is(.forecast141,.editImpact141) .xline b {margin-left:auto;max-width:100%;text-align:right}
+.world14 .receipt14 .review141 {text-align:center;min-height:44px;background:#1a4149;color:#b1f5e6;border:1px solid #518b8b;border-radius:6px;padding:7px 10px;max-width:112px;font-weight:650;font-size:14px}
+.world14 .receipt14 .turn14 {padding-right:10px}
+.world14 .receipt14 .review141:hover {background:#23535a}
+.world14 .actual141 small {font-size:13px}
+@media(max-width:899px) {
+  .world14 .why141 summary {min-height:40px;padding-top:10px}
+  .world14 .receipt14 {display:grid;grid-template-columns:1fr auto;gap:3px 6px}
+  .world14 .receipt14 .actual141:first-child {display:block;text-align:left;line-height:1.35}
+  .world14 .receipt14 .review141 {grid-column:2;grid-row:1;align-self:center}
+  .world14 .receipt14 .turn14 {grid-column:1/-1;border:none;padding:2px 4px}
+}
+.world14 .receipt14 .turn14 button,.world14 .receipt14 .turn14 button:first-child {font:inherit;text-align:left;color:inherit;white-space:normal;display:block;padding:2px 0}
+.world14 .receipt14 .turn14 button small {margin-top:0}
