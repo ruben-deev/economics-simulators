@@ -1,4 +1,4 @@
-import { SEGMENTS, ratio, cap, totalOf, PROJECTS, HOURS } from './config.js';
+import { SEGMENTS, routeFor, ratio, cap, totalOf, PROJECTS, HOURS } from './config.js';
 import { taskUnit } from './work.js';
 
 // Three controlled workloads. A job is the unit of delivery even when
@@ -147,6 +147,16 @@ export function benchmark(r, profile = 'mix') {
 }
 
 export function offerEpoch(m) {
+  // v15: a common market for all providers. Faster chips make short jobs
+  // economical, new weights and auditable workflows expand delegation.
+  if(m.atlas){
+    const {automation,routine}=m.industry;
+    return {
+      scale: cap((m.speed-1)*.52 + routine*.2,0,1),
+      reason: cap(.12 + .37*m.version + .14*automation,0,1),
+      chain: cap(.08 + .22*m.version + .38*automation + .08*m.gen,0,1)
+    };
+  }
   // The standard trace, open tender cycles and agent runtime pilots are
   // public to everyone on the same market, including smaller operators.
   return {
@@ -167,7 +177,7 @@ export function chainMarket(m) {
   return [3, 6].map((steps) => ({
     steps,
     pool: actions / steps * (steps === 3 ? 1 - integrated : integrated) *
-      (steps === 6 && m.month < 30 ? 0 : offerEpoch(m).chain),
+      (!m.atlas && steps === 6 && m.month < 30 ? 0 : offerEpoch(m).chain),
     // A verified handoff saves coordination, but never creates more jobs.
     reservation: steps * unit * (steps === 3 ? 1 : 1 + 0.30 * automation),
     wait: 22000 + steps * 6800,
@@ -198,7 +208,7 @@ function allocateWork(state, i, kind, pool, weights, reference, share, score, ch
 // Model new cohorts as optional deployments competing for a customer's
 // existing work. They do not become free recurring standard API volume.
 export function labOrders(state, m, d, tech, g, rows, offers, workloads) {
-  if (!state.lab || m.month < 23) return;
+  if (!state.lab || (!state.atlas && m.month < 23)) return;
   const epoch = offerEpoch(m);
   const { routine, automation, urgent } = m.industry;
   const core = rows.slice();
@@ -313,8 +323,8 @@ export function labOrders(state, m, d, tech, g, rows, offers, workloads) {
       output: s.output * 0.54,
       reuse: Math.min(0.8, s.reuse + 0.19),
     };
-    const t = taskUnit(short, { ...d, billing: 0 }, tech, g, q.context);
-    const b = taskUnit(short, { ...d, billing: 1 }, tech, g, q.context);
+    const t = taskUnit(short, { ...routeFor(d,i), billing: 0 }, tech, g, q.context);
+    const b = taskUnit(short, { ...routeFor(d,i), billing: 1 }, tech, g, q.context);
     const target = (i ? 1080 : 590) * m.index * (1 + 0.25 * routine) * (i && !shared ? 1 / (1 - d.batchDeal / 100) : 1);
     add(
       i,
@@ -335,8 +345,8 @@ export function labOrders(state, m, d, tech, g, rows, offers, workloads) {
     for (const i of [0, 1]) {
       const s = difficult(workloads[i], d.effort),
         q = m.rows[i];
-      const t = taskUnit(s, { ...d, billing: 0 }, tech, g, q.context),
-        b = taskUnit(s, { ...d, billing: 1 }, tech, g, q.context);
+      const t = taskUnit(s, { ...routeFor(d,i), billing: 0 }, tech, g, q.context),
+        b = taskUnit(s, { ...routeFor(d,i), billing: 1 }, tech, g, q.context);
       add(
         i,
         'reason',
@@ -356,8 +366,8 @@ export function labOrders(state, m, d, tech, g, rows, offers, workloads) {
     const q = m.rows[3], s = workloads[3];
     for (const {steps, pool, reservation, wait} of chainMarket(m)) {
       if (!pool) continue;
-      const t = workflow(s, { ...d, billing: 0 }, tech, g, q.context, steps);
-      const b = d.billing ? workflow(s, d, tech, g, q.context, steps) : t;
+      const t = workflow(s, { ...routeFor(d,3), billing: 0 }, tech, g, q.context, steps);
+      const b = d.billing ? workflow(s, routeFor(d,3), tech, g, q.context, steps) : t;
       add(3, 'chain', pool, t, b, reservation, 0.58, 1.9,
         t.steps * (42 + q.checkCost * 0.36), wait, steps * 0.61, s, steps);
     }

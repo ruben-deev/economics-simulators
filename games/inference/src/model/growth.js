@@ -87,6 +87,7 @@ export function recordOf(s) {
 // The pilot pays for Lite and standard support. Adding a channel hires its
 // integration team for as long as it stays open. Reserved deals stay binding.
 export function available(s, k) {
+  if (s.atlas && (k.startsWith('route')||k==='effort'))return recordOf(s).retries>0;
   if (k==='effort')return !!s.lab && s.month>=24;
   if (!s.serviceMode) return !Object.prototype.hasOwnProperty.call(CHANNELS, k);
   if (k === 'burst') return true;

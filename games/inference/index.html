@@ -5,28 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="author" content="Ruben Deev" />
   <title>INFERENCE · AI Infrastructure Economics Simulator</title>
-  <!-- OG-теги для мессенджеров и поисковиков: их роботы не выполняют
-       JavaScript, поэтому язык здесь английский. -->
-  <meta name="description" content="Run an AI inference service for 36 months. Set token prices, manage GPU capacity and grow equity value. Available in English and Russian." />
-  <meta property="og:type" content="website" />
-  <meta property="og:site_name" content="Novograd Business Simulators" />
-  <meta property="og:title" content="INFERENCE · AI Infrastructure Economics Simulator" />
-  <meta property="og:description" content="Run an AI inference service for 36 months. Set token prices, manage GPU capacity and grow equity value. Available in English and Russian." />
-  <meta property="og:url" content="https://ruben-deev.github.io/economics-simulators/games/inference/index.html" />
-  <meta property="og:image" content="https://ruben-deev.github.io/economics-simulators/social-card.png" />
-  <meta property="og:image:width" content="2400" />
-  <meta property="og:image:height" content="1260" />
-  <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:image" content="https://ruben-deev.github.io/economics-simulators/social-card.png" />
-  <!-- Иконка вкладки: SVG в data-URI. Внешнего файла нет намеренно —
-       раздаваемая сборка одним файлом должна оставаться самодостаточной. -->
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ctext y='.9em' font-size='56'%3E◈%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="../../shared/styles.css" />
-  <link rel="stylesheet" href="src/ui/game.css" />
-  <link rel="stylesheet" href="src/ui/exchange.css" />
-  <link rel="stylesheet" href="src/ui/foundry.css" />
-  <link rel="stylesheet" href="src/ui/campus.css" />
-  <link rel="stylesheet" href="src/ui/harbor.css" />
+  <link rel="stylesheet" href="src/ui/atlas.css" />
   <script id="js-flag">
     // Метка «скрипты работают». Ставится до всего остального: если страницу
     // открыли в режиме предпросмотра (Быстрый просмотр на маке, «Готово» на
@@ -50,17 +29,6 @@
   <div id="overlay" hidden></div>
   <script type="module" src="./src/main.js"></script>
   <!-- only-modular:start -->
-  <!-- Мировая таблица результатов. Живёт только на сайте: адрес сервера в
-       раздаваемый однофайловый HTML не попадает, офлайн-игра ничего не шлёт.
-       Пока адрес не задан (null) — блок таблицы не показывается.
-       Как развернуть сервер за 5 минут: server/README.md. -->
-  <script>
-    // Кнопка «Игры» в шапке: витрина есть только на сайте и при npm start,
-    // в раздаваемом однофайловом HTML её нет — и кнопки там тоже нет.
-    window.__homeUrl = '../../index.html';
-    window.__lbEndpoint = 'https://script.google.com/macros/s/AKfycbz47A5KW2B9i_Jwfd-rfH3Z2pC9OjH08mGlOCXxc2-RXTxISDg9bNsDWgajYswVnLvPyA/exec';
-  </script>
-
   <!-- Модульная версия работает только по http(s): браузер не грузит ES-модули
        с file://. Если страницу открыли двойным щелчком из папки, скрипт выше
        не выполнится, и человек увидит объяснение вместо пустого экрана.
@@ -81,7 +49,7 @@
     (function () {
       var hint = document.getElementById('file-hint');
       var gameUp = function () {
-        return document.querySelector('#kpis .kpi, #game .guide, #game .xfloor, #game.finished') || document.querySelector('.crash:not([hidden])');
+        return document.querySelector('#game > *') || document.querySelector('.crash:not([hidden])');
       };
       var delay = location.protocol === 'file:' ? 600 : 4000;
       setTimeout(function tick() {

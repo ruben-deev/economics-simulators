@@ -2,7 +2,7 @@ import { windowAvg, windowGrowthStable, distressedSale } from '../../../../share
 import { financeMiscRate } from '../../../../shared/finance.js';
 import { infraCost, platformUpkeep } from '../../../../shared/upkeep.js';
 import {
-  SEGMENTS,
+  SEGMENTS, mixedRoute,
   HOURS,
   START,
   POLICY,
@@ -67,7 +67,7 @@ export function integration(state,name,plan=state.policy,market=null,ahead=null)
     const uses=k=>(state.campus && plan[k]) || traffic.some(r=>r.d[k]);
     const gpus=new Set([...state.fleet.filter(a=>state.campus||a.start<=n),...state.leases.filter(a=>a.end>=n)].map(a=>a.speed));
     if(state.campus && (plan.rent||plan.buy))gpus.add((market||marketAt(state.seed,n,true)).speed);
-    const hybrid=(state.campus && [1,3].includes(plan.portfolio)) || traffic.some(r=>[1,3].includes(r.d.portfolio));
+    const hybrid=(state.campus && mixedRoute(plan)) || traffic.some(r=>mixedRoute(r.d));
     if(gpus.size>1 && ['quant','draft','batch'].includes(name))tests.push('kernels');
     if(hybrid && ['quant','upgrade','draft'].includes(name))tests.push('routes');
     if(uses('live') && ['batch','upgrade','draft'].includes(name))tests.push('stream');
@@ -142,7 +142,7 @@ export function projectAvailable(state, name, market) {
   if (!traceReady(state,name)) return false;
   if(state.campus && name==='upgrade'){
     const release=market.models[state.projects.filter(p=>p.name===name).length];
-    return !!release && release<=market.month+3;
+    return !!release && release<=market.month+(state.atlas?0:3);
   }
   return name === 'upgrade'
     ? market.version > totalOf(state.projects, (x) => Number(x.name === name))
@@ -261,6 +261,31 @@ export function scheduleBatch(rows, capacity, extra, service) {
   return jobs;
 }
 
+// Shares measure incoming orders, not completions. A chain counts once.
+// Unplaced work (including latent, self-hosted and idle) stays in the
+// residual. Remove displaced calls before including the new cohorts.
+function orderBook(o,part,q,tasks){
+  const awards=o.awards||[];
+  const displaced=totalOf(awards,x=>x.displaced);
+  const contract=totalOf(part,x=>x.reserved?x.tasks:0);
+  const pool=q.volume-displaced+totalOf(awards,x=>x.pool)+Math.max(0,contract-o.contracted);
+  const rivals=o.rivals.map((n,j)=>n+totalOf(awards,x=>x.rivals[j]));
+  return {pool,rivals,other:pool-tasks-rivals[0]-rivals[1],
+    migrated:totalOf(awards,x=>x.ownLost),displaced,
+    products:awards.map(x=>({kind:x.kind,steps:x.steps,pool:x.pool,won:x.won,rivals:x.rivals}))};
+}
+
+// Preserve the two fee components after discounts, before SLA credits.
+// Contracts have a fixed quote and do not belong in the tariff comparison.
+function tariffSample(rows){
+  const spot=rows.filter(x=>!x.reserved);
+  const sum=f=>totalOf(spot,f);
+  const gross=sum(x=>x.bill*x.filled);
+  const input=sum(x=>x.bill*x.filled*ratio(x.u.promptBill-x.u.cacheDiscount,x.u.bill));
+  return {gross,input,output:gross-input,tokens:sum(x=>x.filled*(x.u.input+x.u.output)),
+    credits:sum(x=>x.credits),cost:sum(x=>x.variable)};
+}
+
 function produce(state, d, m, plant, deal, tech, generation) {
   const { rows: requested, offers } = marketRows(state, m, d, tech, generation, deal);
   const rows = scheduleBatch(requested, plant.capacity, d.burst * HOURS * m.speed, d.service);
@@ -331,6 +356,7 @@ function produce(state, d, m, plant, deal, tech, generation) {
     const next = offers[i].demand * conversion * (1 - 0.34 * bad);
     return {
       id: s.id,
+      ...(state.atlas && {book: orderBook(offers[i],part,m.rows[i],tasks)}),
       tasks,
       filled,
       requests,
@@ -408,6 +434,7 @@ function produce(state, d, m, plant, deal, tech, generation) {
   return {
     ...all,
     ...(state.lab && {products:productReport(rows)}),
+    ...(state.atlas && {sample:tariffSample(rows)}),
     utilization,
     verifiable: ratio(
       totalOf(m.rows, (x) => x.volume * x.verifiable),
@@ -488,11 +515,14 @@ export function valuation(history, r) {
   };
 }
 
-export function step(state, input = {}, forecast = false) {
+// Commitments and technical settings are deterministic. This function
+// never clears customer orders, runs dispatch, or reacts for competitors.
+export function preparePlant(state, input = {}, forecast = true, sample) {
   if (state.done) throw new RangeError('Closed run');
   const d = decisionsFor(state, input);
   const month = state.month + 1;
-  const m = marketAt(state.seed, month, forecast);
+  const m = marketAt(state.seed, month, forecast,sample);
+  if(state.atlas)m.atlas=true;
   // The leased pool includes hosting. Only owned hardware uses our
   // colocation slots, never an externally rented or on-demand GPU.
   if(state.neo) m.rent=m.rent*siteTerms(state.seed).leaseFactor+136/720;
@@ -532,18 +562,27 @@ export function step(state, input = {}, forecast = false) {
   let deal = state.deal && state.deal.end >= month ? state.deal : null;
   if (deal) d.deal = 0;
   if (d.deal) deal = contractOffer(m, d.deal);
-  const business = produce(state, d, m, p, deal, tech, generation);
-  const { revenue, cm, segments, variable, contractRevenue } = business;
+
   const standby = d.burst * m.spot * 720 * 0.047;
   const contractSupport=state.lab && deal && !d.corp ? CHANNELS.corp.cost*.6 : 0;
   const payroll = state.serviceMode ? channelCost(d)+contractSupport : 137000;
-  const stack = [0, 11000, 0, 23500][d.portfolio];
+  const stack = [0, 11000, 0, 23500][d.portfolio] ||
+    (state.atlas && mixedRoute(d) ? 23500 : 0);
   const site=state.neo?footprint(state.seed,p.own):null;
   const racks = site ? site.cost : (p.own + p.rented) * 136;
   const idlePower = p.own * 720 * 0.34 * m.power;
   const fixed = payroll + standby + stack + racks + idlePower;
   const commercial = [0, 26000, 39000][d.sales];
   const support = [0, 11500, 28500][d.service];
+  return {month,d,m,p,projects,ready,research,tech,generation,upkeep,deal,standby,contractSupport,
+    payroll,stack,site,racks,idlePower,fixed,commercial,support};
+}
+
+export function step(state,input={},forecast=false,sample){
+  const {month,d,m,p,projects,ready,research,tech,generation,upkeep,deal,standby,contractSupport,
+    payroll,stack,site,racks,idlePower,fixed,commercial,support}=preparePlant(state,input,forecast,sample);
+  const business=produce(state,d,m,p,deal,tech,generation);
+  const { revenue, cm, segments, variable, contractRevenue } = business;
   const ebitda = cm - fixed - commercial - support - upkeep - research - p.rentCost;
   const ebit = ebitda - p.dep;
   const loan = cap(d.loan, -state.debt, 2400000 - state.debt);
@@ -630,6 +669,7 @@ export function step(state, input = {}, forecast = false) {
   return {
     report,
     state: {
+      ...(state.atlas && {atlas:true}),
       ...(state.campus && {campus:true}),
       ...(state.foundry && {foundry:true}),
       ...(state.exchange && {exchange:true}),
