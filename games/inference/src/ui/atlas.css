@@ -75,7 +75,7 @@ header{justify-content:space-between;min-height:79px;padding:10px 0}
 .chip.on{color:var(--mint);background:#194743}
 .receipt{width:100%;flex-wrap:wrap;background:#173b42;border:1px solid #39716d;color:#eef8ec;justify-content:space-between;margin-bottom:10px;font-size:13px;padding:12px}
 .receipt b{color:var(--mint)}
-aside{background:#102630;border:1px solid var(--edge);border-radius:14px;overflow:hidden;position:sticky;top:8px;display:flex;flex-direction:column;max-height:calc(100dvh - 90px)}
+aside{background:#102630;border:1px solid var(--edge);border-radius:14px;overflow:hidden;position:sticky;top:8px;display:flex;flex-direction:column;max-height:calc(100vh - 90px)}
 nav{gap:4px;padding:8px;justify-content:space-between;background:#19333e}
 nav button.minor{font-size:13px;padding:6px 9px;border-color:transparent}
 nav button:first-child{color:var(--mint)}
@@ -189,4 +189,18 @@ th:first-child{text-align:left}
   .marketrow .spark{display:block;width:40px;height:12px;margin:0}
   .maphead h2{font-size:19px}
   .split small{line-height:1.28}
+}
+
+.no-js .nojs-hint { display:block; padding:24px; max-width:760px; margin:auto }
+.no-js .layout, .no-js .topbar { display:none }
+.welcome a, .block a { color:var(--mint) }
+.welcome details { margin-top:12px; color:var(--dim) }
+.welcome summary { cursor:pointer; color:var(--mint) }
+@media(max-width:600px){
+  table.data thead{display:none}
+  table.data,table.data tbody{display:block}
+  table.data tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:9px 0;padding:7px;background:#1a3744;border-radius:6px}
+  table.data th,table.data td{border:0;text-align:left;font-size:12px;padding:2px}
+  table.data th{grid-column:1/-1;color:var(--mint)}
+  table.data td[data-label]::before{display:block;content:attr(data-label);font-size:11px;color:var(--dim)}
 }

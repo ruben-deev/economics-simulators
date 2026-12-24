@@ -85,7 +85,7 @@ header{justify-content:space-between;min-height:79px;padding:10px 0}
 .chip.on{color:var(--mint);background:#194743}
 .receipt{width:100%;flex-wrap:wrap;background:#173b42;border:1px solid #39716d;color:#eef8ec;justify-content:space-between;margin-bottom:10px;font-size:13px;padding:12px}
 .receipt b{color:var(--mint)}
-aside{background:#102630;border:1px solid var(--edge);border-radius:14px;overflow:hidden;position:sticky;top:8px;display:flex;flex-direction:column;max-height:calc(100dvh - 90px)}
+aside{background:#102630;border:1px solid var(--edge);border-radius:14px;overflow:hidden;position:sticky;top:8px;display:flex;flex-direction:column;max-height:calc(100vh - 90px)}
 nav{gap:4px;padding:8px;justify-content:space-between;background:#19333e}
 nav button.minor{font-size:13px;padding:6px 9px;border-color:transparent}
 nav button:first-child{color:var(--mint)}
@@ -201,6 +201,20 @@ th:first-child{text-align:left}
   .split small{line-height:1.28}
 }
 
+.no-js .nojs-hint { display:block; padding:24px; max-width:760px; margin:auto }
+.no-js .layout, .no-js .topbar { display:none }
+.welcome a, .block a { color:var(--mint) }
+.welcome details { margin-top:12px; color:var(--dim) }
+.welcome summary { cursor:pointer; color:var(--mint) }
+@media(max-width:600px){
+  table.data thead{display:none}
+  table.data,table.data tbody{display:block}
+  table.data tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:9px 0;padding:7px;background:#1a3744;border-radius:6px}
+  table.data th,table.data td{border:0;text-align:left;font-size:12px;padding:2px}
+  table.data th{grid-column:1/-1;color:var(--mint)}
+  table.data td[data-label]::before{display:block;content:attr(data-label);font-size:11px;color:var(--dim)}
+}
+
 </style>
   <script id="js-flag">
     // Метка «скрипты работают». Ставится до всего остального: если страницу
@@ -270,6 +284,74 @@ function weightedPick(rng, items) {
     if (r <= 0) return item;
   }
   return items[items.length - 1];
+}
+
+
+// ===== ../../shared/tables.js ======================================
+// ============================================================================
+// Таблицы на телефоне.
+//
+// Таблица на 5-6 колонок в экран шириной 390 не влезает никак. Она либо уезжает
+// вбок, и последних колонок просто не видно, либо шапка ломается по слогам
+// и превращается в столбик из отдельных слов. И то и другое человек читает
+// одинаково: «непонятные цифры».
+//
+// Поэтому на узком экране таблица перестаёт быть таблицей и становится списком
+// карточек: одна строка — одна карточка, и в каждой строке карточки написано,
+// что это за число. Названия берутся из шапки самой таблицы, так что подписи
+// не нужно дублировать в разметке и они не могут разойтись с колонками.
+//
+// Здесь только простановка подписей; всё остальное делает CSS по @media.
+// ============================================================================
+
+/**
+ * Ставит подписи один раз и дальше следит сам.
+ *
+ * Панели перерисовываются по-разному: часть на каждом ходу, часть только при
+ * переключении вкладки справа. Вызывать простановку из каждого места — значит
+ * однажды забыть одно, и в нём числа молча останутся без имён. Наблюдатель
+ * ловит любую замену разметки, откуда бы она ни пришла.
+ *
+ * Смотрим только за появлением узлов: сами подписи ставятся атрибутами,
+ * а изменения атрибутов наблюдатель не слушает — зацикливания не будет.
+ */
+function watchTables(root = document.body) {
+  labelTables(root);
+  if (typeof MutationObserver !== 'function') return;
+  let queued = false;
+  const observer = new MutationObserver(() => {
+    if (queued) return;
+    queued = true;
+    // Ждём конца текущей перерисовки: панелей много, и метить каждую
+    // по отдельности означало бы пройти по всем таблицам десяток раз.
+    setTimeout(() => { queued = false; labelTables(root); }, 0);
+  });
+  observer.observe(root, { childList: true, subtree: true });
+}
+
+/**
+ * Проставляет каждой ячейке имя её колонки в data-label.
+ * Вызывается после каждой перерисовки: таблицы собираются заново, и вместе
+ * с ними пропадают все атрибуты.
+ *
+ * @param {ParentNode} root где искать таблицы
+ */
+function labelTables(root = document) {
+  for (const table of root.querySelectorAll('table.data')) {
+    const heads = [...table.querySelectorAll('thead th')].map((h) => h.textContent.trim());
+    if (!heads.length) continue;
+    for (const row of table.querySelectorAll('tbody tr')) {
+      let col = 0;
+      for (const cell of row.children) {
+        // colspan сдвигает нумерацию: без этого подписи расползутся
+        // на строках-подытогах, где одна ячейка занимает половину таблицы.
+        const label = heads[col] ?? '';
+        if (label) cell.setAttribute('data-label', label);
+        else cell.removeAttribute('data-label');
+        col += cell.colSpan || 1;
+      }
+    }
+  }
 }
 
 
@@ -3292,6 +3374,23 @@ function initAtlas(){
   const read=k=>{try{return localStorage.getItem(k)}catch{return null}};
   let en=(params.get('lang')||read(key+'-lang')||'ru')==='en';
   const L=(ru,eng)=>en?eng:ru;
+  const getLang=()=>en?'en':'ru';
+  const introText = {
+    welcomeTitle: { ru: 'Сколько стоит интеллект?', en: 'What is intelligence worth?' },
+    welcomeRole: { ru: 'Ты владеешь сервисом ИИ. Разработчики платят за код, магазины — за описания товаров. Восемь GPU читают запросы и пишут ответы. Каждая повторная попытка тоже занимает машину.', en: 'You own an AI service. Developers pay for code, retailers for product descriptions. Eight GPUs read requests and write answers. Every retry takes machine time too.' },
+    welcomeGoal: { ru: 'Через три года компанию купят. Твой результат — цена продажи с учётом прибыли, денег и долга. Если деньги закончатся раньше, придётся продать бизнес срочно.', en: 'Sell in three years. Your score is the price including earnings, cash and debt. Run out of cash and you face a forced sale.' },
+    welcomeTurn: { ru: 'Один ход — месяц. Сочетай любые направления и меняй решения до закрытия месяца. Все цены и компании условны.', en: 'One turn per month. Mix any approaches and edit until close. All prices and companies are fictional.' },
+    welcomeTension: { ru: 'Миллионы дешёвых задач', en: 'Millions of cheap jobs' },
+    welcomeHint: { ru: 'Ночью есть свободные GPU. Окупится ли скидка за ожидание?', en: 'Spare GPUs at night. Will a discount for waiting pay off?' },
+    welcomeStart: { ru: 'Начать игру', en: 'Start game' },
+    welcomeMore: { ru: 'Как работает рынок', en: 'How the market works' },
+    helpAuthor: { ru: 'Автор · Ruben Deev · https://www.linkedin.com/in/ruben-deev/', en: 'By Ruben Deev · https://www.linkedin.com/in/ruben-deev/' },
+  };
+  const copy=k=>introText[k][getLang()];
+  const JUMP_PANELS = { capacity:'plant', pricing:'prices', tests:'models' };
+  const author=()=>note('<a href="https://www.linkedin.com/in/ruben-deev/" target="_blank" rel="noopener noreferrer">'+copy('helpAuthor')+'</a>');
+  const archive=()=>location.protocol==='file:'?'':note('<a href="./dist/inference-ai-simulator-v14.1.1.html">'+L('Продолжить прежнюю партию в 14.1.1','Resume an earlier game in 14.1.1')+'</a>');
+
   const n=(v,d=1)=>(Math.abs(v)<.5*10**-d?0:Number(v)).toLocaleString(en?'en-US':'ru-RU',{minimumFractionDigits:d,maximumFractionDigits:d});
   const money=(v,d=1)=> (v<0?'−':'')+'$'+(Math.abs(v)>=1e6?n(Math.abs(v)/1e6,2)+'M':Math.abs(v)>=1000?n(Math.abs(v)/1000,d)+'K':n(Math.abs(v),0));
   const exact=v=>(v<0?'−':'')+'$'+n(Math.abs(v),0);
@@ -3308,7 +3407,7 @@ function initAtlas(){
   const tag=t=>`<span class="tag">${t}</span>`;
   const heading=t=>`<h3>${t}</h3>`;
   const group=t=>`<section class="block">${t}</section>`;
-  const switcher=()=>action('lang',en?'RU':'EN','minor');
+  const switcher=()=>action('lang',en?'RU':'EN','minor','aria-label="'+(getLang() === 'ru' ? 'English' : 'Русский')+'"');
   const mark=()=>`<div class="brand">${brand14}<div>INFERENCE<small>15.0 · ${L('Рынок интеллекта','Intelligence market')}</small></div></div>`;
   const date=r=>r.month?'M'+r.month:L('Пилот','Pilot');
   const palette=['#008978','#da8543','#6979c2','#c6cecb'];
@@ -3318,7 +3417,7 @@ function initAtlas(){
     home:L('Компания','Company'),plant:L('Мощности','Capacity'),prices:L('Тарифы','Pricing'),models:L('Модели и тесты','Models & tests'),
     lab:L('Разработка','Engineering'),products:L('Продукты','Products'),finance:L('Финансы','Finance'),
     review:L('Разбор месяца','Month review'),history:L('История','History'),menu:L('Партия','Game'),edits:L('Решения','Decisions'),
-    segment:label(seg)
+    segment:label(seg),route:label(seg)
   });
   const seed=params.get('code');
   let s=newAtlas(seed&&/^[a-zA-Z0-9-]{1,48}$/.test(seed)?seed:'fjord-15'),plan=decisionsFor(s),previous=null;
@@ -3342,14 +3441,16 @@ function initAtlas(){
   function intro(){
     return `<div class="welcome"><header>${mark()}${switcher()}</header><div class="cover">
       <div class="pitch"><div class="eyebrow">${L('Экономическая игра','Economic strategy game')} · 36 ${L('месяцев','months')}</div>
-      <h1>${L('Сколько стоит интеллект?', 'What is intelligence worth?')}</h1>
-      <p>${L('Ты владеешь сервисом ИИ. Разработчики платят за код, магазины — за описания товаров. Восемь GPU читают запросы и пишут ответы. Каждая повторная попытка тоже занимает машину.','You own an AI service. Developers pay for code, retailers for product descriptions. Eight GPUs read requests and write answers. Every retry takes machine time too.')}</p>
-      <p>${L('Через три года компанию купят. Твой результат — цена продажи с учётом прибыли, денег и долга. Если деньги закончатся раньше, придётся продать бизнес срочно.','Sell in three years. Your score is the price including earnings, cash and debt. Run out of cash and you face a forced sale.')}</p>
-      ${action('start',resume?L('Продолжить','Continue')+' · '+(s.done?L('Итог','Result'):'M'+(s.month+1)):L('Начать игру','Start game')+' →','primary')}
+      <h1>${copy('welcomeTitle')}</h1>
+      <p>${copy('welcomeRole')}</p>
+      <p>${copy('welcomeGoal')}</p>
+      ${action('start',resume?L('Продолжить','Continue')+' · '+(s.done?L('Итог','Result'):'M'+(s.month+1)):copy('welcomeStart')+' →','primary')}
       ${resume?action('fresh',L('Новая партия','New game'),'minor'):''}${action('load',L('Открыть файл партии','Load game file'),'minor')}
       </div><div class="coverart">${campusArt(pilot,-1,true)}</div></div>
-      <div class="teasers">${[[4,L('Миллионы дешёвых задач','Millions of cheap jobs'),L('Ночью есть свободные GPU. Окупится ли скидка за ожидание?','Spare GPUs at night. Will a discount for waiting pay off?')],[0,L('Сложные ответы','Hard answers'),L('Эскалация на Pro спасает часть ошибок. Сколько стоит успех?','Pro can catch mistakes. How much does a success cost?')],[3,L('Работа под ключ','End-to-end work'),L('Клиент платит за результат. Кто оплатит неудачную цепочку?','A customer pays for results. Who covers a failed chain?')]].map(([i,k,v])=>`<div>${vignette(i)}<div><b>${k}</b>${note(v)}</div></div>`).join('')}</div>
-      ${note(L('Один ход — месяц. Сочетай любые направления и меняй решения до закрытия месяца. Все цены и компании условны.','One turn per month. Mix any approaches and edit until close. All prices and companies are fictional.'))}</div>`;
+      <div class="teasers">${[[4,copy('welcomeTension'),copy('welcomeHint')],[0,L('Сложные ответы','Hard answers'),L('Эскалация на Pro спасает часть ошибок. Сколько стоит успех?','Pro can catch mistakes. How much does a success cost?')],[3,L('Работа под ключ','End-to-end work'),L('Клиент платит за результат. Кто оплатит неудачную цепочку?','A customer pays for results. Who covers a failed chain?')]].map(([i,k,v])=>`<div>${vignette(i)}<div><b>${k}</b>${note(v)}</div></div>`).join('')}</div>
+      ${note(copy('welcomeTurn'))}
+      <details><summary>${copy('welcomeMore')}</summary>${note(L('На карте показаны заказы до начала месяца. Их распределение меняется после хода. Тесты показывают качество, скорость и затраты на одних и тех же задачах.','The map shows orders before the current month. The mix changes after each turn. Compare quality, speed and costs on identical jobs in the lab.'))}</details>
+      ${archive()}${author()}</div>`;
   }
   function top(){
     const done=s.done;
@@ -3519,7 +3620,7 @@ function initAtlas(){
       note(L('Выбери работу для теста и настройки её маршрута. Сам выбор вкладки не меняет исполнение.','Select work to test and configure its route. Selecting a tab alone does not change execution.'))+
       order.map(j=>action('bench:'+j,label(j),j===i?'chosen':'')).join('')+
       '<div>'+profile.map(v=>action('kind:'+v,v===0?L('Обычная','Standard'):v===1?L('Сложная','Hard'):fmt('agent',v),v===kind?'chosen':'')).join('')+'</div>'+
-      `<div class="scroll"><table><thead><tr><th>${L('Путь','Route')}</th><th>${L('Сразу / итог','First / final')}</th><th>${L('мс','ms')}</th><th>G1·h</th><th>${L('Цена нам','Cost')}</th><th>${L('Клиенту','Bill')}</th></tr></thead>
+      `<div class="scroll"><table class="data"><thead><tr><th>${L('Путь','Route')}</th><th>${L('Сразу / итог','First / final')}</th><th>${L('мс','ms')}</th><th>G1·h</th><th>${L('Цена нам','Cost')}</th><th>${L('Клиенту','Bill')}</th></tr></thead>
       <tbody>${[0,1,2,3].map(v=>table(v)).join('')}${d.project?table(route,true):''}</tbody></table></div>`+
       note(L('Доля успеха с первой попытки и с повтором. Время до ответа без очереди, для цепочки — до конца. Часы G1 на млн задач. Две цены за 1000 успешных. $2/ч, сеть, проверки и 4% сборов, без простоя и постоянных затрат. Дневной тариф.','First-pass and final success. Time to first token or complete chain, no queues. G1 hours per million jobs. Cost and bill per 1,000 successes at $2/h including network, checks and 4% fees. Day rate, no idle or fixed costs.'))+
       line(L('Режим стенда','Bench mode'),fmt('billing',d.billing))+
@@ -3779,6 +3880,11 @@ function initAtlas(){
       action('save',L('Скачать партию','Download game'))+action('load',L('Открыть файл','Load file'))+action('fresh',L('Новый рынок','New market'))+
       heading(L('Как играть','How to play'))+note(L('Выбери направление слева или открой раздел компании. Сочетай решения. Они действуют при закрытии месяца. Изменения тарифа и модели остаются, новые покупки и проекты разовые.','Pick a market or a company panel. Mix decisions freely. They apply at close. Prices and models persist, purchases and projects are one-off.'))+
       note(L('Задача может потребовать нескольких запросов. Принято — хватило GPU, успех — получен правильный результат. Вклад равен выручке за вычетом облачных часов, энергии под нагрузкой, сети, проверок и сборов.','Jobs may take multiple calls. Served means sufficient capacity, solved means correct. Contribution deducts cloud hours, load power, network, checks and fees from revenue.'))+
+      (s.done?'':`<div class="links">
+        <button class="link" data-jump="capacity">${titles().plant} →</button>
+        <button class="link" data-jump="pricing">${titles().prices} →</button>
+        <button class="link" data-jump="tests">${titles().models} →</button>
+      </div>`)+archive()+author()+
       note(L('Старые партии открывай в HTML 14.1.1. В этой версии нет сетевых сервисов.','Open older saves with the 14.1.1 HTML. No online services in this edition.')));
   }
   function panel(){
@@ -3821,13 +3927,19 @@ function initAtlas(){
   });
   let returnY=0,busy=false;
   root.addEventListener('click',e=>{
-    const button=e.target.closest('button[data-go]');
+    const button=e.target.closest('button[data-go],button[data-jump]');
     if(!button)return;
-    const [cmd,arg,v]=button.dataset.go.split(':');
+    const [cmd,arg,v]=(button.dataset.go||JUMP_PANELS[button.dataset.jump]).split(':');
     let keep=false;
     const from=page;
     if(cmd==='lang'){
-      en=!en;try{localStorage.setItem(key+'-lang',en?'en':'ru')}catch{}
+      en=!en;
+      if(params.has('lang') && location.protocol!=='file:'){
+        const url=new URL(location.href);
+        url.searchParams.set('lang',getLang());
+        window.history.replaceState(null,'',url);
+      }
+      try{localStorage.setItem(key+'-lang',en?'en':'ru')}catch{}
       keep=true;
     }else if(cmd==='start')entered=true;
     else if(cmd==='fresh'){
@@ -3849,7 +3961,7 @@ function initAtlas(){
     }else if(cmd==='set'||cmd==='undo'){
       plan=decisionsFor(s,{...plan,[arg]:cmd==='set'?+v:decisionsFor(s)[arg]});keep=true;
     }else if(cmd==='reset')plan=decisionsFor(s);
-    else if(cmd==='seg'||cmd==='bench'||cmd==='hist'){
+    else if(cmd==='seg'||cmd==='bench'||cmd==='hist'||cmd==='route'){
       seg=+arg;kind=0;page=cmd==='seg'?'segment':cmd==='bench'?'models':cmd==='route'?'route':'history';
     }else if(cmd==='kind'){kind=+arg;keep=true}
     else if(cmd==='slot'){slot=+arg;page='plant'}
@@ -3862,7 +3974,15 @@ function initAtlas(){
   document.addEventListener('keydown',e=>{
     if(e.key==='Escape'&&page!=='home')root.querySelector('nav [data-go="home"]')?.click();
   });
-  refresh();render();
+  function showWelcome(){
+    entered=false;
+    render();
+  }
+  refresh();
+  watchTables();
+  const saved=resume;
+  if (!saved) showWelcome();
+  else render();
 }
 
 

@@ -7,6 +7,7 @@ export default {
   css: ['src/ui/atlas.css'],
   modules: [
     '../../shared/rng.js',
+    '../../shared/tables.js',
     '../../shared/upkeep.js',
     '../../shared/finance.js',
     '../../shared/valuation.js',
