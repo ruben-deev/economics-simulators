@@ -1,3 +1,3 @@
-import { init } from './ui/app.js';
+import { initAtlas } from './ui/atlas.js';
 
-init();
+initAtlas();

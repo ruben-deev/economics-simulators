@@ -2,11 +2,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { Script } from 'node:vm';
-import manifest from '../build.manifest.js';
+// Frozen v14 boot and migration contract. v15 uses a separate storage key.
 
 // Exercise the actual boot path. Testing the welcome component alone would
 // miss init() clearing the flag or the trading screen rendering first.
-const file = new URL('../' + manifest.output.replace('{version}', manifest.version), import.meta.url);
+const file = new URL('../dist/inference-ai-simulator-v14.1.1.html', import.meta.url);
 const html = readFileSync(file, 'utf8');
 const script = new Script(html.match(/<script>([\s\S]*?)<\/script>/)[1]);
 function boot(lang, data = new Map(), mobile = false) {

@@ -75,6 +75,11 @@ export const OPTIONS = {
 const PILOT_CAPS = [0,2,4,6,8,12];
 const SERVICE_CAPS = [...PILOT_CAPS,24,64,160];
 export function optionsFor(key,s) {
+  if(s?.atlas){
+    if(key.startsWith('route'))return [-1,0,1,2];
+    if(key==='agent')return [0,1,3,6];
+    if(key==='effort')return [0,256,1024,3072];
+  }
   if(key==='effort')return s?.lab && s.month>=24?[0,256,1024,3072]:[0];
   if(key==='agent'&&s?.lab && s.month>=26)return s.month>=29?[0,1,3,6]:[0,1,3];
   if (s?.serviceMode && key==='burst') return s.month ? SERVICE_CAPS : PILOT_CAPS;
@@ -84,6 +89,13 @@ export function optionsFor(key,s) {
 export const SWITCHES = { caching: 'cache', compression: 'quant' };
 export function switchReady(state, key) {
   return state.projects.some((x) => x.name === SWITCHES[key] && x.start <= state.month + 1);
+}
+// An override only changes execution, never the pool of work or the tariff.
+export function routeFor(d,i) {
+  return d['route'+i]>=0 ? {...d,portfolio:d['route'+i]} : d;
+}
+export function mixedRoute(d) {
+  return [1,3].includes(d.portfolio) || SEGMENTS.some((_,i)=>d['route'+i]>=0 && d['route'+i]!==d.portfolio);
 }
 export function decisionsFor(state, input = {}) {
   const d = { ...state.policy, ...ACTIONS };

@@ -1,5 +1,5 @@
 import { createRng, between } from '../../../../shared/rng.js';
-import { SEGMENTS, cap, totalOf, ratio } from './config.js';
+import { SEGMENTS, routeFor, cap, totalOf, ratio } from './config.js';
 import { labOrders, workloadFactor } from './lab.js';
 import { taskUnit, shiftLoad, tariff } from './work.js';
 
@@ -47,7 +47,7 @@ export function industryCycle(seed, month) {
 
 // Independent streams: opening a forecast or changing a price never advances
 // the market. Regimes, hardware release dates and workloads depend only on seed.
-export function marketAt(seed, month, forecast = false) {
+export function marketAt(seed, month, forecast = false, sample = month) {
   const scenario = createRng('industry-' + seed);
   const climate = between(scenario, 0.64, 1.42);
   const releases = [10 + Math.floor(scenario() * 5), 23 + Math.floor(scenario() * 5)];
@@ -75,7 +75,7 @@ export function marketAt(seed, month, forecast = false) {
   const shift = between(scenario, 0.7, 1.33);
   // A common monthly order cycle, plus independent segment noise. Stress
   // budgets hold the cycle at one extreme. They are not confidence limits.
-  const cycleRng = createRng('orders-' + seed + '-' + month);
+  const cycleRng = createRng('orders-' + seed + '-' + sample);
   const shock = forecast
     ? forecast === 'soft'
       ? -1
@@ -85,7 +85,7 @@ export function marketAt(seed, month, forecast = false) {
     : between(cycleRng, -1, 1);
   const mixShock = forecast ? shock : between(cycleRng, -1, 1);
   const rows = SEGMENTS.map((seg, i) => {
-    const rng = createRng([seed, month, i].join('|'));
+    const rng = createRng([seed, sample, i].join('|'));
     const noise = (1 + shock * 0.18) * (forecast ? 1 : between(rng, 0.86, 1.14));
     const launch = 5 + Math.floor(scenario() * 23);
     const expansion = i === wave && month >= launch ? 2.1 : 1;
@@ -183,10 +183,11 @@ export function contractOffer(m, option) {
   return { tasks, fee: fee * rate, rate, start: m.month, end: m.month + 5, size, guaranteed };
 }
 
-export function marketRows(state, m, d, tech, generation, deal) {
+export function marketRows(state, m, policy, tech, generation, deal) {
   const rows = [],
     offers = [], workloads=[];
   SEGMENTS.forEach((s, i) => {
+    const d = routeFor(policy,i);
     const { volume, context, verifiable, checkCost } = m.rows[i];
     const routine = m.rows[i].routine;
     const benchmark = routine ? {
@@ -301,8 +302,8 @@ export function marketRows(state, m, d, tech, generation, deal) {
         Math.pow(state.prices[i] / effective, s.elastic),
         Math.pow((m.index * 1.16) / effective, s.elastic * 0.68),
       );
-    const integrated = state.lab && !state.legacy11 && m.month >= 23;
-    const contracted = i === 1 && deal ? Math.min(regular,deal.tasks) : 0;
+    const integrated = state.atlas || (state.lab && !state.legacy11 && m.month >= 23);
+    const contracted = i === 1 && deal ? Math.min(regular,deal.tasks*(state.atlas && deal.guaranteed?m.enterpriseUse:1)) : 0;
     const demand = !serving ? 0 : Math.min(
       integrated ? Math.min(regular - contracted, regular * eligible) : regular * eligible,
       Math.max(0, 0.54 * target + 0.46 * existing - (deal && i === 1 ? deal.tasks * 0.32 : 0)),
@@ -353,7 +354,7 @@ export function marketRows(state, m, d, tech, generation, deal) {
       // Attribute demand outside our recurring, new and contracted volume
       // between the two rivals and the rest of the market.
       rivals: rivals.map(
-        (x) => (Math.max(0, regular - demand - (i === 1 && deal ? deal.tasks : 0)) * x) / outside,
+        (x) => (Math.max(0, regular - demand - (state.atlas?contracted:i === 1 && deal ? deal.tasks : 0)) * x) / outside,
       ),
       baseline: {
         hours: (1 - screened) * baseline.hours + screened * pro.hours,
@@ -382,6 +383,7 @@ export function marketRows(state, m, d, tech, generation, deal) {
       rows.push({ i, w, tasks, bill, u: unit, mix, batch, factor, want: tasks * unit.hours * factor });
     });
   });
+  const d=policy;
   labOrders(state,m,d,tech,generation,rows,offers,workloads);
   for (const [i,o] of offers.entries()) if (o.reprice) {
     o.reprice(rows[4 * i]);

@@ -13,7 +13,7 @@ an explanation of the formulas.
 The interface is bilingual — the **RU / EN** button in the header. The choice is remembered
 between sessions and shared by all five games.
 
-**Money.** INFERENCE uses USD for the model, interface and records in both languages. The four earlier games use roubles. The English interface shows dollars at a fixed rate of **₽100 = $1** — a round
+**Money.** INFERENCE uses USD for the model and interface in both languages. The four earlier games use roubles. The English interface shows dollars at a fixed rate of **₽100 = $1** — a round
 rate on purpose, so the conversion can be done in your head. Only the display changes: the
 score written into the world leaderboard stays in roubles, so one table holds one scale
 regardless of the language a game was played in.
@@ -46,7 +46,7 @@ To hand games out offline, download the single-file build:
 [streaming](https://ruben-deev.github.io/economics-simulators/games/cinema/dist/kinoreka-streaming-simulator-v1.47.0.html) ·
 [ticketing](https://ruben-deev.github.io/economics-simulators/games/tickets/dist/biletville-ticketing-simulator-v1.40.0.html) ·
 [ecosystem](https://ruben-deev.github.io/economics-simulators/games/ecosystem/dist/novograd-ecosystem-simulator-v1.36.0.html) ·
-[INFERENCE](games/inference/dist/inference-ai-simulator-v14.1.1.html).
+[INFERENCE](games/inference/dist/inference-market-v15.0.0.html).
 These are self-contained HTML files: double-click and they run with no network.
 
 **For teachers** there is a ready pack in one archive — the game, the guide in both
@@ -55,7 +55,7 @@ languages, the formula write-up and a results-collection template:
 [streaming](https://ruben-deev.github.io/economics-simulators/downloads/kinoreka-teacher-pack.zip) ·
 [ticketing](https://ruben-deev.github.io/economics-simulators/downloads/biletville-teacher-pack.zip) ·
 [ecosystem](https://ruben-deev.github.io/economics-simulators/downloads/novograd-teacher-pack.zip) ·
-[INFERENCE](https://ruben-deev.github.io/economics-simulators/downloads/inference-teacher-pack.zip).
+[INFERENCE 14.1.1](https://ruben-deev.github.io/economics-simulators/downloads/inference-teacher-pack.zip).
 Packs are rebuilt by `npm run build` (the `shared/tools/teacher-pack.js` step).
 
 **World leaderboard.** Each game's final screen keeps a local per-device record
@@ -107,19 +107,11 @@ page on someone else's machine, with no hint as to why.
 
 ---
 
-# ◈ INFERENCE — AI Infrastructure Economics Simulator
+# ◈ INFERENCE — The intelligence market
 
-**INFERENCE 14.1.** Start with eight GPUs and your first API customers. The load map shows where demand exceeds capacity and when GPUs sit idle. New workloads are coming, and hardware takes two months to arrive. Who gets the spare hours? Benchmark upgrades on your order mix, set rates and decide when to charge for verified results. Maximize equity value over 36 months.
+**INFERENCE 15.0.** Start with eight GPUs serving developers and retailers. Build and sell your company in 36 months. Choose workloads, expand the fleet and decide when to charge for results. Test models on the bench and learn about demand and market share from closed months.
 
-Select a customer or a time slot to see which jobs use the fleet, when you pay for cloud capacity and where you lose sales. Compare your plan with unchanged settings. One team deploys all upgrades. Check how a migration affects the rest of the queue. Version 14 has its own leaderboard. Choose Game → 13.0 to resume a version 13 save.
-
-In year two, benchmark your software on the same 16 GPUs. Compare throughput, accuracy and cost per thousand successful tasks. In year three, decide how to use the capacity you freed up. Cut the price of short requests, give the model more time to reason or handle full agent workflows.
-
-At the end, revisit a turning point and race your original company on the same market. Or send a friend a challenge link with your score and market code. Your decisions stay private. Rematches are unranked.
-
-Try market `2026-w52`. Export your decisions as JSON or your financials as CSV. Versions 11.1 and 11.2 share the same rules, saves and leaderboard. Choose Game → 11.0 to resume an 11.0 save. Score submission is optional. Choose Game → Open 10.1 to resume an older run. [Model notes, sources and tests in Russian](games/inference/MARKET-11.1.md) · [Runs and rematches (RU)](games/inference/JOURNEY-11.2.md).
-
-[Progression tests (RU)](games/inference/NEOCLOUD.md) · [Economics and sources](docs/inference/en/economics.md) · [Class notes](docs/inference/en/teacher-guide.md) · [Balance audit (RU)](games/inference/BALANCE.md)
+Use Game to export or restore your save. Version 15.0 runs without a leaderboard or analytics. For existing saves use 14.1.1 from the [build archive](games/inference/dist). [15.0 rules and tests in Russian](games/inference/ATLAS-15.md). The teacher pack and class notes cover 14.1.1.
 
 # 🛵 NOVOEDA — food delivery
 
