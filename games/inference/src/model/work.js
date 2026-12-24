@@ -114,7 +114,7 @@ export function tariff(list, discount) {
 
 // Capacity in G1-equivalent GPU hours. Queue classes share residual headroom
 // proportionally, so the order of the segment array cannot change economics.
-export function dispatch(rows, capacity, burst, service) {
+export function dispatch(rows, capacity, burst, service, protect=0) {
   const limit = capacity + burst;
   const headroom = [0, 0.055, 0.16][service];
   const tiers = [
@@ -136,6 +136,20 @@ export function dispatch(rows, capacity, burst, service) {
       const promised = totalOf(group, (row) => row.hold || 0);
       held = admit(promised, limit - used);
       for (const row of group) row.held = (row.hold || 0) * ratio(held, promised);
+    }
+  }
+  // Halfway from ordinary service to first refusal. Only synchronous
+  // spot work can yield: batch already used any slack (including buffer)
+  // across all four eligible slots. Never touch reservations or held time.
+  if (protect) {
+    const waiting = rows.filter(x => !x.reserved && x.i === protect-1 && x.want > x.used);
+    const donors = tiers[1].filter(x => x.i !== protect-1);
+    const unmet = totalOf(waiting, x => x.want - x.used);
+    const movable = totalOf(donors, x => x.used);
+    const shift = Math.min(unmet, movable) / 2;
+    if (shift > 1e-9) {
+      for (const x of waiting) x.used += shift * (x.want - x.used) / unmet;
+      for (const x of donors) x.used -= shift * x.used / movable;
     }
   }
   const synchronous = totalOf(rows, (x) => (x.batch ? 0 : x.used));

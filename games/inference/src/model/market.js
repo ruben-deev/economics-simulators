@@ -335,6 +335,9 @@ export function marketRows(state, m, policy, tech, generation, deal) {
     const loads = shiftLoad(base, moved, Math.max(0, added));
     offers.push({
       ...(integrated && {contracted}),
+      // Portion of ordinary orders requiring the installed base at this
+      // price, before displacement. Not a headcount of returning buyers.
+      ...(state.atlas && {repeat:Math.max(0,demand-Math.max(0,.54*target-(deal && i===1?deal.tasks*.32:0)))}),
       target,
       resultShare,
       tokenPerSuccess: token.perSuccess,

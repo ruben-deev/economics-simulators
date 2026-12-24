@@ -3,11 +3,12 @@ import { SEGMENTS, cap, routeFor, ratio, decisionsFor, PROJECTS } from './config
 import { workflow, difficult, workloadFactor } from './lab.js';
 import { taskUnit } from './work.js';
 
-export const ATLAS_VERSION='15.0.0';
+export const ATLAS_VERSION='16.0.0';
 
 export function newAtlas(seed){
   const state=newCampus(seed);
   state.atlas=true;
+  state.policy.protect=0;
   SEGMENTS.forEach((_,i)=>state.policy['route'+i]=-1);
   return state;
 }
@@ -88,7 +89,8 @@ export function restoreAtlas(raw){
      typeof data.seed!=='string' || !Array.isArray(data.moves) || data.moves.length>36)
     throw Error('Invalid run');
   const s=replayAtlas(data.seed,data.moves);
-  const previous=Array.isArray(data.previous)&&data.previous.length<=36&&data.previous.every(Number.isFinite)
-    ?data.previous:null;
+  const p=data.previous;
+  const previous=p && Array.isArray(p.moves) && p.moves.length<=36
+    ?{moves:replayAtlas(data.seed,p.moves).history.map(r=>r.d),plan:p.plan,anchor:p.anchor!==false}:null;
   return {s,plan:decisionsFor(s,data.plan),previous};
 }

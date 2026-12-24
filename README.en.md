@@ -46,7 +46,7 @@ To hand games out offline, download the single-file build:
 [streaming](https://ruben-deev.github.io/economics-simulators/games/cinema/dist/kinoreka-streaming-simulator-v1.47.0.html) ·
 [ticketing](https://ruben-deev.github.io/economics-simulators/games/tickets/dist/biletville-ticketing-simulator-v1.40.0.html) ·
 [ecosystem](https://ruben-deev.github.io/economics-simulators/games/ecosystem/dist/novograd-ecosystem-simulator-v1.36.0.html) ·
-[INFERENCE](games/inference/dist/inference-market-v15.0.0.html).
+[INFERENCE](games/inference/dist/inference-company-v16.0.0.html).
 These are self-contained HTML files: double-click and they run with no network.
 
 **For teachers** there is a ready pack in one archive — the game, the guide in both
@@ -109,9 +109,9 @@ page on someone else's machine, with no hint as to why.
 
 # ◈ INFERENCE — The intelligence market
 
-**INFERENCE 15.0.** Start with eight GPUs serving developers and retailers. Build and sell your company in 36 months. Choose workloads, expand the fleet and decide when to charge for results. Test models on the bench and learn about demand and market share from closed months.
+**INFERENCE 16.0.** Start with eight GPUs serving developers and retailers. Build and sell your company in 36 months. Choose workloads, expand the fleet and decide when to charge for results. Use My company to compare compute use and contribution. Protect one market during overload or keep the regular queue. Test models on past orders and replay any completed month.
 
-Use Game to export or restore your save. Version 15.0 runs without a leaderboard or analytics. For existing saves use 14.1.1 from the [build archive](games/inference/dist). [15.0 rules and tests in Russian](games/inference/ATLAS-15.md). The teacher pack and class notes cover 14.1.1.
+Use Game to export or restore your save. Version 16.0 runs without a leaderboard or analytics. Resume earlier saves in [15.0.0](games/inference/dist/inference-market-v15.0.0.html) or the matching version from the [build archive](games/inference/dist). [16.0 rules and tests in Russian](games/inference/COMPANY-16.md). The teacher pack and class notes cover 14.1.1.
 
 # 🛵 NOVOEDA — food delivery
 

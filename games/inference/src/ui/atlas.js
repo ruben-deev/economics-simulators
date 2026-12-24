@@ -1,3 +1,4 @@
+import { companyUI } from './company.js';
 import { watchTables } from '../../../../shared/tables.js';
 import { SEGMENTS, PROJECTS, ratio, decisionsFor, optionsFor, routeFor, switchReady } from '../model/config.js';
 import { available, readiness, recordOf, CHANNELS, SEED_CAPITAL, siteTerms } from '../model/growth.js';
@@ -8,7 +9,7 @@ import { brand14, icon14, campusArt, mountHarbor } from './campus.js';
 import { vignette, fleetScene } from './scenes.js';
 
 export function initAtlas(){
-  const root=document.getElementById('game'),key='inference-v15';
+  const root=document.getElementById('game'),key='inference-v16';
   const params=new URLSearchParams(location.search);
   const read=k=>{try{return localStorage.getItem(k)}catch{return null}};
   let en=(params.get('lang')||read(key+'-lang')||'ru')==='en';
@@ -28,7 +29,7 @@ export function initAtlas(){
   const copy=k=>introText[k][getLang()];
   const JUMP_PANELS = { capacity:'plant', pricing:'prices', tests:'models' };
   const author=()=>note('<a href="https://www.linkedin.com/in/ruben-deev/" target="_blank" rel="noopener noreferrer">'+copy('helpAuthor')+'</a>');
-  const archive=()=>location.protocol==='file:'?'':note('<a href="./dist/inference-ai-simulator-v14.1.1.html">'+L('Продолжить прежнюю партию в 14.1.1','Resume an earlier game in 14.1.1')+'</a>');
+  const archive=()=>location.protocol==='file:'?'':note('<a href="./dist/inference-market-v15.0.0.html">'+L('Продолжить прежнюю партию в 15.0.0','Resume an earlier game in 15.0.0')+'</a>');
 
   const n=(v,d=1)=>(Math.abs(v)<.5*10**-d?0:Number(v)).toLocaleString(en?'en-US':'ru-RU',{minimumFractionDigits:d,maximumFractionDigits:d});
   const money=(v,d=1)=> (v<0?'−':'')+'$'+(Math.abs(v)>=1e6?n(Math.abs(v)/1e6,2)+'M':Math.abs(v)>=1000?n(Math.abs(v)/1000,d)+'K':n(Math.abs(v),0));
@@ -47,7 +48,7 @@ export function initAtlas(){
   const heading=t=>`<h3>${t}</h3>`;
   const group=t=>`<section class="block">${t}</section>`;
   const switcher=()=>action('lang',en?'RU':'EN','minor','aria-label="'+(getLang() === 'ru' ? 'English' : 'Русский')+'"');
-  const mark=()=>`<div class="brand">${brand14}<div>INFERENCE<small>15.0 · ${L('Рынок интеллекта','Intelligence market')}</small></div></div>`;
+  const mark=()=>`<div class="brand">${brand14}<div>INFERENCE<small>16.0 · ${L('Рынок интеллекта','Intelligence market')}</small></div></div>`;
   const date=r=>r.month?'M'+r.month:L('Пилот','Pilot');
   const palette=['#008978','#da8543','#6979c2','#c6cecb'];
   const order=[0,4,2,1,3],ids=SEGMENTS.map(x=>x.id);
@@ -56,11 +57,13 @@ export function initAtlas(){
     home:L('Компания','Company'),plant:L('Мощности','Capacity'),prices:L('Тарифы','Pricing'),models:L('Модели и тесты','Models & tests'),
     lab:L('Разработка','Engineering'),products:L('Продукты','Products'),finance:L('Финансы','Finance'),
     review:L('Разбор месяца','Month review'),history:L('История','History'),menu:L('Партия','Game'),edits:L('Решения','Decisions'),
-    segment:label(seg),route:label(seg)
+    segment:label(seg),route:label(seg),evolution:L('Состав компании','Business mix'),rivals:'Flux · Meridian',profile:L('Стенд · история','Bench · history')
   });
   const seed=params.get('code');
   let s=newAtlas(seed&&/^[a-zA-Z0-9-]{1,48}$/.test(seed)?seed:'fjord-15'),plan=decisionsFor(s),previous=null;
   let entered=false,resume=false,problem=false,page='home',seg=0,kind=0,slot=-1,period=0,prior=[],last,pilot,x,edits;
+  const view={map:'market'};
+  let board16,original;
   const raw=read(key);
   if(raw)try{
     const found=restoreAtlas(raw);
@@ -71,6 +74,8 @@ export function initAtlas(){
     try{localStorage.setItem(key,saveAtlas(s,plan,previous));problem=false}catch{problem=true}
   }
   function refresh(){
+    view.cohort=null;
+    original=previous?replayAtlas(s.seed,previous.moves):null;
     pilot=pilotReport(s.seed);
     prior=[pilot,...s.history];
     last=prior[s.month];
@@ -118,18 +123,19 @@ export function initAtlas(){
   function map(){
     const r=last,before=prior[s.month-1];
     const max=Math.max(...r.segments.map(a=>a.book.pool));
-    return `<section class="map"><div class="maphead"><div><div class="eyebrow">${date(r)} · ${L('заказы, млн','orders, M')}</div><h2>${L('Рынок интеллекта','Intelligence market')}</h2></div>
+    if(view.map==='company')return board16.companyMap();
+    return `<section class="map">${board16.tabs()}<div class="maphead"><div><div class="eyebrow">${date(r)} · ${L('заказы, млн','orders, M')}</div><h2>${L('Рынок интеллекта','Intelligence market')}</h2></div>
       <div class="legend">${actors().map((name,i)=>`<span><i style="background:${palette[i]}"></i>${name}</span>`).join('')}</div></div>
-      <div class="marketrow keys"><span>${L('Применение','Work')}</span><span>${L('Рынок','Market')}</span><span>${L('Распределение заказов','Order distribution')}</span><span>${L('Наша доля','Our share')}</span><span>${L('Отказы','Rejected')}</span></div>
+      ${board16.hint()}<div class="marketrow keys"><span>${L('Применение','Work')}</span><span>${L('Рынок','Market')}</span><span>${L('Распределение заказов','Order distribution')}</span><span>${L('Наша доля','Our share')}</span><span>${L('Отказы','Rejected')}</span></div>
       ${order.map(i=>{
         const a=r.segments[i],b=before?.segments[i],share=shares(a)[0],active=a.tasks>0;
         const change=b?share-shares(b)[0]:0;
         const desc=s.done&&!active?L('Вне рынка','Inactive'):active?L(['Запросы разработчиков','Разбор договоров','Поддержка','Вызовы инструментов','Карточки товаров'],['Developer calls','Contract review','Customer support','Tool calls','Product listings'])[i]:status(i)?L('Доступно','Available'):L('Условия входа','Entry rules');
-        return action('seg:'+i,`<span class="topic">${vignette(i)}<span><strong>${label(i)}</strong><small>${desc}</small></span></span>
+        return '<div class="business trade">'+action('seg:'+i,`<span class="topic">${vignette(i)}<span><strong>${label(i)}</strong><small>${desc}</small></span></span>
           <span class="pool"><b>${n(a.book.pool)}</b><span><i style="width:${100*a.book.pool/max}%"></i></span>${b?'<small>'+pct(a.book.pool/b.book.pool-1)+'</small>':''}</span>
           <span class="split">${shareBar(a)}<small>${active?L('Принято ','Served ')+qty(a.filled)+' · '+money(a.cm):s.done?L('Нет заказов','No orders'):status(i)?L('Запуск','Launch')+' · '+money(CHANNELS[ids[i]].cost)+L('/мес.','/mo'):gate(i)}</small></span>
           <span class="mine"><b>${pc(share)}</b>${b&&active?'<small>'+(change>=.0005?'+':'')+n(change*100)+L(' п.п.',' pp')+'</small>':''}${spark(prior.map(t=>shares(t.segments[i])[0]))}</span>
-          <span class="lost ${a.tasks-a.filled<.0001?'clear':''}">${active?'<b>'+pc(ratio(a.tasks-a.filled,a.tasks))+'</b><small>'+qty(a.tasks-a.filled)+'</small>':'—'}</span><span class="chev">›</span>`,'marketrow '+(active?'active ':'')+(page==='segment'&&seg===i?'focus':''));
+          <span class="lost ${a.tasks-a.filled<.0001?'clear':''}">${active?'<b>'+pc(ratio(a.tasks-a.filled,a.tasks))+'</b><small>'+qty(a.tasks-a.filled)+'</small>':'—'}</span><span class="chev">›</span>`,'marketrow '+(active?'active ':'')+(page==='segment'&&seg===i?'focus':''))+(s.done?board16.mark(i):board16.guard(i))+'</div>';
       }).join('')}
       <div class="mapfoot">${L('Доли по входящим заказам. Под полосой — выполнено и маржинальный доход. Остальное включает собственные решения клиентов и свободные задачи.','Shares by incoming orders. Bars show jobs served and contribution below. Other includes in-house and unassigned work.')}${!s.month?' '+L('Пилот — отдельный замер до M1.','Pilot is a separate sample before M1.'):''}</div></section>`;
   }
@@ -158,13 +164,14 @@ export function initAtlas(){
     return `<div class="loads">${r.windows.map((w,i)=>action('slot:'+i,`<span>${periods[i]}</span><span class="meter"><i style="width:${100*w.base/scale}%"></i><i style="width:${100*w.burst/scale}%"></i><i style="width:${100*Math.max(0,w.demand-w.used)/scale}%"></i><em style="left:${100*w.capacity/scale}%"></em></span><b>${pc(w.demand/w.capacity,0)}</b>`,slot===i&&page==='plant'?'chosen':'')).join('')}</div>`;
   }
   const keyName=k=>k.startsWith('route')?label(+k.slice(5)):({
-    input:L('Ввод','Input'),output:L('Ответ','Output'),night:L('Ночь','Night'),batchDeal:L('Пакеты','Batch'),
+    protect:L('Защита','Shield'),input:L('Ввод','Input'),output:L('Ответ','Output'),night:L('Ночь','Night'),batchDeal:L('Пакеты','Batch'),
     caching:L('Кеш','Cache'),compression:L('Сжатие','Compression'),portfolio:L('Маршрут','Routing'),
     billing:L('Оплата','Billing'),service:L('Резерв','Buffer'),burst:L('Облако','Cloud'),sales:L('Охват','Reach'),
     buy:L('Купить','Buy'),rent:L('Аренда','Lease'),loan:L('Кредит','Loan'),deal:L('Договор','Contract'),
     project:L('Разработка','Engineering'),live:label(2),corp:label(1),agent:label(3),effort:L('Обдумывание','Thinking')
   })[k];
   function fmt(k,v){
+    if(k==='protect')return v?label(v-1):'—';
     if(k.startsWith('route')||k==='portfolio')return routes()[v]||L('Общий','Default');
     if(k==='project')return names()[v-1]||'—';
     if(['night','batchDeal','input','output'].includes(k))return v+'%';
@@ -376,8 +383,9 @@ export function initAtlas(){
     return '<div class="peers">'+order.map(i=>{
       const a=last.segments[i];
       return action('seg:'+i,label(i)+'<small>'+qty(a.book.pool)+' · '+pc(shares(a)[0])+'</small>',i===seg?'chosen':'');
-    }).join('')+'</div>'+group(heading(date(last)+' · '+qty(b.pool))+
+    }).join('')+'</div>'+board16.policy(seg)+board16.demand(last,seg)+group(heading(date(last)+' · '+qty(b.pool))+
       shareBar(a)+shares(a).map((v,j)=>line(actors()[j],qty(v*b.pool)+' · '+pc(v))).join('')+
+      '<details><summary>'+L('Все заказы и качество','All orders and quality')+'</summary>'+
       line(L('Входящие / принято','Incoming / served'),qty(a.tasks)+' / '+qty(a.filled))+
       line(L('Отказы / успешные','Rejected / solved'),qty(a.tasks-a.filled)+' / '+qty(a.success))+
       line(L('Отказы в ценах заявок','Rejected at quote'),money(a.loss))+
@@ -390,7 +398,7 @@ export function initAtlas(){
       (seg===1?line(L('Внутри компаний','In-house'),pc(a.build)):'')+
       (last.market.rows[seg].screened?line(L('Строгий тест / охват группы','Strict test / cohort reach'),pc(last.market.rows[seg].threshold)+' / '+pc(a.coverage)):'')+
       b.products.map(p=>line(productName(p.kind)+(p.steps>1?' ×'+p.steps:'')+' · '+L('наши / всего','ours / pool'),qty(p.won)+' / '+qty(p.pool))).join('')+
-      note(L('Подгруппы входят в рынок. Цепочка считается один раз.','Subgroups are included. Each chain counts once.'))+
+      note(L('Подгруппы входят в рынок. Цепочка считается один раз.','Subgroups are included. Each chain counts once.'))+'</details>'+
       (s.done?'':link('bench:'+seg,L('Тест и маршрут','Test and route')+' · '+label(seg))+links('prices','plant'))+link('history',L('История направления','Segment history')))+
       (s.done?'':(seg===0||seg===4?group(options(seg?'batchDeal':'output')+links('prices','lab')):product(seg))+
         (available(s,'portfolio')?singleRoute(seg):''));
@@ -446,12 +454,30 @@ export function initAtlas(){
       (installed?tag('+'+installed+' GPU'):'')+
       shifts.map(p=>tag(names()[fields.indexOf(p.name)]+' → M'+p.start)).join('')+'</div>';
   }
+  function compareRuns(r,b){
+    return '<details><summary>'+L('Другая партия → текущая','Other run → this one')+' · M'+r.month+'</summary>'+
+      line(L('Прибыль','Profit'),money(b.profit)+' → '+money(r.profit))+
+      line(L('Отказы','Rejected'),qty(b.tasks-b.filled)+' → '+qty(r.tasks-r.filled))+
+      note(L('Вклад по направлениям с учётом всей истории обеих партий.','Contribution including the full history of each run.'))+
+      order.map(i=>line(label(i),money(b.segments[i].cm)+' → '+money(r.segments[i].cm))).join('')+'</details>';
+  }
+  const previousPlans=new WeakMap();
+  function withoutEdits(r){
+    if(!r.month||s.history[r.month-1]!==r)return null;
+    if(!previousPlans.has(r)){
+      const before=replayAtlas(s.seed,s.history.slice(0,r.month-1).map(a=>a.d));
+      previousPlans.set(r,step(before).report);
+    }
+    return previousPlans.get(r);
+  }
   function breakdown(r){
     const old=prior[r.month-1];
     const compare=(k,format=qty)=>line(k[0],(old?format(k[1](old))+' → ':'')+format(k[1](r)));
-    const shadow=r.month?step(replayAtlas(s.seed,s.history.slice(0,r.month-1).map(a=>a.d))).report:null;
+    const shadow=withoutEdits(r);
     return group(heading(date(r)+' · '+(r.month?decisions(r):L('Пробный запуск','Pilot run')))+
-      bridge(r,old,shadow)+
+      bridge(r,old,shadow)+board16.impact(r)+
+      (original?.history[r.month-1]?compareRuns(r,original.history[r.month-1]):'')+
+      (r.month?board16.retry(r):'')+
       (old?note(date(old)+' → '+date(r)+' · '+L('сравнение периодов','period comparison')):'')+
       compare([L('Ввод / ответ','Input / output'),t=>t.d.input+' / '+t.d.output+'%'],v=>v)+
       compare([L('Рынок','Market'),t=>t.segments.reduce((a,j)=>a+j.book.pool,0)])+
@@ -467,7 +493,7 @@ export function initAtlas(){
       compare([L('Вклад','Contribution'),t=>t.cm],money)+
       (r.month>1?compare([L('Прибыль','Profit'),t=>t.profit],money):'')+
       (s.done?'':links('plant','prices','models'))+links('history'))+
-      group(heading(L('Источники маржи','Contribution mix'))+
+      board16.demand(r,seg)+group(heading(L('Источники маржи','Contribution mix'))+
       ['api','scale','reason','chain'].map(k=>line(productName(k),money(cm(r,k))+(old?' · Δ '+delta(cm(r,k)-cm(old,k)):''))).join('')+
       line(L('Всего','Total'),money(r.cm)+(old?' · Δ '+delta(r.cm-old.cm):''))+
       compare([L('Замещено наших вызовов','Our displaced calls'),t=>t.segments.reduce((a,j)=>a+j.book.migrated,0)])+
@@ -485,28 +511,23 @@ export function initAtlas(){
     const biggest=Math.max(...keys.map(k=>Math.abs(total(k))),1);
     const prev=s.history[s.month-2];
     return '<div class="story">'+heading(L('Вклад за партию','Lifetime contribution'))+
-      keys.map(k=>'<div><span>'+productName(k)+'</span><span class="meter"><i style="width:'+100*Math.abs(total(k))/biggest+'%"></i></span><b>'+money(total(k))+'</b></div>').join('')+
+      keys.map(k=>'<div><span>'+productName(k)+'</span><span class="meter"><i class="'+(total(k)<0?'loss16':'')+'" style="width:'+100*Math.abs(total(k))/biggest+'%"></i></span><b>'+money(total(k))+'</b></div>').join('')+
       heading(L('Прибыль и стоимость','Profit and value'))+
       line(L('Чистая прибыль','Net profit'),spark(s.history.map(t=>t.profit))+' '+money(last.profit))+
       line(L('Стоимость капитала','Equity'),spark(s.history.map(t=>t.equityValue))+' '+money(last.equityValue))+
       (prev?line(L('За последний месяц','Last month change'),delta(last.equityValue-prev.equityValue)):'')+'</div>';
   }
   function result(){
-    const turn=s.history.reduce((a,r)=>r.capex+r.research+r.d.rent*r.market.rent*720*12>a.capex+a.research+a.d.rent*a.market.rent*720*12?r:a);
-    const pivot=turn.capex||turn.research||turn.d.rent?turn:s.history.find(r=>decisions(r)!==L('Без правок','No edits'))||last;
-    const prev=prior[pivot.month-1];
     return `<section class="end"><div>${fleetScene(last.owned,last.rented)}<div class="eyebrow">${s.cash<0?L('Срочная продажа','Forced sale'):L('Продажа компании','Company sold')} · M${s.month}</div><h1>${exact(last.equityValue)}</h1>
       ${line(L('К старту','Since founding'),delta(last.equityValue-SEED_CAPITAL))}
-      ${previous?.[s.month-1]!=null?line(L('К прошлой партии','vs previous run'),delta(last.equityValue-previous[s.month-1])):''}
+      ${original?.history[s.month-1]?line(L('К прошлой партии','vs previous run'),delta(last.equityValue-original.history[s.month-1].equityValue)):''}
       ${line(L('Парк / поколение модели','Fleet / model'),last.owned+last.rented+' GPU · V'+(last.generation+1))}
       ${line(L('Решено за партию','Solved over run'),qty(s.history.reduce((a,r)=>a+r.success,0)))}
       ${companyStory()}
-      ${heading(L('Развилка','Turning point')+' · M'+pivot.month)}${decisions(pivot)}
-      ${turn.capex||turn.research||turn.d.rent?tag(L('Стоимость обязательств ','Committed ')+money(pivot.capex+pivot.research+pivot.d.rent*pivot.market.rent*720*12)):''}
-      ${note(date(prev)+' · '+L('отказы','rejects')+' '+pc(1-prev.filled/prev.tasks)+' · '+L('вклад','contribution')+' '+money(prev.cm))}
-      ${note(pivot.d.rent||pivot.d.buy?L('Что, если покрыть пик облаком и сохранить деньги?','What if you covered the peak with cloud and kept cash?'):pivot.d.project?L('Что, если отложить проект и расширить парк?','What if you delayed research to expand the fleet?'):L('Как изменится результат с другим тарифом или запасом GPU?','What would change with a different price or GPU reserve?'))}
-      ${pivot.month>1?action('branch:'+pivot.month,L('Переиграть с M','Retry from M')+pivot.month,'primary'):''}${action('branch:1',L('С того же старта','Same start'))}
-      ${link('report:'+pivot.month,L('Разобрать ход','Inspect move'))}</div></section>`;
+      ${board16.sale()}
+      ${board16.pivots()}
+      ${action('branch:1',L('С того же старта','Same start'))}
+      ${original?action('swap',L('Открыть другую партию','Switch runs')):''}</div></section>`;
   }
   function editList(){
     return group(edits.map(k=>line(keyName(k),fmt(k,decisionsFor(s)[k])+' → '+fmt(k,plan[k])+' '+action('undo:'+k,'↶','minor','aria-label="'+L('Отменить ','Undo ')+keyName(k)+'"'))).join('')+
@@ -516,6 +537,7 @@ export function initAtlas(){
   function menu(){
     return group(heading('INFERENCE '+ATLAS_VERSION+' · '+s.seed)+
       note(L('Сохранение на этом устройстве после каждого изменения. Файл переносит игру вместе с черновиком.','Autosaved on this device after each edit. A file transfers your game and draft.'))+
+      (original?action('swap',L('Открыть другую партию · M','Switch runs · M')+original.month):'')+
       action('save',L('Скачать партию','Download game'))+action('load',L('Открыть файл','Load file'))+action('fresh',L('Новый рынок','New market'))+
       heading(L('Как играть','How to play'))+note(L('Выбери направление слева или открой раздел компании. Сочетай решения. Они действуют при закрытии месяца. Изменения тарифа и модели остаются, новые покупки и проекты разовые.','Pick a market or a company panel. Mix decisions freely. They apply at close. Prices and models persist, purchases and projects are one-off.'))+
       note(L('Задача может потребовать нескольких запросов. Принято — хватило GPU, успех — получен правильный результат. Вклад равен выручке за вычетом облачных часов, энергии под нагрузкой, сети, проверок и сборов.','Jobs may take multiple calls. Served means sufficient capacity, solved means correct. Contribution deducts cloud hours, load power, network, checks and fees from revenue.'))+
@@ -524,10 +546,10 @@ export function initAtlas(){
         <button class="link" data-jump="pricing">${titles().prices} →</button>
         <button class="link" data-jump="tests">${titles().models} →</button>
       </div>`)+archive()+author()+
-      note(L('Старые партии открывай в HTML 14.1.1. В этой версии нет сетевых сервисов.','Open older saves with the 14.1.1 HTML. No online services in this edition.')));
+      note(L('Старые партии открывай в HTML 15.0.0. В этой версии нет сетевых сервисов.','Open older saves with the 15.0.0 HTML. No online services in this edition.')));
   }
   function panel(){
-    const sections={home:summary,route:()=>singleRoute(seg),plant,prices,models,lab,products,finance,segment,history,menu,edits:editList,review:()=>breakdown(prior[period])};
+    const sections={evolution:board16.evolution,rivals:board16.rivals,profile:board16.bench,home:summary,route:()=>singleRoute(seg),plant,prices,models,lab,products,finance,segment,history,menu,edits:editList,review:()=>breakdown(prior[period])};
     return `<aside class="${page==='home'?'':'detail'}"><nav>${action('home',page==='home'?titles().home:'← '+L('Обзор','Overview'),'minor')}
       ${s.month?action('report:'+s.month,L('Итоги','Results'),'minor'):''}${action('history',titles().history,'minor')}${!s.done?action('edits',L('Правки','Edits')+' '+edits.length,'minor'):''}</nav>
       <div class="inspector">${page==='home'?'':'<h2>'+titles()[page]+'</h2>'}${s.done&&page==='home'?breakdown(last):sections[page]()}</div>
@@ -536,16 +558,26 @@ export function initAtlas(){
   function receipt(){
     if(!s.month)return '';
     const r=last,b=prior[s.month-1];
-    return action('report:'+r.month,`<strong>M${r.month} · ${L('Прибыль','Profit')} ${money(r.profit)}</strong><span>${L('Вклад','Contribution')} Δ ${delta(r.cm-b.cm)} · ${L('Отказы','Rejects')} ${pc(1-b.filled/b.tasks)} → ${pc(1-r.filled/r.tasks)}</span><b>${L('Разбор','Review')} ↗</b>${previous?.[s.month-1]!=null?'<span>'+L('Стоимость к прошлой партии ','Value vs prior run ')+delta(r.equityValue-previous[s.month-1])+'</span>':''}`,'receipt');
+    const same=withoutEdits(r);
+    const move=changedOrders({...s,policy:b.d},r.d).length;
+    return action('report:'+r.month,`<strong>M${r.month} · ${L('Прибыль','Profit')} ${money(r.profit)}
+      ${b.month?' · '+L('к M','vs M')+b.month+' '+delta(r.profit-b.profit):''}</strong>
+      <span>${L('Отказы','Rejects')} ${pc(1-b.filled/b.tasks)} → ${pc(1-r.filled/r.tasks)}</span>
+      <b>${L('Разбор','Review')} ↗</b>
+      ${move?'<span class="effect">'+L('Тот же M','Same M')+r.month+L(' без правок · прибыль ',' without edits · profit ')+money(same.profit)+
+        ' · <b>'+L('Эффект правок ','Edit effect ')+delta(r.profit-same.profit)+'</b></span>':''}
+      ${original?.history[s.month-1]?'<span>'+L('Стоимость к прошлой партии ','Value vs prior run ')+delta(r.equityValue-original.history[s.month-1].equityValue)+'</span>':''}`,'receipt');
   }
   function render(keep=false){
     document.documentElement.lang=en?'en':'ru';
     const offset=keep?root.querySelector('.inspector')?.scrollTop:0;
     const focus=keep?document.activeElement?.dataset?.go:null;
     if(!s.done){x=planningDesk(s,plan);edits=changedOrders(s,x.d)}
+    board16=companyUI({s,plan,last,prior,x,seg,L,n,pc,qty,money,delta,label,productName,action,heading,
+      line,note,group,order,gate,status,shares,date,spark,keyName,fmt,routes,link,view});
     root.innerHTML=(problem?'<div class="warning">'+L('Проверь сохранение. Скачай файл партии.','Check local save. Download a copy.')+'</div>':'')+
-      (!entered?intro():top()+`<div class="board ${page==='home'?'':'inspecting'}"><div class="world">${s.done?result():receipt()}${map()}${s.done?'':news()}</div>${panel()}</div>`)+
-      '<input type="file" id="import15" accept=".json" hidden>';
+      (!entered?intro():top()+`<div class="board ${page==='home'?'':'inspecting'}"><div class="world">${s.done?result():receipt()+board16.impact(last)}${map()}${s.done?'':news()}</div>${panel()}</div>`)+
+      '<input type="file" id="import16" accept=".json" hidden>';
     if(offset)root.querySelector('.inspector').scrollTop=offset;
     if(focus)root.querySelector('[data-go="'+focus+'"]')?.focus({preventScroll:true});
     mountHarbor();
@@ -555,20 +587,20 @@ export function initAtlas(){
   }
   const confirmReset=()=>confirm(L('Заменить текущую партию? Для сохранения копии сначала скачай файл.','Replace the current game? Download a copy first to keep it.'));
   root.addEventListener('change',async e=>{
-    if(e.target.id!=='import15'||!e.target.files[0])return;
+    if(e.target.id!=='import16'||!e.target.files[0])return;
     try{
       const file=e.target.files[0];
       if(file.size>500000)throw Error();
       const found=restoreAtlas(await file.text());
       if((entered||resume)&&!confirmReset())return;
       ({s,plan,previous}=found);entered=true;page='home';refresh();persist();render();
-    }catch{alert(L('Не удалось прочитать партию 15.0.','Could not read a 15.0 save.'))}
+    }catch{alert(L('Не удалось прочитать партию 16.0.','Could not read a 16.0 save.'))}
   });
   let returnY=0,busy=false;
   root.addEventListener('click',e=>{
     const button=e.target.closest('button[data-go],button[data-jump]');
     if(!button)return;
-    const [cmd,arg,v]=(button.dataset.go||JUMP_PANELS[button.dataset.jump]).split(':');
+    const [cmd,arg,v,sample]=(button.dataset.go||JUMP_PANELS[button.dataset.jump]).split(':');
     let keep=false;
     const from=page;
     if(cmd==='lang'){
@@ -584,27 +616,37 @@ export function initAtlas(){
     else if(cmd==='fresh'){
       if(!confirmReset())return;
       fresh('market-'+Date.now().toString(36));
-    }else if(cmd==='load')return root.querySelector('#import15').click();
+    }else if(cmd==='load')return root.querySelector('#import16').click();
     else if(cmd==='save'){
       const a=document.createElement('a');
       a.href=URL.createObjectURL(new Blob([saveAtlas(s,plan,previous)],{type:'application/json'}));
-      a.download='INFERENCE-15-M'+s.month+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);return;
+      a.download='INFERENCE-16-M'+s.month+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);return;
     }else if(cmd==='close'){
       if(busy||s.done)return;
       busy=true;setTimeout(()=>busy=false,450);
       s=step(s,plan).state;plan=decisionsFor(s);page='home';slot=-1;refresh();
+    }else if(cmd==='swap'&&original){
+      const backup={moves:s.history.map(r=>r.d),plan,anchor:!previous.anchor};
+      s=original;plan=decisionsFor(s,previous.plan);previous=backup;page='home';refresh();
     }else if(cmd==='branch'){
-      previous=s.history.map(r=>r.equityValue);
+      if(!previous?.anchor)previous={moves:s.history.map(r=>r.d),plan,anchor:true};
       s=replayAtlas(s.seed,s.history.slice(0,+arg-1).map(r=>r.d));
       plan=decisionsFor(s);page='home';refresh();
-    }else if(cmd==='set'||cmd==='undo'){
+    }else if(cmd==='view'){view.map=arg;keep=true}
+    else if(cmd==='cohort'){view.cohort=arg;keep=true}
+    else if(cmd==='profile'){
+      view.profile=+arg;view.sample=sample;seg=+v;view.effort=prior[+arg].d.effort;view.upgrade=false;page='profile';
+    }else if(cmd==='think'){view.effort=+arg;keep=true}
+    else if(cmd==='upgrade'){view.upgrade=!view.upgrade;keep=true}
+    else if(cmd==='set'||cmd==='undo'){
+      if(arg==='agent')view.cohort=null;
       plan=decisionsFor(s,{...plan,[arg]:cmd==='set'?+v:decisionsFor(s)[arg]});keep=true;
     }else if(cmd==='reset')plan=decisionsFor(s);
     else if(cmd==='seg'||cmd==='bench'||cmd==='hist'||cmd==='route'){
-      seg=+arg;kind=0;page=cmd==='seg'?'segment':cmd==='bench'?'models':cmd==='route'?'route':'history';
+      view.cohort=null;seg=+arg;kind=0;page=cmd==='seg'?'segment':cmd==='bench'?'models':cmd==='route'?'route':'history';
     }else if(cmd==='kind'){kind=+arg;keep=true}
     else if(cmd==='slot'){slot=+arg;page='plant'}
-    else if(cmd==='report'){period=+arg;page='review'}
+    else if(cmd==='report'){view.cohort=null;period=+arg;page='review'}
     else page=cmd;
     if(!keep&&from==='home')returnY=scrollY;
     persist();render(keep);
